@@ -201,7 +201,7 @@ Column {
                 Text {
                     text: qsTr("My sentences")
                     color: Qt.alpha(notes.neutralInk, 0.78)
-                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize - 2, backend.fontSizePercent, Window.window)
                     font.weight: Font.Medium
                     Layout.alignment: Qt.AlignBaseline
                 }
@@ -209,7 +209,7 @@ Column {
                 Text {
                     text: qsTr("(%L1)").arg(notes.sentences.length)
                     color: Qt.alpha(notes.neutralInk, 0.62)
-                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize - 2, backend.fontSizePercent, Window.window)
+                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize - 4, backend.fontSizePercent, Window.window)
                     Layout.alignment: Qt.AlignBaseline
                 }
 

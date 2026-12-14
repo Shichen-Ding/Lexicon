@@ -315,8 +315,6 @@ Rectangle {
                         }
 
                         afterDefinition: Column {
-                            spacing: 4
-
                             Label {
                                 width: parent.width
                                 visible: savedSenseNotes.restoreFailed
@@ -325,11 +323,6 @@ Rectangle {
                                 wrapMode: Text.Wrap
                             }
 
-                            Rectangle {
-                                width: parent.width
-                                height: 1
-                                color: "#34343c"
-                            }
                         }
                     }
                 }
