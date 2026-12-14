@@ -17,10 +17,8 @@ TextField {
     selectByMouse: true
     Accessible.name: prompt
 
-    background: Rectangle {
-        color: field.Window.window.surfaceColor
-        radius: field.Window.window.searchRadius
-        border.color: field.activeFocus ? Qt.alpha(theme.accent, 0.68) : field.Window.window.lineColor
+    background: SearchSurface {
+        focused: field.activeFocus
 
         Image {
             anchors.left: parent.left

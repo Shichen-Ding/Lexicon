@@ -620,7 +620,7 @@ Column {
                                 hoverActive: settingsItem.hovered || settingsItem.visualFocus
                                 ink: settingsItem.Material.rippleColor
                                 selected: settingsItem.selected
-                                selectionInk: settingsDialog.Material.listHighlightColor
+                                selectionInk: Qt.alpha(theme.accent, 0.16)
 
                                 Rectangle {
                                     anchors.fill: parent
@@ -1171,7 +1171,7 @@ Column {
                     height: row?.selectionHeight ?? 0
                     radius: 1
                     z: 2
-                    color: row?.selectionColor ?? "transparent"
+                    color: theme.accent
 
                     Behavior on y {
                         enabled: wordList.reveal.motionEnabled && wordList.visible
@@ -1189,7 +1189,6 @@ Column {
                     readonly property real selectionY: wordItem.y + wordItem.contentItem.y + listContent.y
                         + (listHeadword.height - selectionHeight) / 2
                     readonly property real selectionHeight: Math.max(22, listHeadword.height + 2)
-                    readonly property color selectionColor: wordItem.headwordColor
 
                     Item {
                         id: rarityHeading
@@ -1270,8 +1269,9 @@ Column {
                         hoverEnabled: true
                         background: Rectangle {
                             radius: 6
-                            color: wordItem.down ? "#303038" : wordItem.highlighted ? "#212127"
-                                : wordItem.hovered ? "#19191e" : "transparent"
+                            color: wordItem.down ? Qt.alpha(theme.accent, 0.20)
+                                : wordItem.highlighted ? Qt.alpha(theme.accent, 0.13)
+                                : wordItem.hovered ? Qt.alpha(theme.accent, 0.06) : "transparent"
                         }
                         readonly property bool isGold: notebook.sentenceCounts.get(listRow.modelData.word)
                             >= notebook.goldThreshold

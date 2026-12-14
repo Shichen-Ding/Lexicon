@@ -58,7 +58,7 @@ Column {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1
-                color: "#32323b"
+                color: Qt.alpha(theme.accent, 0.2)
             }
         }
 

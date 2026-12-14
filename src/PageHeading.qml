@@ -28,7 +28,7 @@ RowLayout {
         Binding {
             target: titleLabel
             property: "color"
-            when: heading.desktop && (heading.page === "dictionary" || heading.page === "wordbook")
+            when: heading.desktop
             value: theme.accent
         }
     }

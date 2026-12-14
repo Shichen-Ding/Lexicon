@@ -60,14 +60,11 @@ Item {
         }
     }
 
-    Rectangle {
+    SearchSurface {
         id: bar
         width: parent.width
         height: Math.max(root.compact ? 44 : 46, input.contentHeight + 14)
-        radius: Window.window.searchRadius
-        color: root.surface
-        border.width: 1
-        border.color: input.activeFocus ? Qt.alpha(root.accent, 0.82) : root.line
+        focused: input.activeFocus
 
         Canvas {
             id: magnifier
