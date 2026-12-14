@@ -14,7 +14,7 @@ Column {
     property real viewportHeight: 0
     property int headingSearchGap: 16
     readonly property bool compact: width < 490
-    readonly property int listWordSize: Typography.sectionLabelSize + 1
+    readonly property int listWordSize: Typography.sectionLabelSize
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal wordLinkActivated(string word)
@@ -1148,6 +1148,7 @@ Column {
         rowSpacing: 12
 
         Item {
+            readonly property int statusGap: notebook.compact ? 8 : 14
             Layout.fillHeight: notebook.sideBySide
             Layout.fillWidth: notebook.compact
             Layout.preferredWidth: notebook.wordListWidth
@@ -1157,7 +1158,7 @@ Column {
                 Math.max(wordList.contentHeight, notebook.visibleWordCount * wordList.resultHeight
                     + notebook.raritySectionCount * notebook.rarityHeadingHeight
                     + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap)
-                    + recordedStatus.height + 4)
+                    + recordedStatus.height + statusGap)
             Layout.alignment: Qt.AlignTop
 
             NavigableList {
@@ -1165,8 +1166,8 @@ Column {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.max(0, parent.height - recordedStatus.height - 4)
-                readonly property int resultHeight: notebook.searchPattern ? 96 : 48
+                height: Math.max(0, parent.height - recordedStatus.height - parent.statusGap)
+                readonly property int resultHeight: notebook.searchPattern ? 96 : (notebook.compact ? 38 : 42)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: notebook.listRows
@@ -1209,7 +1210,7 @@ Column {
                     readonly property real selectionX: Math.max(1, (wordItem.leftPadding - 3) / 2)
                     readonly property real selectionY: wordItem.y + wordItem.contentItem.y + listContent.y
                         + (listHeadword.height - selectionHeight) / 2
-                    readonly property real selectionHeight: Math.max(28, listHeadword.height + 6)
+                    readonly property real selectionHeight: Math.max(22, listHeadword.height + 2)
                     readonly property color selectionColor: wordItem.headwordColor
 
                     Item {
@@ -1282,11 +1283,18 @@ Column {
                     ItemDelegate {
                         ClickCursor {}
                         id: wordItem
+                        verticalPadding: 6
                         leftPadding: notebook.sortByRarity ? notebook.rarityNameInset : padding
                         visible: !notebook.sortByRarity || !notebook.foldedRarity[listRow.modelData.tier]
                         width: parent.width
                         height: Math.max(listRow.ListView.view.resultHeight, implicitHeight)
                         text: listRow.modelData.word
+                        hoverEnabled: true
+                        background: Rectangle {
+                            radius: 6
+                            color: wordItem.down ? "#303038" : wordItem.highlighted ? "#212127"
+                                : wordItem.hovered ? "#19191e" : "transparent"
+                        }
                         readonly property bool isGold: notebook.sentenceCounts.get(listRow.modelData.word)
                             >= notebook.goldThreshold
                         readonly property color headwordColor: isGold
@@ -1340,11 +1348,10 @@ Column {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 readonly property int horizontalPadding: 12
-                readonly property real verticalPadding: 9.6
+                readonly property int verticalPadding: 8
                 height: recordedContent.implicitHeight + 2 * verticalPadding
-                radius: 5
+                radius: 6
                 color: "#17171b"
-                border.color: "#2a2a33"
 
                 ColumnLayout {
                     id: recordedContent
@@ -1358,7 +1365,7 @@ Column {
                     Repeater {
                         model: [
                             { filter: true, icon: "trophy", label: qsTr("Gold"), count: notebook.goldCount, color: "#f7d77b" },
-                            { filter: false, icon: "wordbook", label: qsTr("Total"), count: notebook.savedEntries.length, color: "#ffffff" }
+                            { filter: false, icon: "wordbook", label: qsTr("Total"), count: notebook.savedEntries.length, color: "#c9c9d2" }
                         ]
 
                         AbstractButton {
@@ -1410,7 +1417,7 @@ Column {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: modelData.label
                                     color: recordedRow.foreground
-                                    font.pixelSize: Typography.scaled(14.52, backend.fontSizePercent, Window.window)
+                                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                                     wrapMode: Text.Wrap
                                 }
 
@@ -1418,7 +1425,7 @@ Column {
                                     text: qsTr("%L1").arg(modelData.count)
                                     font.family: lexiconCountDigitFamily
                                     color: recordedRow.foreground
-                                    font.pixelSize: Typography.scaled(14.52, backend.fontSizePercent, Window.window)
+                                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                                     Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                                     horizontalAlignment: Text.AlignRight
                                 }
