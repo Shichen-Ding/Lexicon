@@ -34,11 +34,12 @@ TextField {
         Label {
             x: field.leftPadding
             width: Math.max(0, field.width - field.leftPadding - field.rightPadding)
-            anchors.verticalCenter: parent.verticalCenter
+            height: parent.height
+            verticalAlignment: Text.AlignVCenter
             visible: !field.length && !field.preeditText.length
             text: field.prompt
             font: field.font
-            color: Qt.alpha(theme.accent, 0.84)
+            color: field.Window.window.textSecondary
             elide: Text.ElideRight
         }
     }

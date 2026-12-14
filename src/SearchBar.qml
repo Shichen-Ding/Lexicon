@@ -99,7 +99,7 @@ Item {
             anchors.baseline: input.baseline
             visible: !root.compact
             text: qsTr("define")
-            color: root.accent
+            color: root.foreground
             font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         }
 
@@ -198,7 +198,7 @@ Item {
             anchors.baseline: input.baseline
             visible: input.text.length === 0
             text: qsTr("a word")
-            color: Qt.alpha(root.accent, 0.8)
+            color: root.hint
             font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         }
     }

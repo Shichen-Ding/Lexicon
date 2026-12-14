@@ -310,11 +310,9 @@ Column {
         }
 
         RowLayout {
-            id: searchRow
             width: notebook.width
             visible: notebook.savedEntries.length > 0
             spacing: 8
-            readonly property int controlFontSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
 
             WordSearchField {
                 id: notebookSearch
@@ -426,7 +424,7 @@ Column {
                 readonly property int indicatorInset: 10
                 leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
                 rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
-                font.pixelSize: searchRow.controlFontSize
+                font: notebookSearch.font
                 model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity"), qsTr("Sentence count")]
                 Accessible.name: qsTr("Sort words")
                 HoverTip { visible: order.hovered; text: order.Accessible.name }
@@ -449,7 +447,7 @@ Column {
                 contentItem: Label {
                     text: order.displayText
                     font: order.font
-                    color: theme.accent
+                    color: Window.window.textPrimary
                     horizontalAlignment: order.mirrored ? Text.AlignRight : Text.AlignLeft
                     verticalAlignment: Text.AlignVCenter
                 }
