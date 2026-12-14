@@ -490,7 +490,7 @@ ApplicationWindow {
                                 ink: railButton.Material.rippleColor
                                 selected: railButton.selected
                                 selectionInk: Qt.alpha(win.accentColor, 0.16)
-                                radius: Math.min(14, theme.radius)
+                                radius: Math.max(11, Math.min(14, theme.radius))
                             }
                             icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
                             icon.color: selected ? win.accentColor : idleColor
@@ -642,8 +642,8 @@ ApplicationWindow {
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             background: Rectangle {
                                 color: win.surfaceColor
-                                radius: Math.min(12, theme.radius)
-                                border.color: sentenceInput.activeFocus ? win.accentColor : win.lineColor
+                                radius: search.cornerRadius
+                                border.color: sentenceInput.activeFocus ? Qt.alpha(win.accentColor, 0.68) : win.lineColor
 
                                 Label {
                                     anchors.left: parent.left
@@ -746,18 +746,18 @@ ApplicationWindow {
                             Layout.preferredWidth: search.implicitHeight
                             Layout.preferredHeight: search.implicitHeight
                             background: Rectangle {
-                                radius: Math.min(12, theme.radius)
+                                radius: height / 2
                                 color: sentenceToggle.checked ? Qt.alpha(win.accentColor, 0.14)
-                                    : sentenceToggle.hovered || sentenceToggle.down ? win.lineColor : win.surfaceColor
-                                border.color: sentenceToggle.visualFocus || sentenceToggle.checked ? win.accentColor : win.lineColor
+                                    : sentenceToggle.hovered || sentenceToggle.down ? win.lineColor : "transparent"
+                                border.color: sentenceToggle.visualFocus ? win.accentColor : "transparent"
                             }
                             Layout.alignment: Qt.AlignTop
                             checkable: true
                             checked: win.sentenceMode
                             icon.source: checked ? "qrc:/icons/sparkle-filled.svg" : "qrc:/icons/sparkle.svg"
                             icon.color: checked ? win.accentColor : win.textSecondary
-                            icon.width: 21
-                            icon.height: 21
+                            icon.width: 19
+                            icon.height: 19
                             Accessible.name: qsTr("AI sentence search")
                             HoverTip {
                                 text: parent.Accessible.name
@@ -1357,15 +1357,15 @@ ApplicationWindow {
                 Layout.rightMargin: win.pageMargin
                 Layout.topMargin: 8
                 Layout.bottomMargin: win.footerMargin
-                spacing: 9
+                spacing: 6
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "LEXICON"
                     color: win.textSecondary
-                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 2.6
+                    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                    font.weight: Font.Medium
+                    font.letterSpacing: 1.6
                 }
 
                 Text {
@@ -1373,7 +1373,7 @@ ApplicationWindow {
                     text: Qt.application.version
                     font.family: lexiconCountDigitFamily
                     color: win.textSecondary
-                    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                    font.pixelSize: Typography.scaled(10, backend.fontSizePercent, Window.window)
                 }
             }
         }

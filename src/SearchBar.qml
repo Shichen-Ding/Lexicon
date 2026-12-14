@@ -9,6 +9,7 @@ Item {
     implicitHeight: bar.height
     property alias field: input
     property bool compact: false
+    readonly property int cornerRadius: 11
     property int maximumSuggestionsHeight: 212
     property int highlighted: -1
     property color foreground: "#e9e9ec"
@@ -63,18 +64,18 @@ Item {
     Rectangle {
         id: bar
         width: parent.width
-        height: root.compact ? 44 : 52
-        radius: Math.min(12, theme.radius)
+        height: Math.max(root.compact ? 40 : 42, input.contentHeight + 14)
+        radius: root.cornerRadius
         color: root.surface
         border.width: 1
-        border.color: input.activeFocus ? root.accent : root.line
+        border.color: input.activeFocus ? Qt.alpha(root.accent, 0.68) : root.line
 
         Canvas {
             id: magnifier
             width: 19
             height: 19
             anchors.left: parent.left
-            anchors.leftMargin: 16
+            anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
 
             onPaint: {
@@ -98,19 +99,19 @@ Item {
         Text {
             id: prefix
             anchors.left: magnifier.right
-            anchors.leftMargin: 12
+            anchors.leftMargin: 8
             anchors.baseline: input.baseline
             visible: !root.compact
             text: qsTr("define")
             color: root.hint
-            font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
 
         TextField {
             id: input
             font.family: lexiconTextFamily
             anchors.left: root.compact ? magnifier.right : prefix.right
-            anchors.leftMargin: root.compact ? 12 : 8
+            anchors.leftMargin: root.compact ? 8 : 6
             anchors.right: clearButton.visible ? clearButton.left : parent.right
             anchors.rightMargin: clearButton.visible ? 4 : 14
             anchors.verticalCenter: parent.verticalCenter
@@ -121,7 +122,7 @@ Item {
             rightPadding: 0
             topPadding: 0
             bottomPadding: 0
-            font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
             color: root.foreground
             selectByMouse: true
             selectionColor: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.5)
@@ -202,7 +203,7 @@ Item {
             visible: input.text.length === 0
             text: qsTr("a word")
             color: root.hint
-            font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
     }
 

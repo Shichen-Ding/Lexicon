@@ -7,6 +7,7 @@ RowLayout {
     id: heading
     required property string title
     required property string page
+    property int titleSize: 24
     readonly property bool desktop: !!Window.window?.pageWidth
     spacing: 8
 
@@ -20,7 +21,7 @@ RowLayout {
     Label {
         Layout.fillWidth: true
         text: heading.title
-        font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
+        font.pixelSize: Typography.scaled(heading.titleSize, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
         wrapMode: Text.Wrap
     }

@@ -306,6 +306,7 @@ Column {
         PageHeading {
             width: parent.width
             page: "wordbook"
+            titleSize: 26
             title: qsTr("Wordbook")
         }
 
@@ -552,7 +553,7 @@ Column {
         background: Rectangle {
             color: "#17171b"
             border.color: "#363640"
-            radius: Math.min(16, theme.radius)
+            radius: Math.max(14, Math.min(18, theme.radius))
         }
         title: qsTr("Settings")
         modal: true
@@ -636,7 +637,7 @@ Column {
                             background: NavigationBackground {
                                 id: settingsFill
                                 implicitHeight: 44
-                                radius: Math.min(6, theme.radius)
+                                radius: Math.max(8, Math.min(10, theme.radius))
                                 motionEnabled: settingsDialog.motionEnabled
                                 pressed: settingsItem.down
                                 hoverActive: settingsItem.hovered || settingsItem.visualFocus
@@ -647,9 +648,9 @@ Column {
                                 Rectangle {
                                     anchors.fill: parent
                                     anchors.margins: 2
-                                    radius: Math.min(6, theme.radius)
+                                    radius: settingsFill.radius - anchors.margins
                                     color: "transparent"
-                                    border.color: settingsDialog.navigationAccent
+                                    border.color: Qt.alpha(settingsDialog.navigationAccent, 0.55)
                                     opacity: settingsFill.selectionOpacity
                                 }
                             }
