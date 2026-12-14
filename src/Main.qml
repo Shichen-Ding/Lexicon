@@ -27,12 +27,12 @@ ApplicationWindow {
     readonly property int navigationButtonSize: shortWindow ? 44 : 48
     readonly property int navigationIconSize: 32
     readonly property int settingsIconSize: 24
-    readonly property int pageMargin: compact ? 16 : 28
-    readonly property int headerMargin: shortWindow ? 6 : 15
-    readonly property int mastheadHeight: shortWindow ? 30 : 36
+    readonly property int pageMargin: compact ? 24 : 36
+    readonly property int headerMargin: shortWindow ? 14 : 24
+    readonly property int footerMargin: shortWindow ? 12 : 18
     readonly property int pageGap: shortWindow ? 9 : 12
     readonly property int headingSearchGap: shortWindow ? 6 : 16
-    readonly property int pageTop: headerMargin + mastheadHeight + pageGap
+    readonly property int pageTop: headerMargin + pageGap
 
     property string currentPage: "dictionary"
     property bool sentenceMode: false
@@ -441,7 +441,7 @@ ApplicationWindow {
             Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
-                anchors.topMargin: win.headerMargin + (win.mastheadHeight - win.navigationButtonSize) / 2
+                anchors.topMargin: win.headerMargin
                 width: railItems.width
                 height: railItems.height
 
@@ -538,7 +538,7 @@ ApplicationWindow {
                 }
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
+                anchors.bottomMargin: win.footerMargin
                 width: 40
                 height: 40
                 display: AbstractButton.IconOnly
@@ -577,41 +577,7 @@ ApplicationWindow {
             anchors.bottom: parent.bottom
             spacing: 0
 
-            Item {
-                Layout.fillWidth: true
-                Layout.topMargin: win.headerMargin
-                implicitHeight: win.mastheadHeight
-
-                Item {
-                    width: Math.min(parent.width - 2 * win.pageMargin, 720)
-                    height: parent.height
-                    anchors.horizontalCenter: parent.horizontalCenter
-
-                    Row {
-                        anchors.left: parent.left
-                        anchors.leftMargin: -6
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 9
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "LEXICON"
-                            color: win.textSecondary
-                            font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: 2.6
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Qt.application.version
-                            font.family: lexiconCountDigitFamily
-                            color: win.textSecondary
-                            font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
-                        }
-                    }
-                }
-            }
+            anchors.topMargin: win.headerMargin
 
             Item {
                 visible: win.currentPage === "dictionary"
@@ -649,7 +615,8 @@ ApplicationWindow {
                             z: 10
                             visible: !win.sentenceMode
                             compact: win.compact
-                            maximumSuggestionsHeight: win.height - win.pageTop - dictionarySearchRow.y - y - height - 12
+                            maximumSuggestionsHeight: win.height - win.pageTop - dictionarySearchRow.y - y - height
+                                - versionFooter.height - versionFooter.Layout.topMargin - win.footerMargin - 12
                             foreground: win.textPrimary
                             hint: win.textSecondary
                             surface: win.surfaceColor
@@ -1372,6 +1339,33 @@ ApplicationWindow {
                             }
                         }
                     }
+                }
+            }
+
+            Row {
+                id: versionFooter
+                objectName: "versionFooter"
+                Layout.alignment: Qt.AlignRight
+                Layout.rightMargin: win.pageMargin
+                Layout.topMargin: 8
+                Layout.bottomMargin: win.footerMargin
+                spacing: 9
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "LEXICON"
+                    color: win.textSecondary
+                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: 2.6
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Qt.application.version
+                    font.family: lexiconCountDigitFamily
+                    color: win.textSecondary
+                    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                 }
             }
         }
