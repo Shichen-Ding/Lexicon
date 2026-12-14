@@ -26,12 +26,11 @@ ApplicationWindow {
     readonly property real responsiveFontScale: Typography.windowFontScale(width, height)
     readonly property int navigationRailWidth: compact ? 60 : 68
     readonly property int pageWidth: 760
-    readonly property int searchRadius: 11
+    readonly property int searchRadius: 7
     readonly property bool compact: width < 620
     readonly property bool shortWindow: height < 460
     readonly property int navigationButtonSize: shortWindow ? 44 : 48
-    readonly property int navigationIconSize: 24
-    readonly property int settingsIconSize: 24
+    readonly property int navigationIconSize: 22
     readonly property int pageMargin: compact ? 24 : 36
     readonly property int headerMargin: shortWindow ? 14 : 24
     readonly property int footerMargin: shortWindow ? 12 : 18
@@ -482,7 +481,9 @@ ApplicationWindow {
                             ClickCursor {}
                             width: win.navigationButtonSize
                             height: win.navigationButtonSize
-                            padding: 6
+                            verticalPadding: 6
+                            leftPadding: 6
+                            rightPadding: leftPadding
                             text: modelData.label
                             display: AbstractButton.IconOnly
                             hoverEnabled: true
@@ -550,8 +551,8 @@ ApplicationWindow {
                 display: AbstractButton.IconOnly
                 icon.source: "qrc:/icons/settings.svg"
                 icon.color: theme.tintedGray("#b8b8c4", theme.accent)
-                icon.width: win.settingsIconSize
-                icon.height: win.settingsIconSize
+                icon.width: win.navigationIconSize
+                icon.height: win.navigationIconSize
                 Accessible.name: qsTr("Settings")
                 hoverEnabled: true
                 HoverHandler {
