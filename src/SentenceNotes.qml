@@ -159,12 +159,37 @@ Column {
         visible: height > 0
     }
 
-    Text {
-        visible: !notes.addBesideDefinition && notes.sentences.length > 0
-        text: qsTr("%1 (%L2)").arg(qsTr("My sentences")).arg(notes.sentences.length)
-        color: "#c5b8e0"
-        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-        font.weight: Font.Medium
+    RowLayout {
+        width: notes.width
+        visible: !notes.addBesideDefinition && (notes.sentences.length > 0 || !notes.editing)
+        spacing: 4
+
+        Text {
+            visible: notes.sentences.length > 0
+            text: qsTr("My sentences")
+            color: theme.accent
+            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+            font.weight: Font.Medium
+            Layout.alignment: Qt.AlignBaseline
+        }
+
+        Text {
+            visible: notes.sentences.length > 0
+            text: qsTr("(%L1)").arg(notes.sentences.length)
+            color: "#9898a2"
+            font.pixelSize: Typography.scaled(Typography.sectionLabelSize - 2, backend.fontSizePercent, Window.window)
+            Layout.alignment: Qt.AlignBaseline
+        }
+
+        Item { Layout.fillWidth: true }
+
+        AddSentenceButton {
+            visible: !notes.editing
+            hoverEnabled: true
+            Layout.preferredWidth: 36
+            Layout.preferredHeight: 34
+            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+        }
     }
 
     Repeater {
@@ -301,11 +326,6 @@ Column {
         }
     }
 
-    AddSentenceButton {
-        anchors.horizontalCenter: parent.horizontalCenter
-        visible: !notes.addBesideDefinition && !notes.editing
-    }
-
     InlineEditor {
         active: !notes.addBesideDefinition && notes.originalSentence === ""
     }
@@ -331,7 +351,7 @@ Column {
                 width: 14
                 height: 2
                 radius: 1
-                color: "#e9e9ec"
+                color: notes.addBesideDefinition ? "#e9e9ec" : theme.accent
             }
 
             Rectangle {
@@ -339,14 +359,15 @@ Column {
                 width: 2
                 height: 14
                 radius: 1
-                color: "#e9e9ec"
+                color: notes.addBesideDefinition ? "#e9e9ec" : theme.accent
             }
         }
-        opacity: hovered || visualFocus ? 1 : 0.72
+        opacity: !notes.addBesideDefinition || hovered || visualFocus ? 1 : 0.72
         background: Rectangle {
-            color: "transparent"
+            color: !notes.addBesideDefinition && addSentenceButton.hovered
+                ? Qt.alpha(addSentenceButton.palette.buttonText, addSentenceButton.pressed ? 0.12 : 0.07) : "transparent"
             border.color: addSentenceButton.visualFocus ? theme.accent : "transparent"
-            radius: Math.min(6, theme.radius)
+            radius: notes.addBesideDefinition ? Math.min(6, theme.radius) : 6
         }
         onClicked: notes.beginAddingSentence()
     }

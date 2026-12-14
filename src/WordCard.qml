@@ -21,9 +21,19 @@ Rectangle {
     readonly property var families: entry?.families ?? []
 
     color: "#17171b"
-    border.color: frequencyBadge.visible ? Qt.alpha(frequencyBadge.tagColor, 0.6) : "#32323b"
+    border.color: "#32323b"
     border.width: 1
     radius: Math.min(8, theme.radius)
+
+    Rectangle {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 3
+        color: frequencyBadge.visible ? frequencyBadge.tagColor : "#32323b"
+        topLeftRadius: height
+        topRightRadius: height
+    }
 
     function dateLabel(timestamp, format) {
         if (!timestamp)
