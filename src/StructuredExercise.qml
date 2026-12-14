@@ -165,16 +165,10 @@ Column {
             }
         }
 
-        Button {
-            ClickCursor {}
+        ActionIcon {
             visible: practice.exercises.length > 0
             text: practice.setupOpen ? qsTr("Close setup") : qsTr("New exercise")
-            icon.source: practice.setupOpen ? "qrc:/icons/clear.svg" : "qrc:/icons/edit.svg"
-            icon.width: 17
-            icon.height: 17
-            display: practice.width < 400 ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
-            Accessible.name: text
-            HoverTip { visible: parent.hovered; text: parent.text }
+            glyph: practice.setupOpen ? "clear" : "edit"
             enabled: !practice.pending
             onClicked: practice.setupOpen = !practice.setupOpen
         }
@@ -266,14 +260,40 @@ Column {
         font.weight: Font.DemiBold
     }
 
-    Label {
+    RowLayout {
         width: parent.width
         visible: !!practice.exercise
-        text: qsTr("Stage %1 of %2   ·   %3 / %4 words")
-            .arg(practice.stageIndex + 1).arg(practice.stages.length)
-            .arg(backend.writingEssayWordCount(practice.currentEssay)).arg(practice.exercise?.wordLimit || 0)
-        wrapMode: Text.Wrap
-        opacity: 0.78
+        spacing: 12
+
+        Label {
+            text: qsTr("Stage %1 of %2").arg(practice.stageIndex + 1).arg(practice.stages.length)
+            font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+            color: "#aaaab6"
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: 4
+
+            Repeater {
+                model: practice.stages.length
+                Rectangle {
+                    required property int index
+                    Layout.fillWidth: true
+                    implicitHeight: 3
+                    radius: 1.5
+                    color: index <= practice.stageIndex ? theme.accent : "#34343d"
+                }
+            }
+        }
+
+        Label {
+            text: qsTr("%1 / %2 words").arg(backend.writingEssayWordCount(practice.currentEssay))
+                .arg(practice.exercise?.wordLimit || 0)
+            font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+            color: "#aaaab6"
+        }
     }
 
     Column {
@@ -338,15 +358,16 @@ Column {
                     onTriggered: hints.preview = true
                 }
 
-                Flow {
+                RowLayout {
                     width: parent.width
-                    spacing: 8
+                    spacing: 4
 
                     Button {
                         id: hintButton
                         hoverEnabled: true
                         ClickCursor {}
                         icon.source: "qrc:/icons/chevron-down.svg"
+                        horizontalPadding: 6
                         flat: !hints.expanded
                         icon.width: 14
                         icon.height: 14
@@ -360,7 +381,11 @@ Column {
                     }
 
                     Label {
-                        height: practice.width < 320 ? implicitHeight : hintButton.height
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        horizontalAlignment: Text.AlignRight
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                         verticalAlignment: Text.AlignVCenter
                         text: practice.stage.min_words === practice.stage.max_words
                             ? qsTr("%1 words suggested").arg(practice.stage.min_words || 0)
@@ -444,14 +469,10 @@ Column {
             width: parent.width
             spacing: 8
 
-            Button {
-                ClickCursor {}
+            ActionIcon {
                 visible: practice.stageIndex > 0
                 text: qsTr("Previous stage")
-                display: AbstractButton.IconOnly
-                icon.source: "qrc:/icons/arrow-left.svg"
-                Accessible.name: text
-                HoverTip { visible: parent.hovered; text: parent.text }
+                glyph: "arrow-left"
                 enabled: practice.stageIndex > 0 && !practice.pending
                 onClicked: practice.switchStage(practice.stageIndex - 1)
             }
@@ -497,8 +518,8 @@ Column {
                 }
             }
 
-            Button {
-                ClickCursor {}
+            ActionIcon {
+                glyph: "copy"
                 text: qsTr("Compare with original")
                 visible: practice.stage.original !== undefined && response.text !== practice.stage.original
                 enabled: !practice.pending
@@ -556,11 +577,35 @@ Column {
                         width: parent.width
                         spacing: 6
 
-                        Label {
+                        RowLayout {
                             width: parent.width
-                            text: qsTr("Original wording · %1").arg(suggestion.modelData.original)
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
+                            spacing: 2
+
+                            Label {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: qsTr("“%1”").arg(suggestion.modelData.original)
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: "#b8b8c4"
+                            }
+
+                            ActionIcon {
+                                glyph: "edit"
+                                text: qsTr("Show in draft")
+                                onClicked: {
+                                    const item = suggestion.modelData
+                                    practice.highlight(item.start, item.state === "applied" ? item.replacement : item.original)
+                                }
+                            }
+
+                            ActionIcon {
+                                glyph: suggestion.modelData.state === "applied" ? "undo" : "clear"
+                                enabled: !practice.pending
+                                text: suggestion.modelData.state === "applied" ? qsTr("Undo replacement") : qsTr("Dismiss")
+                                onClicked: practice.changeSuggestion(suggestion.index, -1,
+                                    suggestion.modelData.state === "applied" ? "undo" : "dismiss")
+                            }
                         }
 
                         Label {
@@ -572,7 +617,7 @@ Column {
 
                         Label {
                             width: parent.width
-                            visible: suggestion.modelData.meaningChange
+                            visible: !!suggestion.modelData.meaningChange
                             text: qsTr("This suggestion may change your meaning or factual claim.")
                             wrapMode: Text.Wrap
                         }
@@ -580,17 +625,20 @@ Column {
                         Repeater {
                             model: suggestion.modelData.alternatives
 
-                            delegate: Column {
+                            delegate: GridLayout {
                                 id: option
+                                columns: width >= 440 ? 2 : 1
+                                rowSpacing: 2
+                                columnSpacing: 8
                                 required property var modelData
                                 required property int index
                                 width: parent.width
                                 visible: suggestion.modelData.state !== "applied"
                                     || modelData.text === suggestion.modelData.replacement
-                                spacing: 4
 
                                 Label {
-                                    width: parent.width
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                     text: option.modelData.text
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
@@ -598,11 +646,16 @@ Column {
                                 }
 
                                 Flow {
-                                    width: parent.width
-                                    spacing: 6
+                                    Layout.preferredWidth: Math.min(implicitWidth, option.width)
+                                    Layout.maximumWidth: option.width
+                                    spacing: 2
 
                                     Button {
                                         ClickCursor {}
+                                        topInset: 0
+                                        bottomInset: 0
+                                        height: 36
+                                        horizontalPadding: 10
                                         visible: suggestion.modelData.state === "available"
                                         enabled: !practice.pending
                                         text: suggestion.modelData.meaningChange ? qsTr("Apply meaning change") : qsTr("Apply")
@@ -610,15 +663,15 @@ Column {
                                         onClicked: practice.changeSuggestion(suggestion.index, option.index, "apply")
                                     }
 
-                                    Button {
-                                        ClickCursor {}
+                                    ActionIcon {
+                                        glyph: "search"
                                         visible: !!option.modelData.term
                                         text: qsTr("Look up")
                                         onClicked: practice.lookupRequested(option.modelData.term)
                                     }
 
-                                    Button {
-                                        ClickCursor {}
+                                    ActionIcon {
+                                        glyph: "wordbook"
                                         visible: !!option.modelData.term && !!option.modelData.definition
                                         text: qsTr("Save to Wordbook")
                                         onClicked: {
@@ -629,28 +682,6 @@ Column {
                                         }
                                     }
                                 }
-                            }
-                        }
-
-                        Flow {
-                            width: parent.width
-                            spacing: 6
-
-                            Button {
-                                ClickCursor {}
-                                text: qsTr("Show in draft")
-                                onClicked: {
-                                    const item = suggestion.modelData
-                                    practice.highlight(item.start, item.state === "applied" ? item.replacement : item.original)
-                                }
-                            }
-
-                            Button {
-                                ClickCursor {}
-                                enabled: !practice.pending
-                                text: suggestion.modelData.state === "applied" ? qsTr("Undo replacement") : qsTr("Dismiss")
-                                onClicked: practice.changeSuggestion(suggestion.index, -1,
-                                    suggestion.modelData.state === "applied" ? "undo" : "dismiss")
                             }
                         }
                     }

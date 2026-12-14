@@ -8,19 +8,19 @@ RowLayout {
     required property string title
     required property string page
     readonly property bool desktop: !!Window.window?.pageWidth
-    readonly property int iconSize: desktop ? Typography.scaled(22, backend.fontSizePercent, Window.window) : 24
-    spacing: desktop ? 10 : 8
+    spacing: 8
 
     Image {
+        visible: !heading.desktop
         source: "qrc:/icons/" + heading.page + ".svg"
-        Layout.preferredWidth: heading.iconSize
-        Layout.preferredHeight: heading.iconSize
+        Layout.preferredWidth: 24
+        Layout.preferredHeight: 24
     }
 
     Label {
         Layout.fillWidth: true
         text: heading.title
-        font.pixelSize: Typography.scaled(heading.desktop ? 26 : 24, backend.fontSizePercent, Window.window)
+        font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
         wrapMode: Text.Wrap
     }

@@ -814,7 +814,6 @@ ApplicationWindow {
                         onAiDefinitionSelected: win.definitionSourceChoice = "ai"
                         visible: !win.sentenceMode
                         hint: win.textSecondary
-                        line: win.lineColor
                     }
 
                 }

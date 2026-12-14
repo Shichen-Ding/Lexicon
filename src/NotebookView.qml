@@ -434,13 +434,6 @@ Column {
                 Layout.fillWidth: true
             }
 
-            Label {
-                visible: !notebook.compact
-                text: qsTr("Sort by")
-                font.pixelSize: searchRow.controlFontSize
-                Layout.rightMargin: 7
-            }
-
             Dropdown {
                 id: order
                 objectName: "wordbookSort"
@@ -458,6 +451,7 @@ Column {
                 font.pixelSize: searchRow.controlFontSize
                 model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity"), qsTr("Sentence count")]
                 Accessible.name: qsTr("Sort words")
+                HoverTip { visible: order.hovered; text: order.Accessible.name }
 
                 readonly property real widestLabel: Math.max(...model.map(label => sortFont.advanceWidth(label)))
 

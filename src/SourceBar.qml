@@ -10,7 +10,6 @@ Item {
     implicitHeight: sources.implicitHeight
     implicitWidth: sources.implicitWidth
     property color hint: "#9898a2"
-    property color line: "#2a2a33"
     property color accent: theme.accent
     property bool showingAiDefinition: false
     property bool aiDefinitionAvailable: false
@@ -28,8 +27,6 @@ Item {
         id: sourceSelection
         objectName: "dictionarySourceSelection"
         color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
-        border.width: 1
-        border.color: root.accent
         radius: selectedItem?.background?.radius ?? 0
         selectedItem: {
             const source = root.selectedSource
@@ -110,8 +107,8 @@ Item {
                 background: Rectangle {
                     radius: Math.min(8, theme.radius)
                     color: chip.hovered || chip.visualFocus ? "#1c1c22" : "transparent"
-                    border.width: 1
-                    border.color: root.line
+                    border.width: chip.visualFocus ? 1 : 0
+                    border.color: root.accent
                     opacity: 1 - chip.selectionCoverage
 
                     Behavior on color {

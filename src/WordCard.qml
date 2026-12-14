@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "Typography.js" as Typography
 
@@ -120,62 +119,43 @@ Rectangle {
                 }
             }
 
-            Label {
+            Flow {
                 width: parent.width
-                text: card.entry ? card.entry.word : ""
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: Typography.scaled(32, backend.fontSizePercent, Window.window)
-                font.weight: Font.DemiBold
-            }
+                spacing: 6
 
-            Component {
-                id: wordActions
+                Label {
+                    text: card.entry ? card.entry.word : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Typography.scaled(30, backend.fontSizePercent, Window.window)
+                    font.weight: Font.DemiBold
+                    width: implicitWidth + actions.width + parent.spacing <= parent.width
+                        ? parent.width - actions.width - parent.spacing : parent.width
+                }
 
-                Flow {
-                    spacing: 4
+                Row {
+                    id: actions
+                    visible: !!card.entry
 
-                    ToolButton {
-                        ClickCursor {}
+                    ActionIcon {
                         text: qsTr("Look up")
-                        icon.source: "qrc:/icons/search.svg"
-                        icon.width: 16
-                        icon.height: 16
-                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                        horizontalPadding: 7
+                        glyph: "search"
                         onClicked: card.lookupRequested(card.entry.word)
                     }
 
-                    ToolButton {
-                        ClickCursor {}
+                    ActionIcon {
                         text: qsTr("Start family")
-                        icon.source: "qrc:/icons/wordmap.svg"
-                        icon.width: 16
-                        icon.height: 16
-                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                        horizontalPadding: 7
+                        glyph: "wordmap"
                         onClicked: card.startFamilyRequested(card.entry.word)
                     }
 
-                    ToolButton {
-                        ClickCursor {}
-                        Material.foreground: card.deleteColor
+                    ActionIcon {
                         text: qsTr("Delete")
-                        icon.source: "qrc:/icons/trash.svg"
-                        icon.width: 16
-                        icon.height: 16
-                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                        horizontalPadding: 7
+                        glyph: "trash"
+                        ink: card.deleteColor
                         onClicked: card.deleteRequested(card.entry.word)
                     }
                 }
-            }
-
-            Loader {
-                width: parent.width
-                active: !!card.entry && !(card.entry.senses || []).length
-                visible: active
-                sourceComponent: wordActions
             }
 
             Repeater {
@@ -260,13 +240,6 @@ Rectangle {
                                 text: qsTr("Could not restore the original definition. Try again.")
                                 color: "#ff9ba0"
                                 wrapMode: Text.Wrap
-                            }
-
-                            Loader {
-                                width: parent.width
-                                active: meaning.index === 0
-                                visible: active
-                                sourceComponent: wordActions
                             }
 
                             Rectangle {
