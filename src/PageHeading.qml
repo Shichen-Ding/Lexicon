@@ -18,10 +18,18 @@ RowLayout {
     }
 
     Label {
+        id: titleLabel
         Layout.fillWidth: true
         text: heading.title
         font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
         font.weight: Font.DemiBold
         wrapMode: Text.Wrap
+
+        Binding {
+            target: titleLabel
+            property: "color"
+            when: heading.desktop && (heading.page === "dictionary" || heading.page === "wordbook")
+            value: theme.accent
+        }
     }
 }
