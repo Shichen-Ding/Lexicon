@@ -24,10 +24,20 @@ Item {
     readonly property int tabHeight: Math.max(29, Typography.scaled(13, backend.fontSizePercent, Window.window) + 14)
     readonly property string selectedSource: showingAiDefinition ? "ai" : backend.source
 
+    Rectangle {
+        anchors.left: parent.left
+        width: sources.implicitWidth
+        height: sources.implicitHeight
+        radius: Math.min(height / 2, 14)
+        color: "#181c24"
+        border.color: "#2b323f"
+    }
+
     SlidingSelection {
         id: sourceSelection
         objectName: "dictionarySourceSelection"
-        color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
+        color: Qt.tint("#283c51", Qt.alpha(root.accent, 0.12))
+        border.color: Qt.alpha(root.accent, 0.32)
         radius: height / 2
         selectedItem: {
             const source = root.selectedSource
@@ -43,7 +53,8 @@ Item {
     Flow {
         id: sources
         width: parent.width
-        spacing: 5
+        padding: 4
+        spacing: 3
 
         function focusSource(index, offset) {
             const chip = sourceChips.itemAt(index + offset)
@@ -107,7 +118,7 @@ Item {
 
                 background: Rectangle {
                     radius: height / 2
-                    color: chip.hovered || chip.visualFocus ? "#1c1c22" : "transparent"
+                    color: chip.hovered || chip.visualFocus ? "#262e39" : "transparent"
                     border.width: chip.visualFocus ? 1 : 0
                     border.color: root.accent
                     opacity: 1 - chip.selectionCoverage
@@ -123,7 +134,7 @@ Item {
                     text: chip.text
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: sourceSelection.foreground(chip, root.hint, root.accent)
+                    color: sourceSelection.foreground(chip, root.hint, Qt.tint("#ffffff", Qt.alpha(root.accent, 0.14)))
                     font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                 }
 
