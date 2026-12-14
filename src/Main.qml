@@ -661,7 +661,7 @@ ApplicationWindow {
                                     anchors.topMargin: sentenceInput.topPadding
                                     visible: sentenceInput.length === 0 && sentenceInput.preeditText.length === 0
                                     text: sentenceInput.placeholderText
-                                    color: win.textSecondary
+                                    color: Qt.alpha(win.accentColor, 0.82)
                                     font: sentenceInput.font
                                 }
                             }
@@ -774,7 +774,7 @@ ApplicationWindow {
                             checkable: true
                             checked: win.sentenceMode
                             icon.source: checked ? "qrc:/icons/sparkle-filled.svg" : "qrc:/icons/sparkle.svg"
-                            icon.color: checked ? win.accentColor : win.textSecondary
+                            icon.color: win.accentColor
                             icon.width: 19
                             icon.height: 19
                             Accessible.name: checked ? qsTr("Switch to word search") : qsTr("Switch to AI sentence search")
@@ -834,7 +834,6 @@ ApplicationWindow {
                         onDictionarySelected: (source) => win.selectDictionarySource(source)
                         onAiDefinitionSelected: win.definitionSourceChoice = "ai"
                         visible: !win.sentenceMode
-                        hint: win.textSecondary
                     }
 
                 }

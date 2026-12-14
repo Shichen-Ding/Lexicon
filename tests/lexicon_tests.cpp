@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QNetworkProxy>
 #include <QNetworkReply>
+#include <QPair>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -230,14 +231,14 @@ private slots:
         QVERIFY(dir.isValid());
 
         write(dir.filePath("state.json"),
-              "{\"accentOverride\":\"#9FE5C2\",\"fontSizePercent\":110,\"animationsEnabled\":false}");
+              "{\"accentOverride\":\"#123456\",\"fontSizePercent\":110,\"animationsEnabled\":false}");
         Backend first(dir.path());
         QCOMPARE(first.fontSizePercent(), 110);
         QVERIFY(!first.animationsEnabled());
         Backend stale(dir.path());
-        QCOMPARE(stale.accentOverride(), QStringLiteral("#9FE5C2"));
+        QCOMPARE(stale.accentOverride(), QStringLiteral("#123456"));
 
-        first.setAccentOverride(QStringLiteral("#FFA28A"));
+        first.setAccentOverride(QStringLiteral("#ABCDEF"));
         first.setFontSizePercent(120);
         first.setAnimationsEnabled(true);
 
@@ -245,13 +246,13 @@ private slots:
 
         {
             Backend reopened(dir.path());
-            QCOMPARE(reopened.accentOverride(), QStringLiteral("#FFA28A"));
+            QCOMPARE(reopened.accentOverride(), QStringLiteral("#ABCDEF"));
             QCOMPARE(reopened.fontSizePercent(), 120);
             QVERIFY(reopened.animationsEnabled());
             QCOMPARE(reopened.wordbookSortOrder(), 1);
         }
 
-        QTRY_COMPARE(stale.accentOverride(), QStringLiteral("#FFA28A"));
+        QTRY_COMPARE(stale.accentOverride(), QStringLiteral("#ABCDEF"));
         QTRY_COMPARE(stale.fontSizePercent(), 120);
         QTRY_VERIFY(stale.animationsEnabled());
         first.setAccentOverride(QString());
@@ -262,6 +263,38 @@ private slots:
         QCOMPARE(reopened.fontSizePercent(), 120);
         QVERIFY(reopened.animationsEnabled());
         QCOMPARE(reopened.wordbookSortOrder(), 2);
+    }
+
+    void legacyAccentPresetsMigrateToCurrentPalette()
+    {
+        const QList<QPair<QString, QString>> legacyPresets{
+            {QStringLiteral("#F4F4F5"), QStringLiteral("#EBBCBA")},
+            {QStringLiteral("#FFD60A"), QStringLiteral("#E5C890")},
+            {QStringLiteral("#FFA28A"), QStringLiteral("#EF9F76")},
+            {QStringLiteral("#9FE5C2"), QStringLiteral("#81C8BE")},
+            {QStringLiteral("#9CCFFF"), QStringLiteral("#81A1C1")},
+            {QStringLiteral("#CEB4FF"), QStringLiteral("#C4A7E7")},
+        };
+
+        for (const auto &[legacy, current] : legacyPresets) {
+            QTemporaryDir dir;
+            QVERIFY(dir.isValid());
+            write(dir.filePath("state.json"),
+                  QStringLiteral("{\"accentOverride\":\"%1\"}").arg(legacy).toUtf8());
+
+            Backend migrated(dir.path());
+            QCOMPARE(migrated.accentOverride(), current);
+            QCOMPARE(Backend(dir.path()).accentOverride(), current);
+        }
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        write(dir.filePath("state.json"),
+              "{\"accentOverride\":\"#123456\"}");
+        Backend custom(dir.path());
+        QCOMPARE(custom.accentOverride(), QStringLiteral("#123456"));
+        custom.setAccentOverride(QStringLiteral("#ABCDEF"));
+        QCOMPARE(Backend(dir.path()).accentOverride(), QStringLiteral("#ABCDEF"));
     }
 
     void animationsPreferenceSurvivesRestart()

@@ -9,7 +9,7 @@ Item {
     id: root
     implicitHeight: sources.implicitHeight
     implicitWidth: sources.implicitWidth
-    property color hint: "#9898a2"
+    property color hint: Qt.alpha(theme.accent, 0.9)
     readonly property color accent: theme.accent
     readonly property color selectedText: theme.accentForeground
     property bool showingAiDefinition: false
@@ -30,8 +30,8 @@ Item {
         width: sources.implicitWidth
         height: sources.implicitHeight
         radius: Math.min(height / 2, 14)
-        color: Qt.tint("#17171b", Qt.alpha(root.accent, 0.04))
-        border.color: Qt.alpha(root.accent, 0.15)
+        color: Qt.tint("#17171b", Qt.alpha(root.accent, 0.10))
+        border.color: Qt.alpha(root.accent, 0.52)
     }
 
     SlidingSelection {

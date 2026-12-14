@@ -77,7 +77,7 @@ Item {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                ctx.strokeStyle = root.hint
+                ctx.strokeStyle = root.accent
                 ctx.lineWidth = 1.7
                 ctx.beginPath()
                 ctx.arc(7.2, 7.2, 5.2, 0, Math.PI * 2)
@@ -88,7 +88,7 @@ Item {
 
             Connections {
                 target: root
-                function onHintChanged() { magnifier.requestPaint() }
+                function onAccentChanged() { magnifier.requestPaint() }
             }
         }
 
@@ -99,7 +99,7 @@ Item {
             anchors.baseline: input.baseline
             visible: !root.compact
             text: qsTr("define")
-            color: root.hint
+            color: root.accent
             font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         }
 
@@ -198,7 +198,7 @@ Item {
             anchors.baseline: input.baseline
             visible: input.text.length === 0
             text: qsTr("a word")
-            color: Qt.alpha(root.hint, 0.76)
+            color: Qt.alpha(root.accent, 0.8)
             font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         }
     }

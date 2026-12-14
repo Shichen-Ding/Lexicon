@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl as ControlsImpl
 import "Typography.js" as Typography
 
 TextField {
@@ -20,13 +21,14 @@ TextField {
     background: SearchSurface {
         focused: field.activeFocus
 
-        Image {
+        ControlsImpl.IconImage {
             anchors.left: parent.left
             anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             width: 19
             height: 19
             source: "qrc:/icons/search.svg"
+            color: theme.accent
         }
 
         Label {
@@ -36,7 +38,7 @@ TextField {
             visible: !field.length && !field.preeditText.length
             text: field.prompt
             font: field.font
-            color: field.Window.window.textSecondary
+            color: Qt.alpha(theme.accent, 0.84)
             elide: Text.ElideRight
         }
     }

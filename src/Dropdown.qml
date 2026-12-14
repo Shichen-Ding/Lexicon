@@ -1,12 +1,14 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Controls.impl as ControlsImpl
 
 ComboBox {
     id: control
 
     property size chevronSize: Qt.size(20, 20)
     property real chevronInset: padding
+    property color chevronColor: "transparent"
     readonly property bool motionEnabled: backend.animationsEnabled
         && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
     readonly property real optionHeight: Math.max(36, optionFont.height + 12)
@@ -32,7 +34,7 @@ ComboBox {
 
     FontMetrics { id: optionFont; font: control.font }
 
-    indicator: Image {
+    indicator: ControlsImpl.IconImage {
         x: control.mirrored ? control.chevronInset : control.width - width - control.chevronInset
         y: (control.height - height) / 2
         width: control.chevronSize.width
@@ -40,6 +42,7 @@ ComboBox {
         source: "qrc:/icons/chevron-down.svg"
         opacity: control.enabled ? 1 : 0.45
         rotation: 180 * (1 - surface.offset)
+        color: control.chevronColor
     }
 
     delegate: MenuItem {

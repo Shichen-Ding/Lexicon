@@ -2760,15 +2760,38 @@ bool validAccentOverride(const QString &color)
     static const QRegularExpression hexColor(QStringLiteral(R"(\A#[0-9a-fA-F]{6}\z)"));
     return color.isEmpty() || hexColor.match(color).hasMatch();
 }
+
+QString migrateAccentPreset(const QString &color)
+{
+    // Older releases offered these preset colours. Keep a saved choice by
+    // moving it to the closest preset in the current palette; custom colours
+    // pass through unchanged.
+    static const QMap<QString, QString> legacyPresets{
+        {QStringLiteral("#F4F4F5"), QStringLiteral("#EBBCBA")},
+        {QStringLiteral("#FFD60A"), QStringLiteral("#E5C890")},
+        {QStringLiteral("#FFA28A"), QStringLiteral("#EF9F76")},
+        {QStringLiteral("#9FE5C2"), QStringLiteral("#81C8BE")},
+        {QStringLiteral("#9CCFFF"), QStringLiteral("#81A1C1")},
+        {QStringLiteral("#CEB4FF"), QStringLiteral("#C4A7E7")},
+    };
+    return legacyPresets.value(color, color);
+}
 }
 
 void Backend::reloadAppearanceSettings()
 {
     m_appearanceSettings.sync();
-    const QString accent = m_appearanceSettings.value("accentOverride").toString().toUpper();
-    if (validAccentOverride(accent) && accent != m_accentOverride) {
-        m_accentOverride = accent;
-        emit accentOverrideChanged();
+    const QString storedAccent = m_appearanceSettings.value("accentOverride").toString().toUpper();
+    const QString accent = migrateAccentPreset(storedAccent);
+    if (validAccentOverride(accent)) {
+        if (accent != storedAccent) {
+            m_appearanceSettings.setValue("accentOverride", accent);
+            m_appearanceSettings.sync();
+        }
+        if (accent != m_accentOverride) {
+            m_accentOverride = accent;
+            emit accentOverrideChanged();
+        }
     }
     const int fontSize = m_appearanceSettings.value("fontSizePercent", 100).toInt();
     if (fontSize >= 70 && fontSize <= 130 && fontSize % 10 == 0 && fontSize != m_fontSizePercent) {

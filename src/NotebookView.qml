@@ -360,7 +360,7 @@ Column {
                 icon.source: "qrc:/icons/filter.svg"
                 icon.width: 18
                 icon.height: 18
-                icon.color: notebook.searchAllFields ? "#b8b8c4" : theme.accent
+                icon.color: notebook.searchAllFields ? Qt.alpha(theme.accent, 0.82) : theme.accent
                 Accessible.name: qsTr("Filter wordbook search")
                 ClickCursor {}
                 HoverTip {
@@ -440,10 +440,16 @@ Column {
 
                 chevronSize: Qt.size(18, 18)
                 chevronInset: indicatorInset
+                chevronColor: theme.accent
+
+                background: SearchSurface {
+                    focused: order.activeFocus
+                }
 
                 contentItem: Label {
                     text: order.displayText
                     font: order.font
+                    color: theme.accent
                     horizontalAlignment: order.mirrored ? Text.AlignRight : Text.AlignLeft
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -855,12 +861,13 @@ Column {
                                 valueRole: "color"
                                 model: [
                                     { label: qsTr("System"), color: "" },
-                                    { label: qsTr("White"), color: "#F4F4F5" },
-                                    { label: qsTr("Amber"), color: "#FFD60A" },
-                                    { label: qsTr("Coral"), color: "#FFA28A" },
-                                    { label: qsTr("Mint"), color: "#9FE5C2" },
-                                    { label: qsTr("Sky blue"), color: "#9CCFFF" },
-                                    { label: qsTr("Lavender"), color: "#CEB4FF" }
+                                    { label: qsTr("Rose"), color: "#EBBCBA" },
+                                    { label: qsTr("Sand"), color: "#E5C890" },
+                                    { label: qsTr("Leaf"), color: "#A7C080" },
+                                    { label: qsTr("Teal"), color: "#81C8BE" },
+                                    { label: qsTr("Steel blue"), color: "#81A1C1" },
+                                    { label: qsTr("Lavender"), color: "#C4A7E7" },
+                                    { label: qsTr("Peach"), color: "#EF9F76" }
                                 ]
                                 currentValue: backend.accentOverride
                                 onActivated: backend.accentOverride = currentValue
