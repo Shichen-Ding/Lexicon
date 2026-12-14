@@ -224,6 +224,46 @@ private slots:
         QCOMPARE(Backend(dir.path()).wordbookSortOrder(), 1);
     }
 
+    void appearanceSurvivesWritesFromOtherWindows()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        write(dir.filePath("state.json"),
+              "{\"accentOverride\":\"#9FE5C2\",\"fontSizePercent\":110,\"animationsEnabled\":false}");
+        Backend first(dir.path());
+        QCOMPARE(first.fontSizePercent(), 110);
+        QVERIFY(!first.animationsEnabled());
+        Backend stale(dir.path());
+        QCOMPARE(stale.accentOverride(), QStringLiteral("#9FE5C2"));
+
+        first.setAccentOverride(QStringLiteral("#FFA28A"));
+        first.setFontSizePercent(120);
+        first.setAnimationsEnabled(true);
+
+        stale.setWordbookSortOrder(1);
+
+        {
+            Backend reopened(dir.path());
+            QCOMPARE(reopened.accentOverride(), QStringLiteral("#FFA28A"));
+            QCOMPARE(reopened.fontSizePercent(), 120);
+            QVERIFY(reopened.animationsEnabled());
+            QCOMPARE(reopened.wordbookSortOrder(), 1);
+        }
+
+        QTRY_COMPARE(stale.accentOverride(), QStringLiteral("#FFA28A"));
+        QTRY_COMPARE(stale.fontSizePercent(), 120);
+        QTRY_VERIFY(stale.animationsEnabled());
+        first.setAccentOverride(QString());
+        stale.setWordbookSortOrder(2);
+
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.accentOverride(), QString());
+        QCOMPARE(reopened.fontSizePercent(), 120);
+        QVERIFY(reopened.animationsEnabled());
+        QCOMPARE(reopened.wordbookSortOrder(), 2);
+    }
+
     void animationsPreferenceSurvivesRestart()
     {
         QTemporaryDir dir;

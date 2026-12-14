@@ -366,7 +366,9 @@ private:
     QSettings m_savedLinks;
     QSettings m_writingSettings;
     QSettings m_dictionarySettings;
-    QFileSystemWatcher m_dictionarySettingsWatcher;
+    QSettings m_appearanceSettings;
+    QFileSystemWatcher m_settingsWatcher;
+    void reloadAppearanceSettings();
     void reloadDictionarySettings();
     QStringList m_wordsToScan;
     bool m_scanningWordForms = false;

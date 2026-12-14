@@ -393,6 +393,7 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
       m_savedLinks(m_stateDirectory + "/notebook-links.ini", QSettings::IniFormat),
       m_writingSettings(m_stateDirectory + "/writing-notebook.ini", QSettings::IniFormat),
       m_dictionarySettings(m_stateDirectory + "/dictionaries.ini", QSettings::IniFormat),
+      m_appearanceSettings(m_stateDirectory + "/appearance.ini", QSettings::IniFormat),
       m_network(this)
 {
     for (const auto &source : Dictionary::sources())
@@ -403,9 +404,12 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
         m_dictionarySettings.sync();
     }
     reloadDictionarySettings();
-    m_dictionarySettingsWatcher.addPath(m_stateDirectory);
-    connect(&m_dictionarySettingsWatcher, &QFileSystemWatcher::directoryChanged,
+    reloadAppearanceSettings();
+    m_settingsWatcher.addPath(m_stateDirectory);
+    connect(&m_settingsWatcher, &QFileSystemWatcher::directoryChanged,
             this, &Backend::reloadDictionarySettings);
+    connect(&m_settingsWatcher, &QFileSystemWatcher::directoryChanged,
+            this, &Backend::reloadAppearanceSettings);
     loadWhatsNew();
     loadShortcuts();
     QVariantList records;
@@ -2758,22 +2762,40 @@ bool validAccentOverride(const QString &color)
 }
 }
 
+void Backend::reloadAppearanceSettings()
+{
+    m_appearanceSettings.sync();
+    const QString accent = m_appearanceSettings.value("accentOverride").toString().toUpper();
+    if (validAccentOverride(accent) && accent != m_accentOverride) {
+        m_accentOverride = accent;
+        emit accentOverrideChanged();
+    }
+    const int fontSize = m_appearanceSettings.value("fontSizePercent", 100).toInt();
+    if (fontSize >= 70 && fontSize <= 130 && fontSize % 10 == 0 && fontSize != m_fontSizePercent) {
+        m_fontSizePercent = fontSize;
+        emit fontSizePercentChanged();
+    }
+    const bool animations = m_appearanceSettings.value("animationsEnabled", true).toBool();
+    if (animations != m_animationsEnabled) {
+        m_animationsEnabled = animations;
+        emit animationsEnabledChanged();
+    }
+}
+
 void Backend::setFontSizePercent(int percent)
 {
     if (percent < 70 || percent > 130 || percent % 10 != 0 || percent == m_fontSizePercent)
         return;
-    m_fontSizePercent = percent;
-    saveState();
-    emit fontSizePercentChanged();
+    m_appearanceSettings.setValue("fontSizePercent", percent);
+    reloadAppearanceSettings();
 }
 
 void Backend::setAnimationsEnabled(bool enabled)
 {
     if (m_animationsEnabled == enabled)
         return;
-    m_animationsEnabled = enabled;
-    saveState();
-    emit animationsEnabledChanged();
+    m_appearanceSettings.setValue("animationsEnabled", enabled);
+    reloadAppearanceSettings();
 }
 
 void Backend::setAccentOverride(const QString &color)
@@ -2782,9 +2804,8 @@ void Backend::setAccentOverride(const QString &color)
     if (!validAccentOverride(normalized) || normalized == m_accentOverride)
         return;
 
-    m_accentOverride = normalized;
-    saveState();
-    emit accentOverrideChanged();
+    m_appearanceSettings.setValue("accentOverride", normalized);
+    reloadAppearanceSettings();
 }
 
 void Backend::setWordbookSortOrder(int order)
@@ -2805,18 +2826,15 @@ void Backend::loadState()
     const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
 
     m_automaticUpdates = root.value("automaticUpdates").toBool();
-    m_animationsEnabled = root.value("animationsEnabled").toBool(true);
+    // Import legacy preferences once. Older windows can still rewrite state.json.
+    for (const QString &key : {QStringLiteral("accentOverride"), QStringLiteral("fontSizePercent"),
+                               QStringLiteral("animationsEnabled")}) {
+        if (root.contains(key) && !m_appearanceSettings.contains(key))
+            m_appearanceSettings.setValue(key, root.value(key).toVariant());
+    }
     const int sortOrder = root.value("wordbookSortOrder").toInt();
     if (sortOrder >= 0 && sortOrder <= 4)
         m_wordbookSortOrder = sortOrder;
-
-    const int fontSize = root.value("fontSizePercent").toInt(100);
-    if (fontSize >= 70 && fontSize <= 130 && fontSize % 10 == 0)
-        m_fontSizePercent = fontSize;
-
-    const QString savedAccent = root.value("accentOverride").toString().toUpper();
-    if (validAccentOverride(savedAccent))
-        m_accentOverride = savedAccent;
 
     for (const auto &value : root.value("disabledDictionaries").toArray())
         m_disabledSources.insert(value.toString());
@@ -2851,9 +2869,6 @@ void Backend::saveState()
         {"source", m_source},
         {"automaticUpdates", m_automaticUpdates},
         {"disabledDictionaries", QJsonArray::fromStringList(m_disabledSources.values())},
-        {"accentOverride", m_accentOverride},
-        {"fontSizePercent", m_fontSizePercent},
-        {"animationsEnabled", m_animationsEnabled},
         {"wordbookSortOrder", m_wordbookSortOrder},
         {"history", QJsonArray::fromStringList(m_history)},
         {"recentLookups", m_historyState},
