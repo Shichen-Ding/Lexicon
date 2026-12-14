@@ -1444,26 +1444,71 @@ void Backend::runWritingKeyring(const QString &endpoint, bool lookup, const QStr
 }
 
 namespace {
-QVariantMap writingStage(const QString &title, const QString &question)
+const QString writingPlanInstructions = QStringLiteral(
+    "Each stage is {title: string, objective: string, instruction: string, questions: [string], "
+    "min_words: integer, max_words: integer}. Use a specific title or central question that names the "
+    "issue the writer will address. State the writing objective and give a short contextual instruction "
+    "explaining what to accomplish. Include two to five distinct, topic-specific, open-ended guiding "
+    "questions. Give a positive, realistic suggested word range. Do not use generic headings such as "
+    "'Start writing', 'Develop your ideas' or 'Provide an example'. Do not supply answers or arguments. "
+    "Use plain English. A stage is a thinking and writing task and need not be a paragraph.");
+
+QVariantMap writingStageGuidance(const QVariantMap &stage)
 {
-    return {{"id", QUuid::createUuid().toString(QUuid::WithoutBraces)}, {"title", title}, {"question", question}};
+    static const QStringList keys{"title", "objective", "instruction", "questions", "min_words", "max_words", "question"};
+    QVariantMap guidance;
+    for (const auto &key : keys) {
+        if (stage.contains(key))
+            guidance.insert(key, stage.value(key));
+    }
+    return guidance;
 }
 
-bool readWritingPlan(const QJsonValue &value, QVariantList &stages)
+bool readWritingPlan(const QJsonValue &value, QVariantList &stages, int wordLimit, bool initial = false)
 {
     const auto plan = value.toArray();
-    if (!value.isArray() || plan.size() > 8)
+    const int minimumStages = wordLimit >= 150 ? 2 : 1;
+    if (!value.isArray() || plan.size() > 8 || (initial && plan.size() < minimumStages))
         return false;
 
+    static const QSet<QString> genericTitles{"start writing", "develop your ideas", "provide an example"};
+    QSet<QString> titles;
+    int minimumTotal = 0;
+    int maximumTotal = 0;
     for (const auto &entry : plan) {
         const auto stage = entry.toObject();
-        const auto title = stage.value("title").toString().trimmed();
-        const auto question = stage.value("question").toString().trimmed();
-        if (title.isEmpty() || question.isEmpty())
+        const auto title = stage.value("title").toString().simplified();
+        const auto objective = stage.value("objective").toString().trimmed();
+        const auto instruction = stage.value("instruction").toString().trimmed();
+        const int minimum = stage.value("min_words").toInt();
+        const int maximum = stage.value("max_words").toInt();
+        const auto questions = stage.value("questions").toArray();
+        auto titleKey = title.toCaseFolded();
+        while (titleKey.endsWith('.') || titleKey.endsWith('?') || titleKey.endsWith('!'))
+            titleKey.chop(1);
+        if (title.isEmpty() || objective.isEmpty() || instruction.isEmpty() || minimum < 1
+            || maximum < minimum || maximum > wordLimit || questions.size() < 2 || questions.size() > 5
+            || genericTitles.contains(titleKey) || titles.contains(titleKey))
             return false;
-        stages.append(writingStage(title, question));
+
+        QVariantList prompts;
+        QSet<QString> uniqueQuestions;
+        for (const auto &question : questions) {
+            const auto prompt = question.toString().simplified();
+            if (prompt.isEmpty() || uniqueQuestions.contains(prompt.toCaseFolded()))
+                return false;
+            uniqueQuestions.insert(prompt.toCaseFolded());
+            prompts.append(prompt);
+        }
+
+        titles.insert(titleKey);
+        minimumTotal += minimum;
+        maximumTotal += maximum;
+        stages.append(QVariantMap{{"id", QUuid::createUuid().toString(QUuid::WithoutBraces)},
+            {"title", title}, {"objective", objective}, {"instruction", instruction}, {"questions", prompts},
+            {"min_words", minimum}, {"max_words", maximum}});
     }
-    return true;
+    return !initial || (minimumTotal <= wordLimit && maximumTotal >= wordLimit);
 }
 
 qsizetype writingStageIndex(const QVariantList &stages, const QString &id)
@@ -1497,6 +1542,44 @@ QString assembledWriting(const QVariantList &stages, bool original)
             passages.append(draft);
     }
     return passages.join("\n\n");
+}
+
+QJsonObject writingTutorContext(const QString &topic, const QVariantMap &exercise, qsizetype index)
+{
+    const auto stages = exercise.value("stages").toList();
+    QVariantList writing;
+    QVariantList completed;
+    QVariantList remaining;
+    int wordCount = 0;
+    for (qsizetype i = 0; i < stages.size(); ++i) {
+        const auto item = stages.at(i).toMap();
+        const auto text = item.value("draft").toString();
+        auto guidance = writingStageGuidance(item);
+        if (!text.trimmed().isEmpty()) {
+            writing.append(QVariantMap{{"title", item.value("title")}, {"text", text}, {"active", i == index}});
+            wordCount += writingWordCount(text);
+        }
+        if (item.value("completed").toBool()) {
+            QVariantMap feedback;
+            for (const auto &key : {"strength", "reasoning", "language"}) {
+                if (item.contains(key))
+                    feedback.insert(key, item.value(key));
+            }
+            guidance.insert("feedback", feedback);
+            guidance.insert("feedback_on_earlier_draft", item.value("reviewedDraft") != text);
+            completed.append(guidance);
+        } else if (i != index) {
+            guidance.insert("already_started", !text.isEmpty());
+            remaining.append(guidance);
+        }
+    }
+
+    return {{"topic", topic}, {"genre", exercise.value("genre").toString()},
+        {"difficulty", exercise.value("difficulty").toString()}, {"word_limit", exercise.value("wordLimit").toInt()},
+        {"words_written", wordCount}, {"essay", assembledWriting(stages, false)},
+        {"writing", QJsonArray::fromVariantList(writing)}, {"completed_objectives", QJsonArray::fromVariantList(completed)},
+        {"active_stage", QJsonObject::fromVariantMap(writingStageGuidance(stages.at(index).toMap()))},
+        {"remaining_plan", QJsonArray::fromVariantList(remaining)}};
 }
 
 QVariantList writingSuggestions(const QJsonArray &entries, const QString &draft)
@@ -1587,7 +1670,7 @@ QVariantList Backend::writingExercises()
                     {"draft", draft}, {"original", draft}, {"completed", true}});
             }
             if (stages.isEmpty())
-                stages.append(writingStage(tr("Start writing"), {}));
+                stages.append(QVariantMap{{"id", QUuid::createUuid().toString(QUuid::WithoutBraces)}});
 
             const auto current = stages.last().toMap().value("id");
             exercise = {{"genre", "Argumentative"}, {"difficulty", "Intermediate"}, {"wordLimit", 250},
@@ -1774,6 +1857,57 @@ QString Backend::saveWritingExerciseDraft(const QString &id)
     return m_writingSettings.status() == QSettings::NoError ? title : QString{};
 }
 
+void Backend::generateWritingGuidance(const QString &id, const QString &section, const QString &endpoint,
+                                      const QString &model, const QString &apiKey)
+{
+    const auto exercise = writingTutor(id);
+    const auto stages = exercise.value("stages").toList();
+    const auto index = writingStageIndex(stages, section);
+    if (index < 0)
+        return;
+    const auto stage = stages.at(index).toMap();
+    const bool initial = stages.size() == 1 && !stage.value("completed").toBool();
+    const int wordLimit = exercise.value("wordLimit").toInt();
+    const auto topic = m_writingSettings.value("exercises/" + id + "/topic").toString();
+
+    const QString task = initial
+        ? QStringLiteral("Create a complete provisional plan for this existing topic. For 150 words or more, "
+                         "generate two to eight stages. The stage ranges together must cover the target length. "
+                         "Make the first stage accommodate any draft already written.")
+        : QStringLiteral("Generate guidance for exactly one stage, the active stage. Keep its role in the "
+                         "essay and accommodate any draft already written. Use the completed objectives and "
+                         "remaining plan to make the instruction and questions specific.");
+    requestWritingCompletion(endpoint, model, apiKey,
+        task + " Return JSON {stages: array}. " + writingPlanInstructions,
+        writingTutorContext(topic, exercise, index),
+        [this, id, section, stages, index, initial, wordLimit](const QJsonObject &result, const QString &error) {
+            QVariantList plan;
+            if (!error.isEmpty() || !readWritingPlan(result.value("stages"), plan, wordLimit, initial)
+                || plan.isEmpty() || (!initial && plan.size() != 1)) {
+                emit writingGuidanceGenerated(id, section, error.isEmpty()
+                    ? tr("The model returned incomplete stage guidance. Try again.") : error);
+                return;
+            }
+            auto exercise = writingTutor(id);
+            auto current = exercise.value("stages").toList();
+            if (current != stages) {
+                emit writingGuidanceGenerated(id, section, tr("The writing changed. Generate guidance again."));
+                return;
+            }
+            auto stage = current.at(index).toMap();
+            stage.remove("question");
+            const auto guidance = writingStageGuidance(plan.takeFirst().toMap());
+            for (auto it = guidance.cbegin(); it != guidance.cend(); ++it)
+                stage.insert(it.key(), it.value());
+            current[index] = stage;
+            if (initial)
+                current.append(plan);
+            exercise.insert("stages", current);
+            emit writingGuidanceGenerated(id, section, saveWritingTutor(id, exercise) ? QString{}
+                                           : tr("Could not save the stage guidance locally."));
+        });
+}
+
 void Backend::evaluateWritingStage(const QString &id, const QString &section, const QString &endpoint,
                                    const QString &model, const QString &apiKey)
 {
@@ -1787,27 +1921,8 @@ void Backend::evaluateWritingStage(const QString &id, const QString &section, co
     if (draft.trimmed().isEmpty() || stage.value("reviewedDraft") == draft)
         return;
 
-    QVariantList writing;
-    QVariantList remaining;
-    int wordCount = 0;
-    for (qsizetype i = 0; i < stages.size(); ++i) {
-        const auto item = stages.at(i).toMap();
-        const auto text = item.value("draft").toString();
-        if (!text.trimmed().isEmpty()) {
-            writing.append(QVariantMap{{"objective", item.value("title")}, {"text", text}, {"active", i == index}});
-            wordCount += writingWordCount(text);
-        }
-        if (i != index && !item.value("completed").toBool()) {
-            remaining.append(QVariantMap{{"title", item.value("title")}, {"question", item.value("question")},
-                                         {"already_started", !text.isEmpty()}});
-        }
-    }
-
     const auto topic = m_writingSettings.value("exercises/" + id + "/topic").toString();
-    const QJsonObject input{{"topic", topic}, {"genre", exercise.value("genre").toString()},
-        {"difficulty", exercise.value("difficulty").toString()}, {"word_limit", exercise.value("wordLimit").toInt()},
-        {"words_written", wordCount}, {"writing", QJsonArray::fromVariantList(writing)},
-        {"question", stage.value("question").toString()}, {"remaining_plan", QJsonArray::fromVariantList(remaining)}};
+    const auto input = writingTutorContext(topic, exercise, index);
     requestWritingCompletion(endpoint, model, apiKey,
         "You are an adaptive English writing tutor. Evaluate only the active passage, using the other writing for context. "
         "Return JSON: {strength: string, reasoning: string, language: string, suggestions: array, remaining: array}. "
@@ -1819,19 +1934,21 @@ void Backend::evaluateWritingStage(const QString &id, const QString &section, co
         "expressions. Use category labels such as Grammar, Collocation, Concision, Precision, Register or Naturalness. "
         "Give one to three alternatives preserving voice, meaning and claims. Flag any change in meaning or factual "
         "precision. Include term and a short English definition only for a useful lookup or vocabulary item. "
-        "Reconsider only unfinished objectives. Replace the unopened plan with zero to eight {title, question} objects "
+        "Use the accumulated essay, completed objectives and prior feedback when reconsidering unfinished objectives. "
+        "Replace the unopened plan with zero to eight fully guided stage objects "
         "in writing order. Account for all writing already present and the remaining word budget. Skip objectives "
         "already met, merge redundant tasks and ask questions tied to the writer's actual ideas and missing links. "
         "Keep an already-started objective out of the replacement plan because its draft is retained. Move toward a "
         "conclusion or other genre-appropriate ending once development is sufficient. Use an empty array when the "
-        "writing is ready for holistic review. A stage need not correspond to a paragraph. Never supply arguments.",
+        "writing is ready for holistic review. In the next stage instruction, acknowledge a specific point the writer "
+        "made and connect it to the new task without doing the reasoning for them. " + writingPlanInstructions,
         input, [this, id, section, index, stages, draft](const QJsonObject &result, const QString &error) {
             auto exercise = writingTutor(id);
             QVariantList remaining;
             const auto strength = result.value("strength").toString().trimmed();
             if (!error.isEmpty() || strength.isEmpty() || !result.value("reasoning").isString()
                 || !result.value("language").isString() || !result.value("suggestions").isArray()
-                || !readWritingPlan(result.value("remaining"), remaining)) {
+                || !readWritingPlan(result.value("remaining"), remaining, exercise.value("wordLimit").toInt())) {
                 emit writingStageEvaluated(id, section, error.isEmpty() ? tr("The model returned incomplete feedback. Try again.") : error);
                 return;
             }
@@ -1946,15 +2063,15 @@ void Backend::generateWritingExercise(const QString &endpoint, const QString &mo
         {"recent_topics", recentTopics}, {"genre", genre}, {"difficulty", difficulty}, {"word_limit", wordLimit}};
     requestWritingCompletion(endpoint, model, apiKey,
         "Create a fresh, specific English writing exercise suited to the genre, difficulty and total word limit. "
-        "Use the category for inspiration and avoid recent topics. Return JSON {topic: string, stages: [{title, question}]}. "
-        "Choose one to eight thinking stages in a useful writing order. Vary the number and objectives with the "
-        "topic and genre. Each question must be specific to the topic and prompt independent thought. Avoid generic "
-        "paragraph templates, supplying arguments, and model answers. Stages are writing scaffolding and need not "
-        "correspond to paragraphs. Use plain English.",
+        "Use the category for inspiration and avoid recent topics. Return JSON {topic: string, stages: array}. "
+        "Create the whole provisional plan now. For 150 words or more, provide two to eight distinct stages, "
+        "normally three to five, ordered to help the writer build the piece. For shorter pieces, use one to eight "
+        "as appropriate. The combined minimum word counts must be at or below the overall word limit and the "
+        "combined maximums at or above it. " + writingPlanInstructions,
         input, [this, genre, difficulty, wordLimit, rubric](const QJsonObject &result, const QString &error) {
             const auto topic = result.value("topic").toString().simplified();
             QVariantList stages;
-            if (!error.isEmpty() || topic.isEmpty() || !readWritingPlan(result.value("stages"), stages) || stages.isEmpty()) {
+            if (!error.isEmpty() || topic.isEmpty() || !readWritingPlan(result.value("stages"), stages, wordLimit, true)) {
                 emit writingExerciseGenerated({}, error.isEmpty() ? tr("The model did not return a complete writing plan. Try again.") : error);
                 return;
             }

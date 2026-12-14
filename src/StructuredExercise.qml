@@ -26,6 +26,7 @@ Column {
     readonly property var review: exercise?.review || ({})
     readonly property bool finished: stages.length > 0 && !exercise.needsPlan
         && stages.every(item => item.completed && (item.id === stage.id ? response.text : item.draft || "").trim())
+    readonly property bool hasGuidance: !!stage.objective && !!stage.instruction && (stage.questions?.length || 0) >= 2
     readonly property bool stageReviewed: stage.reviewedDraft === response.text
     readonly property string currentEssay: stages.map(item => (item.id === stage.id ? response.text : item.draft || "").trim())
         .filter(text => text.length).join("\n\n")
@@ -91,6 +92,17 @@ Column {
             practice.reviewOpen = false
             response.forceActiveFocus()
             practice.scrollRequested(editor.y)
+        }
+
+        function onWritingGuidanceGenerated(id, section, error) {
+            practice.pending = ""
+            if (practice.selectedId !== id)
+                return
+            practice.status = error
+            if (!error) {
+                practice.reload()
+                practice.scrollRequested(editor.y)
+            }
         }
 
         function onWritingStageEvaluated(id, section, error) {
@@ -251,21 +263,142 @@ Column {
         visible: !!practice.stage.id
         spacing: 8
 
-        Label {
+        Column {
             width: parent.width
-            text: practice.stage.title || ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-            font.weight: Font.DemiBold
+            visible: practice.hasGuidance
+            spacing: 6
+
+            Label {
+                width: parent.width
+                text: practice.stage.title || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+                font.weight: Font.DemiBold
+            }
+
+            Label {
+                width: parent.width
+                text: practice.stage.instruction || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+
+            Column {
+                id: hints
+                width: parent.width
+                spacing: 4
+
+                property bool pinned: false
+                property bool preview: false
+                property bool suppressPreview: false
+                readonly property bool expanded: pinned || preview
+                readonly property string stageId: practice.stage.id || ""
+                readonly property bool motionEnabled: backend.animationsEnabled
+                    && (Application.styleHints.accessibility?.motionPreference ?? 0)
+                        !== (Qt.MotionPreference?.ReducedMotion ?? 1)
+
+                onStageIdChanged: {
+                    pinned = false
+                    preview = false
+                    suppressPreview = false
+                }
+
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (!hovered) {
+                            hints.preview = false
+                            hints.suppressPreview = false
+                        }
+                    }
+                }
+
+                Timer {
+                    interval: 500
+                    running: hintButton.hovered && !hints.expanded && !hints.suppressPreview
+                    onTriggered: hints.preview = true
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: 8
+
+                    Button {
+                        id: hintButton
+                        hoverEnabled: true
+                        ClickCursor {}
+                        icon.source: "qrc:/icons/chevron-down.svg"
+                        flat: !hints.expanded
+                        icon.width: 14
+                        icon.height: 14
+                        text: qsTr("Hints (%1)").arg(practice.stage.questions?.length || 0)
+                        Accessible.description: hints.expanded ? qsTr("Hints expanded") : qsTr("Hints collapsed")
+                        onClicked: {
+                            hints.pinned = !hints.pinned
+                            hints.preview = false
+                            hints.suppressPreview = !hints.pinned
+                        }
+                    }
+
+                    Label {
+                        height: hintButton.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: practice.stage.min_words === practice.stage.max_words
+                            ? qsTr("%1 words suggested").arg(practice.stage.min_words || 0)
+                            : qsTr("%1–%2 words suggested").arg(practice.stage.min_words || 0)
+                                .arg(practice.stage.max_words || 0)
+                        opacity: 0.78
+                    }
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 4
+                    visible: hints.expanded
+                    opacity: hints.expanded ? 1 : 0
+
+                    Behavior on opacity {
+                        enabled: hints.motionEnabled
+                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                    }
+
+                    Label {
+                        width: parent.width
+                        text: practice.stage.objective || ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.weight: Font.DemiBold
+                    }
+
+                    Repeater {
+                        model: practice.stage.questions || []
+
+                        delegate: Label {
+                            required property string modelData
+                            width: parent.width
+                            text: "•  " + modelData
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+            }
         }
 
-        Label {
-            width: parent.width
-            visible: text.length > 0
-            text: practice.stage.question || ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
+        Button {
+            ClickCursor {}
+            visible: !practice.hasGuidance
+            text: practice.pending === "guidance" ? qsTr("Generating guidance…") : qsTr("Generate stage guidance")
+            enabled: !practice.modelSettings.busy
+            onClicked: {
+                const settings = practice.modelSettings
+                if (settings.modelReady()) {
+                    practice.status = ""
+                    practice.pending = "guidance"
+                    backend.generateWritingGuidance(practice.selectedId, practice.stage.id,
+                        settings.provider.endpoint, settings.provider.model, settings.apiKey)
+                }
+            }
         }
 
         TextArea {
@@ -277,7 +410,8 @@ Column {
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.Wrap
             selectByMouse: true
-            readOnly: practice.pending === "stage" || practice.pending === "review"
+            visible: practice.hasGuidance || !!text
+            readOnly: practice.pending === "stage" || practice.pending === "review" || practice.pending === "guidance"
             persistentSelection: true
 
             onTextChanged: {
@@ -305,7 +439,8 @@ Column {
                 ClickCursor {}
                 text: practice.pending === "stage" ? qsTr("Evaluating…")
                     : practice.stage.completed ? qsTr("Evaluate changes") : qsTr("Submit stage")
-                enabled: !practice.modelSettings.busy && !!response.text.trim() && !practice.stageReviewed
+                enabled: practice.hasGuidance && !practice.modelSettings.busy
+                    && !!response.text.trim() && !practice.stageReviewed
                 onClicked: {
                     const settings = practice.modelSettings
                     if (settings.modelReady()) {

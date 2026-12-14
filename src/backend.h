@@ -180,6 +180,8 @@ public:
     Q_INVOKABLE void generateWritingExercise(const QString &endpoint, const QString &model, const QString &apiKey,
                                              const QString &genre, const QString &difficulty, int wordLimit);
     Q_INVOKABLE void selectWritingStage(const QString &id, const QString &section);
+    Q_INVOKABLE void generateWritingGuidance(const QString &id, const QString &section, const QString &endpoint,
+                                             const QString &model, const QString &apiKey);
     Q_INVOKABLE void evaluateWritingStage(const QString &id, const QString &section, const QString &endpoint,
                                           const QString &model, const QString &apiKey);
     Q_INVOKABLE QVariantMap editWritingSuggestion(const QString &id, const QString &section,
@@ -223,6 +225,7 @@ signals:
     void sentenceAnalyzed(const QVariantList &items, const QString &error);
     void definitionRefined(int id, const QString &error);
     void writingExerciseGenerated(const QVariantMap &exercise, const QString &error);
+    void writingGuidanceGenerated(const QString &id, const QString &section, const QString &error);
     void writingStageEvaluated(const QString &id, const QString &section, const QString &error);
     void writingExerciseReviewed(const QString &id, const QVariantMap &review, const QString &error);
     void writingKeySaved(const QString &endpoint);

@@ -871,9 +871,30 @@ esac
         QVERIFY(request.contains("Advanced"));
 
         const QString topic = "Should cities make public transit free?";
-        const QJsonObject position{{"title", "Take a position"}, {"question", "Who would benefit from free transit?"}};
-        const QJsonObject example{{"title", "Give an example"}, {"question", "Who spends a lot on fares?"}};
-        const QJsonObject connection{{"title", "Connect the reasoning"}, {"question", "How would fares affect access to work?"}};
+        const auto stage = [](const QString &title, const QString &objective, const QString &instruction,
+                              const QString &first, const QString &second, int minimum, int maximum) {
+            return QJsonObject{{"title", title}, {"objective", objective}, {"instruction", instruction},
+                {"questions", QJsonArray{first, second}}, {"min_words", minimum}, {"max_words", maximum}};
+        };
+        const auto position = stage("Who benefits when the fare disappears?", "State a position on making transit free.",
+            "Frame fare removal from the perspective of riders in your city.",
+            "Who would benefit from free transit?", "What concern would shape your position?", 80, 120);
+        const auto example = stage("The cost of a month of fares", "Test your position against a rider's budget.",
+            "Consider how recurring fares affect someone who rides every day.",
+            "Who spends a lot on fares?", "How would a monthly budget change without fares?", 130, 170);
+        const auto connection = stage("From fare relief to access", "Connect your point about students' costs to access.",
+            "Build on your observation that students pay for every trip by explaining what those trips make possible.",
+            "What could students reach more easily?", "How would that support your position on free transit?", 150, 230);
+        respond(socket, {{"topic", topic}, {"stages", QJsonArray{position}}});
+        QTRY_COMPARE(generated.size(), 1);
+        QVERIFY(!generated.takeFirst().at(1).toString().isEmpty());
+        QVERIFY(backend.writingExercises().isEmpty());
+
+        backend.generateWritingExercise(endpoint, "fixture-model", {}, "Argumentative", "Advanced", 250);
+        QTRY_VERIFY(server.hasPendingConnections());
+        socket = server.nextPendingConnection();
+        request.clear();
+        QTRY_VERIFY(readRequest());
         respond(socket, {{"topic", topic}, {"stages", QJsonArray{position, example}}});
         QTRY_COMPARE(generated.size(), 1);
         QCOMPARE(generated.first().at(1).toString(), QString{});
@@ -883,6 +904,9 @@ esac
         const auto firstStage = [&] { return stages().first().toMap(); };
         const auto id = exercise().value("id").toString();
         const auto section = firstStage().value("id").toString();
+        QCOMPARE(firstStage().value("objective"), position.value("objective").toVariant());
+        QCOMPARE(firstStage().value("questions").toList().size(), 2);
+        QCOMPARE(firstStage().value("min_words").toInt(), 80);
         const QString original = "Fares are a big problem. For students, each fare is a big problem.";
         backend.saveExerciseSection(id, section, original);
         const QString title = backend.saveWritingExerciseDraft(id);
@@ -920,10 +944,17 @@ esac
                 suggestion("big problem", "each fare is a big problem", "financial burden"),
                 suggestion("a big problem", "each fare is a big problem", "an obstacle")}},
             {"remaining", QJsonArray{connection}}};
+        auto malformed = feedback;
+        malformed.insert("remaining", QJsonArray{QJsonObject{{"title", "Missing guidance"}}});
+        runEvaluation(section, malformed);
+        QVERIFY(!evaluated.takeFirst().at(2).toString().isEmpty());
+        QCOMPARE(stages().last().toMap().value("title"), example.value("title").toVariant());
+
         runEvaluation(section, feedback);
         QCOMPARE(evaluated.takeFirst().at(2).toString(), QString{});
         QCOMPARE(stages().size(), 2);
         QCOMPARE(stages().last().toMap().value("title"), connection.value("title").toVariant());
+        QCOMPARE(stages().last().toMap().value("instruction"), connection.value("instruction").toVariant());
         QCOMPARE(firstStage().value("suggestions").toList().size(), 2);
         auto changed = backend.editWritingSuggestion(id, section, 0, 0, "apply");
         QCOMPARE(changed.value("draft").toString(), QString("Fares are a big problem. For students, each fare is a financial burden."));
@@ -946,6 +977,10 @@ esac
         endingFeedback.insert("remaining", QJsonArray{});
         endingFeedback.insert("suggestions", QJsonArray{});
         runEvaluation(next, endingFeedback);
+        QVERIFY(request.contains("completed_objectives"));
+        QVERIFY(request.contains("Identifies a group affected by fares."));
+        QVERIFY(request.contains("Lower fares would make it easier to get to class."));
+        QVERIFY(request.contains("Connect your point about students"));
         QCOMPARE(evaluated.takeFirst().at(2).toString(), QString{});
 
         backend.submitWritingExercise(id, endpoint, "fixture-model", {});
@@ -979,6 +1014,33 @@ esac
         QCOMPARE(review.value("revisedEssay").toString(), revised + "\n\n" + ending);
         QCOMPARE(review.value("originalCount").toInt(), 23);
         QVERIFY(!review.value("assisted").toMap().isEmpty());
+
+        QTemporaryDir legacyDir;
+        QSettings legacySettings(legacyDir.filePath("writing-notebook.ini"), QSettings::IniFormat);
+        legacySettings.setValue("exercises/" + id + "/topic", topic);
+        legacySettings.setValue("exercises/" + id + "/tutor", QVariantMap{{"wordLimit", 250},
+            {"genre", "Argumentative"}, {"difficulty", "Advanced"}, {"current", section},
+            {"stages", QVariantList{QVariantMap{{"id", section}, {"title", "Start writing"}, {"draft", original}}}}});
+        legacySettings.sync();
+
+        Backend legacy(legacyDir.path());
+        QSignalSpy guided(&legacy, &Backend::writingGuidanceGenerated);
+        legacy.generateWritingGuidance(id, section, endpoint, "fixture-model", {});
+        QTRY_VERIFY(server.hasPendingConnections());
+        socket = server.nextPendingConnection();
+        request.clear();
+        QTRY_VERIFY(readRequest());
+        QVERIFY(request.contains("Should cities make public transit free?"));
+        QVERIFY(request.contains("For students, each fare is a big problem."));
+        respond(socket, {{"stages", QJsonArray{position, example}}});
+        QTRY_COMPARE(guided.size(), 1);
+        QCOMPARE(guided.first().at(2).toString(), QString{});
+        const auto repaired = legacy.writingExercises().first().toMap();
+        const auto repairedStages = repaired.value("stages").toList();
+        QCOMPARE(repaired.value("current").toString(), section);
+        QCOMPARE(repairedStages.size(), 2);
+        QCOMPARE(repairedStages.first().toMap().value("draft").toString(), original);
+        QCOMPARE(repairedStages.first().toMap().value("title"), position.value("title").toVariant());
     }
 
     void writingTutorPreservesLegacyDrafts()
