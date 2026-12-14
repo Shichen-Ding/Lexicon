@@ -877,13 +877,13 @@ ApplicationWindow {
                            : win.currentPage === "calendar" ? activityCalendar.height
                            : win.currentPage === "wordmap" ? wordMap.height
                            : win.sentenceMode ? analysisResults.height : contentColumn.height)
-                          + (win.shortWindow ? 24 : 64)
+                          + 8
 
                     NotebookView {
                         id: notebook
                         sentenceEditors: sharedSentenceEditors
                         headingSearchGap: win.headingSearchGap
-                        viewportHeight: Math.max(0, scroll.availableHeight - y - (win.shortWindow ? 18 : 26))
+                        viewportHeight: Math.max(0, scroll.availableHeight - y)
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
@@ -1364,7 +1364,7 @@ ApplicationWindow {
                 objectName: "versionFooter"
                 Layout.alignment: Qt.AlignRight
                 Layout.rightMargin: win.pageMargin
-                Layout.topMargin: 8
+                Layout.topMargin: win.shortWindow ? 26 : 34
                 Layout.bottomMargin: win.footerMargin
                 spacing: 6
 
