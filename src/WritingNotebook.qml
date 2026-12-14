@@ -14,10 +14,7 @@ Column {
     property string refinement: ""
     property string editorNotes: ""
     property bool refinementApplied: false
-    property string refiningExerciseId: ""
-    property string refiningSection: ""
-    property bool generatingExercise: false
-    property string submittingExerciseId: ""
+    signal lookupRequested(string term)
     readonly property bool writingBusy: modelSettings.busy
 
     function requestRefinement() {
@@ -35,25 +32,7 @@ Column {
     Connections {
         target: backend
 
-        function onWritingExerciseGenerated(exercise, error) {
-            notebook.generatingExercise = false
-            notebook.status = error
-            if (!error)
-                practice.openExercise(exercise.id)
-        }
-
-        function onWritingExerciseReviewed(id, review, error) {
-            notebook.submittingExerciseId = ""
-            practice.showEssayReview(id, review, error)
-        }
-
         function onWritingRefined(input, output, notes, error) {
-            if (notebook.refiningSection) {
-                practice.setFeedback(notebook.refiningExerciseId, notebook.refiningSection, input, output, notes, error)
-                notebook.refiningSection = ""
-                notebook.refiningExerciseId = ""
-                return
-            }
             notebook.refiningDraft = false
             notebook.status = error
             if (!error) {
@@ -172,34 +151,8 @@ Column {
         id: practice
         width: parent.width
         visible: notebookPage.currentIndex === 1
-        writingBusy: notebook.writingBusy
-        generating: notebook.generatingExercise
-        refiningSection: notebook.refiningSection
-        refiningExerciseId: notebook.refiningExerciseId
-        submittingExerciseId: notebook.submittingExerciseId
-        onSubmissionRequested: (exerciseId) => {
-            if (notebook.modelSettings.modelReady()) {
-                notebook.status = ""
-                notebook.submittingExerciseId = exerciseId
-                backend.submitWritingExercise(exerciseId, notebook.modelSettings.provider.endpoint, notebook.modelSettings.provider.model, notebook.modelSettings.apiKey)
-            }
-        }
-        onRequiredSectionRequested: (position) => notebook.scrollRequested(practice.y + position)
-        onTopicRequested: {
-            if (notebook.modelSettings.modelReady()) {
-                notebook.status = ""
-                notebook.generatingExercise = true
-                backend.generateWritingExercise(notebook.modelSettings.provider.endpoint, notebook.modelSettings.provider.model, notebook.modelSettings.apiKey)
-            }
-        }
-        onSectionRefinementRequested: (exerciseId, section, topic, question, text) => {
-            if (notebook.modelSettings.modelReady()) {
-                notebook.status = ""
-                notebook.refiningExerciseId = exerciseId
-                notebook.refiningSection = section
-                backend.refineWriting(text, notebook.modelSettings.provider.endpoint, notebook.modelSettings.provider.model, notebook.modelSettings.apiKey,
-                                      { topic, question })
-            }
-        }
+        modelSettings: notebook.modelSettings
+        onScrollRequested: (position) => notebook.scrollRequested(practice.y + position)
+        onLookupRequested: (term) => notebook.lookupRequested(term)
     }
 }

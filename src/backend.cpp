@@ -1444,31 +1444,162 @@ void Backend::runWritingKeyring(const QString &endpoint, bool lookup, const QStr
 }
 
 namespace {
-QVariantMap exerciseDrafts(const QSettings &settings, const QString &group)
+QVariantMap writingStage(const QString &title, const QString &question)
 {
-    const QStringList sections{"introduction", "argument", "perspective", "counterargument", "conclusion"};
-    QVariantMap drafts;
-    for (const auto &section : sections)
-        drafts.insert(section, settings.value(group + "/drafts/" + section).toString());
-    return drafts;
+    return {{"id", QUuid::createUuid().toString(QUuid::WithoutBraces)}, {"title", title}, {"question", question}};
 }
+
+bool readWritingPlan(const QJsonValue &value, QVariantList &stages)
+{
+    const auto plan = value.toArray();
+    if (!value.isArray() || plan.size() > 8)
+        return false;
+
+    for (const auto &entry : plan) {
+        const auto stage = entry.toObject();
+        const auto title = stage.value("title").toString().trimmed();
+        const auto question = stage.value("question").toString().trimmed();
+        if (title.isEmpty() || question.isEmpty())
+            return false;
+        stages.append(writingStage(title, question));
+    }
+    return true;
+}
+
+qsizetype writingStageIndex(const QVariantList &stages, const QString &id)
+{
+    for (qsizetype i = 0; i < stages.size(); ++i) {
+        if (stages.at(i).toMap().value("id") == id)
+            return i;
+    }
+    return -1;
+}
+
+int writingWordCount(const QString &draft)
+{
+    static const QRegularExpression word(R"([\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*)");
+    auto matches = word.globalMatch(draft);
+    int count = 0;
+    while (matches.hasNext()) {
+        matches.next();
+        ++count;
+    }
+    return count;
+}
+
+QString assembledWriting(const QVariantList &stages, bool original)
+{
+    QStringList passages;
+    for (const auto &entry : stages) {
+        const auto stage = entry.toMap();
+        const QString draft = stage.value(original ? "original" : "draft", stage.value("draft")).toString().trimmed();
+        if (!draft.isEmpty())
+            passages.append(draft);
+    }
+    return passages.join("\n\n");
+}
+
+QVariantList writingSuggestions(const QJsonArray &entries, const QString &draft)
+{
+    QVariantList suggestions;
+    for (const auto &entry : entries) {
+        const auto item = entry.toObject();
+        const auto original = item.value("original").toString();
+        const auto anchor = item.value("anchor").toString();
+        const auto explanation = item.value("explanation").toString().trimmed();
+        const auto category = item.value("category").toString().trimmed();
+        if (original.trimmed().isEmpty() || anchor.isEmpty() || explanation.isEmpty() || category.isEmpty()
+            || !item.value("meaning_change").isBool())
+            continue;
+
+        const auto position = draft.indexOf(anchor);
+        const auto offset = anchor.indexOf(original);
+        if (position < 0 || offset < 0 || draft.indexOf(anchor, position + 1) >= 0
+            || anchor.indexOf(original, offset + 1) >= 0)
+            continue;
+
+        QVariantList alternatives;
+        for (const auto &value : item.value("alternatives").toArray()) {
+            const auto alternative = value.toObject();
+            const auto replacement = alternative.value("text").toString();
+            if (replacement.trimmed().isEmpty() || replacement == original)
+                continue;
+            alternatives.append(QVariantMap{{"text", replacement},
+                {"term", alternative.value("term").toString().simplified()},
+                {"definition", alternative.value("definition").toString()}});
+            if (alternatives.size() == 3)
+                break;
+        }
+        if (alternatives.isEmpty())
+            continue;
+        suggestions.append(QVariantMap{{"original", original}, {"start", position + offset},
+            {"contextStart", position}, {"contextLength", anchor.size()},
+            {"explanation", explanation}, {"category", category}, {"alternatives", alternatives},
+            {"meaningChange", item.value("meaning_change").toBool()}, {"state", "available"}});
+        if (suggestions.size() == 5)
+            break;
+    }
+    return suggestions;
+}
+}
+
+int Backend::writingEssayWordCount(const QString &draft) const
+{
+    return writingWordCount(draft);
+}
+
+QString Backend::selectedWritingExercise() const
+{
+    return m_writingSettings.value("selectedExercise").toString();
+}
+
+void Backend::setSelectedWritingExercise(const QString &id)
+{
+    if (writingTutor(id).isEmpty())
+        return;
+    m_writingSettings.setValue("selectedExercise", id);
+    m_writingSettings.sync();
 }
 
 QVariantList Backend::writingExercises()
 {
     QVariantList exercises;
+    const QStringList legacyKeys{"introduction", "argument", "perspective", "counterargument", "conclusion"};
+    const QStringList legacyTitles{tr("Introduction"), tr("First argument"), tr("Second argument"),
+                                   tr("Counterargument"), tr("Conclusion")};
+
     m_writingSettings.beginGroup("exercises");
     for (const auto &id : m_writingSettings.childGroups()) {
         const auto topic = m_writingSettings.value(id + "/topic").toString();
         if (topic.isEmpty())
             continue;
 
-        auto review = m_writingSettings.value(id + "/review").toMap();
-        review.insert("submitted", review.contains("overview") && m_writingSettings.value(id + "/submitted").toBool());
-        exercises.append(QVariantMap{{"id", id}, {"topic", topic},
-                                     {"title", m_writingSettings.value(id + "/title", topic)},
-                                     {"created", m_writingSettings.value(id + "/created")},
-                                     {"drafts", exerciseDrafts(m_writingSettings, id)}, {"review", review}});
+        auto exercise = m_writingSettings.value(id + "/tutor").toMap();
+        if (exercise.isEmpty()) {
+            QVariantList stages;
+            auto review = m_writingSettings.value(id + "/review").toMap();
+            review.insert("submitted", review.contains("overview") && m_writingSettings.value(id + "/submitted").toBool());
+            for (qsizetype i = 0; i < legacyKeys.size(); ++i) {
+                const auto draft = m_writingSettings.value(id + "/drafts/" + legacyKeys.at(i)).toString();
+                if (draft.isEmpty())
+                    continue;
+                stages.append(QVariantMap{{"id", legacyKeys.at(i)}, {"title", legacyTitles.at(i)},
+                    {"draft", draft}, {"original", draft}, {"completed", true}});
+            }
+            if (stages.isEmpty())
+                stages.append(writingStage(tr("Start writing"), {}));
+
+            const auto current = stages.last().toMap().value("id");
+            exercise = {{"genre", "Argumentative"}, {"difficulty", "Intermediate"}, {"wordLimit", 250},
+                {"stages", stages}, {"current", current}, {"review", review},
+                {"needsPlan", !review.value("submitted").toBool()}};
+            m_writingSettings.setValue(id + "/tutor", exercise);
+        }
+        exercise.insert("id", id);
+        exercise.insert("topic", topic);
+        exercise.insert("title", m_writingSettings.value(id + "/title", topic));
+        exercise.insert("created", m_writingSettings.value(id + "/created"));
+        exercises.append(exercise);
     }
     m_writingSettings.endGroup();
     std::stable_sort(exercises.begin(), exercises.end(), [](const auto &a, const auto &b) {
@@ -1477,19 +1608,154 @@ QVariantList Backend::writingExercises()
     return exercises;
 }
 
-void Backend::saveExerciseSection(const QString &id, const QString &section, const QString &text)
+QVariantMap Backend::writingTutor(const QString &id) const
 {
-    static const QSet<QString> sections{"introduction", "argument", "perspective", "counterargument", "conclusion"};
-    if (QUuid(id).isNull() || !sections.contains(section))
-        return;
+    return QUuid(id).isNull() ? QVariantMap{} : m_writingSettings.value("exercises/" + id + "/tutor").toMap();
+}
 
-    const QString group = "exercises/" + id;
-    const QString draftKey = group + "/drafts/" + section;
-    if (m_writingSettings.contains(group + "/topic")
-        && m_writingSettings.value(draftKey).toString() != text) {
-        m_writingSettings.setValue(draftKey, text);
-        m_writingSettings.remove(group + "/submitted");
+bool Backend::saveWritingTutor(const QString &id, const QVariantMap &exercise)
+{
+    m_writingSettings.setValue("exercises/" + id + "/tutor", exercise);
+    m_writingSettings.sync();
+    return m_writingSettings.status() == QSettings::NoError;
+}
+
+void Backend::selectWritingStage(const QString &id, const QString &section)
+{
+    auto exercise = writingTutor(id);
+    if (writingStageIndex(exercise.value("stages").toList(), section) < 0)
+        return;
+    exercise.insert("current", section);
+    saveWritingTutor(id, exercise);
+}
+
+QVariantMap Backend::saveExerciseSection(const QString &id, const QString &section, const QString &text)
+{
+    auto exercise = writingTutor(id);
+    auto stages = exercise.value("stages").toList();
+    const auto index = writingStageIndex(stages, section);
+    if (index < 0)
+        return {};
+    auto stage = stages.at(index).toMap();
+    const auto before = stage.value("draft").toString();
+    if (before == text)
+        return stage;
+
+    auto suggestions = stage.value("suggestions").toList();
+    if (!suggestions.isEmpty()) {
+        const auto sharedLength = std::min(before.size(), text.size());
+        qsizetype prefix = 0;
+        qsizetype suffix = 0;
+        while (prefix < sharedLength && before.at(prefix) == text.at(prefix))
+            ++prefix;
+        while (suffix < sharedLength && before.at(before.size() - suffix - 1) == text.at(text.size() - suffix - 1))
+            ++suffix;
+
+        // A repeated run can make the edit boundary ambiguous. Exclude every possible changed range.
+        const auto safePrefix = std::min(prefix, sharedLength - suffix);
+        const auto safeSuffixStart = before.size() - std::min(suffix, sharedLength - prefix);
+        for (auto &entry : suggestions) {
+            auto item = entry.toMap();
+            const bool applied = item.value("state") == "applied";
+            if (!applied && item.value("state") != "available")
+                continue;
+            const auto start = item.value("start").toLongLong();
+            const auto contextStart = item.value("contextStart", start).toLongLong();
+            const auto contextLength = item.value("contextLength", item.value("original").toString().size()).toLongLong();
+            const auto rangeStart = applied ? start : contextStart;
+            const auto rangeLength = applied ? item.value("replacement").toString().size() : contextLength;
+            if (rangeStart >= safeSuffixStart)
+                item.insert("start", start + text.size() - before.size());
+            else if (rangeStart + rangeLength > safePrefix)
+                item.insert("state", "stale");
+            if (contextStart >= safeSuffixStart)
+                item.insert("contextStart", contextStart + text.size() - before.size());
+            else if (contextStart + contextLength > safePrefix)
+                item.insert("contextChanged", true);
+            entry = item;
+        }
+        stage.insert("suggestions", suggestions);
     }
+    stage.insert("draft", text);
+    stages[index] = stage;
+    exercise.insert("stages", stages);
+    return saveWritingTutor(id, exercise) ? stage : QVariantMap{};
+}
+
+QVariantMap Backend::editWritingSuggestion(const QString &id, const QString &section,
+                                          int index, int alternative, const QString &action)
+{
+    auto exercise = writingTutor(id);
+    auto stages = exercise.value("stages").toList();
+    const auto stageIndex = writingStageIndex(stages, section);
+    if (stageIndex < 0)
+        return {};
+    auto stage = stages.at(stageIndex).toMap();
+    auto draft = stage.value("draft").toString();
+    auto suggestions = stage.value("suggestions").toList();
+    if (action == "restore" && stage.contains("original")) {
+        stage.insert("draft", stage.value("original"));
+        stage.remove("suggestions");
+    } else {
+        if (index < 0 || index >= suggestions.size())
+            return {};
+        auto item = suggestions.at(index).toMap();
+        const bool undo = action == "undo";
+        if (item.value("state") != (undo ? "applied" : "available"))
+            return {};
+
+        if (action == "dismiss") {
+            item.insert("state", "dismissed");
+        } else {
+            const auto alternatives = item.value("alternatives").toList();
+            if (!undo && (action != "apply" || alternative < 0 || alternative >= alternatives.size()))
+                return {};
+            const auto original = item.value("original").toString();
+            const auto from = undo ? item.value("replacement").toString() : original;
+            const auto to = undo ? original : alternatives.at(alternative).toMap().value("text").toString();
+            const qsizetype start = item.value("start").toLongLong();
+            if (start < 0 || start + from.size() > draft.size() || draft.mid(start, from.size()) != from)
+                return {};
+
+            draft.replace(start, from.size(), to);
+            for (qsizetype i = 0; i < suggestions.size(); ++i) {
+                if (i == index)
+                    continue;
+                auto other = suggestions.at(i).toMap();
+                const auto otherStart = other.value("start").toLongLong();
+                const auto range = other.value(other.value("state") == "applied" ? "replacement" : "original").toString();
+                const auto contextStart = other.value("contextStart", otherStart).toLongLong();
+                const auto contextLength = other.value("contextLength", range.size()).toLongLong();
+                const auto delta = to.size() - from.size();
+                if (otherStart >= start + from.size())
+                    other.insert("start", otherStart + delta);
+                else if (otherStart + range.size() > start)
+                    other.insert("state", "stale");
+                if (contextStart >= start + from.size())
+                    other.insert("contextStart", contextStart + delta);
+                else if (contextStart + contextLength > start) {
+                    other.insert("contextChanged", true);
+                    if (other.value("state") == "available")
+                        other.insert("state", "stale");
+                }
+                suggestions[i] = other;
+            }
+            item.insert("state", undo ? (item.value("contextChanged").toBool() ? "stale" : "available") : "applied");
+            item.insert("replacement", undo ? QString{} : to);
+            item.insert("contextLength", item.value("contextLength", from.size()).toLongLong() + to.size() - from.size());
+            if (!item.value("meaningChange").toBool() && stage.value("reviewedDraft") == stage.value("draft"))
+                stage.insert("reviewedDraft", draft);
+            stage.insert("draft", draft);
+        }
+        suggestions[index] = item;
+        stage.insert("suggestions", suggestions);
+    }
+
+    stages[stageIndex] = stage;
+    exercise.insert("stages", stages);
+    if (!saveWritingTutor(id, exercise))
+        return {};
+    return stage;
 }
 
 QString Backend::saveWritingExerciseDraft(const QString &id)
@@ -1508,87 +1774,199 @@ QString Backend::saveWritingExerciseDraft(const QString &id)
     return m_writingSettings.status() == QSettings::NoError ? title : QString{};
 }
 
-void Backend::submitWritingExercise(const QString &id, const QString &endpoint,
-                                    const QString &model, const QString &apiKey)
+void Backend::evaluateWritingStage(const QString &id, const QString &section, const QString &endpoint,
+                                   const QString &model, const QString &apiKey)
 {
-    const QString group = "exercises/" + id;
-    const QString topic = QUuid(id).isNull() ? QString{} : m_writingSettings.value(group + "/topic").toString();
-    if (topic.isEmpty()) {
-        emit writingExerciseReviewed(id, {}, tr("Could not find the exercise."));
+    const auto exercise = writingTutor(id);
+    const auto stages = exercise.value("stages").toList();
+    const auto index = writingStageIndex(stages, section);
+    if (index < 0)
         return;
-    }
+    const auto stage = stages.at(index).toMap();
+    const auto draft = stage.value("draft").toString();
+    if (draft.trimmed().isEmpty() || stage.value("reviewedDraft") == draft)
+        return;
 
-    const auto drafts = exerciseDrafts(m_writingSettings, group);
-    const QStringList requiredSections{"introduction", "argument", "perspective", "conclusion"};
-    for (const auto &section : requiredSections) {
-        if (drafts.value(section).toString().trimmed().isEmpty()) {
-            emit writingExerciseReviewed(id, {}, tr("Fill in every required section before submitting."));
-            return;
+    QVariantList writing;
+    QVariantList remaining;
+    int wordCount = 0;
+    for (qsizetype i = 0; i < stages.size(); ++i) {
+        const auto item = stages.at(i).toMap();
+        const auto text = item.value("draft").toString();
+        if (!text.trimmed().isEmpty()) {
+            writing.append(QVariantMap{{"objective", item.value("title")}, {"text", text}, {"active", i == index}});
+            wordCount += writingWordCount(text);
+        }
+        if (i != index && !item.value("completed").toBool()) {
+            remaining.append(QVariantMap{{"title", item.value("title")}, {"question", item.value("question")},
+                                         {"already_started", !text.isEmpty()}});
         }
     }
 
-    const QJsonObject input{{"topic", topic}, {"sections", QJsonObject::fromVariantMap(drafts)}};
+    const auto topic = m_writingSettings.value("exercises/" + id + "/topic").toString();
+    const QJsonObject input{{"topic", topic}, {"genre", exercise.value("genre").toString()},
+        {"difficulty", exercise.value("difficulty").toString()}, {"word_limit", exercise.value("wordLimit").toInt()},
+        {"words_written", wordCount}, {"writing", QJsonArray::fromVariantList(writing)},
+        {"question", stage.value("question").toString()}, {"remaining_plan", QJsonArray::fromVariantList(remaining)}};
     requestWritingCompletion(endpoint, model, apiKey,
-        "Review the entire argumentative essay in the input. Read sections in this order: introduction, "
-        "argument, perspective, optional counterargument, conclusion. Ignore a blank optional section. "
-        "Return a JSON object with two strings: overview, a concise assessment of the thesis, structure, "
-        "and strength of the argument; and improvements, prioritized, actionable suggestions tied to "
-        "specific sections, with examples where helpful. Address transitions, support, or grammar when relevant. "
-        "Write in the essay's language. Use plain text and do not rewrite the essay.",
-        input, [this, id, group, drafts](const QJsonObject &result, const QString &error) {
-            const QString overview = result.value("overview").toString().trimmed();
-            const QString improvements = result.value("improvements").toString().trimmed();
-            if (!error.isEmpty() || overview.isEmpty() || improvements.isEmpty()) {
-                emit writingExerciseReviewed(id, {}, error.isEmpty()
-                    ? tr("The model did not return a complete essay review. Try again.") : error);
+        "You are an adaptive English writing tutor. Evaluate only the active passage, using the other writing for context. "
+        "Return JSON: {strength: string, reasoning: string, language: string, suggestions: array, remaining: array}. "
+        "Give concise, concrete feedback on what works, what could improve and why. Keep reasoning separate from "
+        "language and explicitly distinguish errors from optional stylistic choices. Do not rewrite the passage. "
+        "Suggest up to five local edits, each {original, anchor, explanation, category, meaning_change: boolean, "
+        "alternatives: [{text, term, definition}]}. Quote original and anchor verbatim from the active passage. "
+        "Anchor must contain original exactly once and occur exactly once in the passage. Expand context for repeated "
+        "expressions. Use category labels such as Grammar, Collocation, Concision, Precision, Register or Naturalness. "
+        "Give one to three alternatives preserving voice, meaning and claims. Flag any change in meaning or factual "
+        "precision. Include term and a short English definition only for a useful lookup or vocabulary item. "
+        "Reconsider only unfinished objectives. Replace the unopened plan with zero to eight {title, question} objects "
+        "in writing order. Account for all writing already present and the remaining word budget. Skip objectives "
+        "already met, merge redundant tasks and ask questions tied to the writer's actual ideas and missing links. "
+        "Keep an already-started objective out of the replacement plan because its draft is retained. Move toward a "
+        "conclusion or other genre-appropriate ending once development is sufficient. Use an empty array when the "
+        "writing is ready for holistic review. A stage need not correspond to a paragraph. Never supply arguments.",
+        input, [this, id, section, index, stages, draft](const QJsonObject &result, const QString &error) {
+            auto exercise = writingTutor(id);
+            QVariantList remaining;
+            const auto strength = result.value("strength").toString().trimmed();
+            if (!error.isEmpty() || strength.isEmpty() || !result.value("reasoning").isString()
+                || !result.value("language").isString() || !result.value("suggestions").isArray()
+                || !readWritingPlan(result.value("remaining"), remaining)) {
+                emit writingStageEvaluated(id, section, error.isEmpty() ? tr("The model returned incomplete feedback. Try again.") : error);
                 return;
             }
+            auto current = exercise.value("stages").toList();
+            if (current != stages) {
+                emit writingStageEvaluated(id, section, tr("The writing changed during evaluation. Submit it again for current feedback."));
+                return;
+            }
+            auto stage = current.at(index).toMap();
+            if (!stage.contains("original"))
+                stage.insert("original", draft);
+            stage.insert("completed", true);
+            stage.insert("reviewedDraft", draft);
+            stage.insert("strength", strength);
+            stage.insert("reasoning", result.value("reasoning").toString());
+            stage.insert("language", result.value("language").toString());
+            auto suggestions = writingSuggestions(result.value("suggestions").toArray(), draft);
+            for (const auto &entry : stage.value("suggestions").toList()) {
+                if (entry.toMap().value("state") == "applied")
+                    suggestions.append(entry);
+            }
+            stage.insert("suggestions", suggestions);
+            current[index] = stage;
 
-            m_writingSettings.sync();
-            const bool submitted = exerciseDrafts(m_writingSettings, group) == drafts;
-            const QVariantMap review{{"overview", overview}, {"improvements", improvements}};
-            m_writingSettings.setValue(group + "/review", review);
-            m_writingSettings.setValue(group + "/submitted", submitted);
-            m_writingSettings.sync();
-            if (m_writingSettings.status() != QSettings::NoError) {
-                emit writingExerciseReviewed(id, {}, tr("Could not save the essay review locally."));
-                return;
+            QVariantList updated;
+            for (const auto &entry : current) {
+                const auto item = entry.toMap();
+                if (item.value("completed").toBool() || !item.value("draft").toString().isEmpty())
+                    updated.append(entry);
             }
-            auto savedReview = review;
-            savedReview.insert("submitted", submitted);
-            emit writingExerciseReviewed(id, savedReview, {});
+            updated.append(remaining);
+            exercise.insert("stages", updated);
+            exercise.remove("needsPlan");
+            emit writingStageEvaluated(id, section, saveWritingTutor(id, exercise) ? QString{}
+                                       : tr("Could not save the stage feedback locally."));
         });
 }
 
-void Backend::generateWritingExercise(const QString &endpoint, const QString &model, const QString &apiKey)
+void Backend::submitWritingExercise(const QString &id, const QString &endpoint,
+                                    const QString &model, const QString &apiKey)
 {
-    const QStringList categories{
-        "education", "technology", "cities and transportation", "work", "culture",
-        "environment", "community life", "health and habits"
-    };
+    const auto exercise = writingTutor(id);
+    const auto stages = exercise.value("stages").toList();
+    if (stages.isEmpty() || exercise.value("needsPlan").toBool()
+        || std::any_of(stages.begin(), stages.end(), [](const auto &entry) {
+            const auto stage = entry.toMap();
+            return !stage.value("completed").toBool() || stage.value("draft").toString().trimmed().isEmpty();
+        })) {
+        emit writingExerciseReviewed(id, {}, tr("Complete the writing stages before requesting a final review."));
+        return;
+    }
+
+    const auto original = assembledWriting(stages, true);
+    const auto revised = assembledWriting(stages, false);
+    auto previous = exercise.value("review").toMap();
+    if (previous.value("originalEssay") == original && previous.value("revisedEssay") == revised) {
+        emit writingExerciseReviewed(id, previous, {});
+        return;
+    }
+
+    const bool distinct = original != revised;
+    const auto rubric = exercise.value("rubric").toString();
+    const QJsonObject input{{"topic", m_writingSettings.value("exercises/" + id + "/topic").toString()},
+        {"genre", exercise.value("genre").toString()}, {"word_limit", exercise.value("wordLimit").toInt()},
+        {"rubric", rubric}, {"original_essay", original}, {"revised_essay", distinct ? revised : QString{}}};
+    requestWritingCompletion(endpoint, model, apiKey,
+        "Review the English essay versions separately. Return JSON with original and revised objects. Each review "
+        "contains strings strengths, argumentation, organization, language, recurring_issues and score. Address "
+        "the topic, genre, word limit, and independent performance in original. If revised_essay is present, assess "
+        "that edited version on its own merits. Never credit its improvements to the original. If absent, use "
+        "null for revised. For IELTS Writing Task 2, give an estimated band with brief rationale based on task "
+        "response, coherence and cohesion, lexical resource, and grammatical range and accuracy. Use an empty "
+        "score when no rubric applies. Give diagnostic feedback and do not rewrite either essay.",
+        input, [this, id, stages, original, revised, distinct, rubric](const QJsonObject &result, const QString &error) {
+            const auto valid = [&rubric](const QJsonObject &assessment) {
+                const QStringList fields{"strengths", "argumentation", "organization", "language", "recurring_issues"};
+                return std::all_of(fields.begin(), fields.end(), [&assessment](const auto &key) {
+                    return !assessment.value(key).toString().trimmed().isEmpty();
+                }) && (rubric.isEmpty() || !assessment.value("score").toString().trimmed().isEmpty());
+            };
+            const auto independent = result.value("original").toObject();
+            const auto assisted = result.value("revised").toObject();
+            if (!error.isEmpty() || !valid(independent) || (distinct && !valid(assisted))) {
+                emit writingExerciseReviewed(id, {}, error.isEmpty() ? tr("The model returned an incomplete final review. Try again.") : error);
+                return;
+            }
+            auto exercise = writingTutor(id);
+            if (exercise.value("stages").toList() != stages) {
+                emit writingExerciseReviewed(id, {}, tr("The writing changed during review. Request another review for the current essay."));
+                return;
+            }
+            const QVariantMap review{{"originalEssay", original}, {"revisedEssay", revised},
+                {"originalCount", writingWordCount(original)}, {"revisedCount", writingWordCount(revised)},
+                {"independent", independent.toVariantMap()}, {"assisted", assisted.toVariantMap()}};
+            exercise.insert("review", review);
+            const bool saved = saveWritingTutor(id, exercise);
+            emit writingExerciseReviewed(id, saved ? review : QVariantMap{}, saved ? QString{} : tr("Could not save the final review locally."));
+        });
+}
+
+void Backend::generateWritingExercise(const QString &endpoint, const QString &model, const QString &apiKey,
+                                      const QString &genre, const QString &difficulty, int wordLimit)
+{
+    const QStringList categories{"education", "technology", "cities and transportation", "work", "culture",
+                                 "environment", "community life", "health and habits"};
     QJsonArray recentTopics;
-    const auto recent = writingExercises().mid(0, 8);
-    for (const auto &entry : recent)
+    for (const auto &entry : writingExercises().mid(0, 8))
         recentTopics.append(entry.toMap().value("topic").toString());
 
+    const QString rubric = genre == "IELTS Writing Task 2" ? genre : QString{};
     const QJsonObject input{{"category", categories.at(QRandomGenerator::global()->bounded(int(categories.size())))},
-                            {"recent_topics", recentTopics}};
+        {"recent_topics", recentTopics}, {"genre", genre}, {"difficulty", difficulty}, {"word_limit", wordLimit}};
     requestWritingCompletion(endpoint, model, apiKey,
-        "Generate one fresh, specific English argumentative essay question for the given category. "
-        "It should be debatable from both sides, require no specialist background, and differ from recent_topics. "
-        "Return one JSON object with a single string field named topic. The string should be just the question.",
-        input, [this](const QJsonObject &result, const QString &error) {
-            const QString topic = result.value("topic").toString().simplified();
-            if (!error.isEmpty() || topic.isEmpty()) {
-                emit writingExerciseGenerated({}, error.isEmpty() ? tr("The model did not return a topic. Try again.") : error);
+        "Create a fresh, specific English writing exercise suited to the genre, difficulty and total word limit. "
+        "Use the category for inspiration and avoid recent topics. Return JSON {topic: string, stages: [{title, question}]}. "
+        "Choose one to eight thinking stages in a useful writing order. Vary the number and objectives with the "
+        "topic and genre. Each question must be specific to the topic and prompt independent thought. Avoid generic "
+        "paragraph templates, supplying arguments, and model answers. Stages are writing scaffolding and need not "
+        "correspond to paragraphs. Use plain English.",
+        input, [this, genre, difficulty, wordLimit, rubric](const QJsonObject &result, const QString &error) {
+            const auto topic = result.value("topic").toString().simplified();
+            QVariantList stages;
+            if (!error.isEmpty() || topic.isEmpty() || !readWritingPlan(result.value("stages"), stages) || stages.isEmpty()) {
+                emit writingExerciseGenerated({}, error.isEmpty() ? tr("The model did not return a complete writing plan. Try again.") : error);
                 return;
             }
             const auto id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-            const auto created = QDateTime::currentMSecsSinceEpoch();
             const QString group = "exercises/" + id;
             m_writingSettings.setValue(group + "/topic", topic);
-            m_writingSettings.setValue(group + "/created", created);
-            emit writingExerciseGenerated({{"id", id}, {"topic", topic}, {"created", created}, {"drafts", QVariantMap{}}}, {});
+            m_writingSettings.setValue(group + "/created", QDateTime::currentMSecsSinceEpoch());
+            const QVariantMap exercise{{"genre", genre}, {"difficulty", difficulty}, {"wordLimit", wordLimit},
+                {"rubric", rubric}, {"stages", stages}, {"current", stages.first().toMap().value("id")}};
+            const bool saved = saveWritingTutor(id, exercise);
+            emit writingExerciseGenerated(saved ? QVariantMap{{"id", id}} : QVariantMap{},
+                                          saved ? QString{} : tr("Could not save the writing exercise locally."));
         });
 }
 

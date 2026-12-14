@@ -5,124 +5,230 @@ import "Typography.js" as Typography
 
 Column {
     id: practice
-    spacing: 14
+    spacing: 12
 
-    required property bool writingBusy
-    required property bool generating
-    required property string refiningSection
-    required property string refiningExerciseId
-    required property string submittingExerciseId
-    signal topicRequested()
-    signal submissionRequested(string exerciseId)
-    signal requiredSectionRequested(real position)
-    signal sectionRefinementRequested(string exerciseId, string section, string topic, string question, string text)
+    required property ModelSettings modelSettings
+    signal scrollRequested(real position)
+    signal lookupRequested(string term)
 
     property var exercises: backend.writingExercises()
-    property string selectedId: exercises.length ? exercises[0].id : ""
-    readonly property var selectedExercise: exercises.find(exercise => exercise.id === selectedId)
-    property var feedbackBySection: ({})
-    property bool showRequired: false
-    property bool exerciseSubmitted: false
-    property string saveStatus: ""
-    property string submissionError: ""
-    property var essayReview: ({})
-    readonly property bool submitting: submittingExerciseId.length > 0 && submittingExerciseId === selectedId
+    property string selectedId: backend.selectedWritingExercise() || (exercises.length ? exercises[0].id : "")
+    readonly property var exercise: exercises.find(item => item.id === selectedId)
+    readonly property var stages: exercise?.stages || []
+    readonly property int stageIndex: stages.findIndex(item => item.id === exercise?.current)
+    property var stage: ({})
+    property string status: ""
+    property string pending: ""
+    property bool loadingDraft: false
+    property bool setupOpen: exercises.length === 0
+    property bool reviewOpen: false
+    property bool showOriginal: false
+    readonly property var review: exercise?.review || ({})
+    readonly property bool finished: stages.length > 0 && !exercise.needsPlan
+        && stages.every(item => item.completed && (item.id === stage.id ? response.text : item.draft || "").trim())
+    readonly property bool stageReviewed: stage.reviewedDraft === response.text
+    readonly property string currentEssay: stages.map(item => (item.id === stage.id ? response.text : item.draft || "").trim())
+        .filter(text => text.length).join("\n\n")
+    readonly property string originalEssay: stages.map(item =>
+        (item.original ?? (item.id === stage.id ? response.text : item.draft) ?? "").trim())
+        .filter(text => text.length).join("\n\n")
+    readonly property bool currentReview: review.originalEssay === originalEssay && review.revisedEssay === currentEssay
 
-    onSelectedExerciseChanged: {
-        showRequired = false
-        saveStatus = ""
-        submissionError = ""
-        essayReview = selectedExercise?.review || {}
-        exerciseSubmitted = !!essayReview.submitted
+    function loadStage() {
+        loadingDraft = true
+        stage = stages[stageIndex] || ({})
+        if (response.text !== (stage.draft || ""))
+            response.text = stage.draft || ""
+        loadingDraft = false
     }
 
-    function saveDraft() {
-        const title = backend.saveWritingExerciseDraft(selectedId)
-        if (title) {
-            openExercise(selectedId)
-            saveStatus = qsTr("Draft saved as “%1”.").arg(title)
-        } else {
-            saveStatus = qsTr("Could not save the draft. Try again.")
+    function reload() {
+        exercises = backend.writingExercises()
+        loadStage()
+    }
+
+    function switchStage(index) {
+        backend.selectWritingStage(selectedId, stages[index].id)
+        reload()
+        reviewOpen = false
+        status = ""
+        response.forceActiveFocus()
+        scrollRequested(editor.y)
+    }
+
+    function changeSuggestion(index, alternative, action) {
+        const updated = backend.editWritingSuggestion(selectedId, stage.id, index, alternative, action)
+        if (!updated.id) {
+            status = qsTr("This change could not be applied to the current draft.")
+            return
         }
+        reload()
+        const item = stage.suggestions?.[index]
+        if (action === "apply" && item)
+            highlight(item.start, item.replacement)
     }
 
-    function submitExercise() {
-        showRequired = true
-        submissionError = ""
-        for (let i = 0; i < sectionEditors.count; i++) {
-            const section = sectionEditors.itemAt(i)
-            if (section.missingRequiredAnswer) {
-                section.focusAnswer()
+    function highlight(start, passage) {
+        response.forceActiveFocus()
+        response.select(start, start + passage.length)
+        scrollRequested(editor.y)
+    }
+
+    Component.onCompleted: loadStage()
+
+    Connections {
+        target: backend
+
+        function onWritingExerciseGenerated(result, error) {
+            practice.pending = ""
+            practice.status = error
+            if (error)
                 return
+            practice.selectedId = result.id
+            backend.setSelectedWritingExercise(result.id)
+            practice.reload()
+            practice.setupOpen = false
+            practice.reviewOpen = false
+            response.forceActiveFocus()
+            practice.scrollRequested(editor.y)
+        }
+
+        function onWritingStageEvaluated(id, section, error) {
+            practice.pending = ""
+            if (practice.selectedId === id) {
+                practice.status = error
+                if (!error) {
+                    practice.reload()
+                    practice.scrollRequested(editor.y + feedback.y)
+                }
             }
         }
 
-        showRequired = false
-        submissionRequested(selectedId)
-    }
-
-    function showEssayReview(id, review, error) {
-        if (id !== selectedId)
-            return
-        submissionError = error
-        if (!error) {
-            essayReview = review
-            exerciseSubmitted = review.submitted
+        function onWritingExerciseReviewed(id, result, error) {
+            practice.pending = ""
+            if (practice.selectedId === id) {
+                practice.status = error
+                if (!error) {
+                    practice.reload()
+                    practice.reviewOpen = true
+                    practice.showOriginal = true
+                    practice.scrollRequested(finalReview.y)
+                }
+            }
         }
     }
 
-    function openExercise(id) {
-        exercises = backend.writingExercises()
-        selectedId = id
-    }
-
-    function setFeedback(exerciseId, section, original, revision, notes, error) {
-        const updated = Object.assign({}, feedbackBySection)
-        updated[exerciseId + "/" + section] = { original, revision, notes, error, applied: false }
-        feedbackBySection = updated
-    }
-
-    Label {
-        text: qsTr("Exercise")
-        font.pixelSize: Typography.scaled(20, backend.fontSizePercent, Window.window)
-        font.weight: Font.DemiBold
-    }
-
     RowLayout {
-        width: practice.width
+        width: parent.width
 
         Dropdown {
-            id: exercisePicker
             visible: practice.exercises.length > 0
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             model: practice.exercises
             textRole: "title"
             valueRole: "id"
-            currentIndex: practice.exercises.findIndex(exercise => exercise.id === practice.selectedId)
+            currentIndex: practice.exercises.findIndex(item => item.id === practice.selectedId)
             Accessible.name: qsTr("Saved exercises")
-            onActivated: practice.openExercise(currentValue)
+            enabled: !practice.pending
+            onActivated: {
+                practice.selectedId = currentValue
+                backend.setSelectedWritingExercise(currentValue)
+                practice.loadStage()
+                practice.status = ""
+                practice.reviewOpen = false
+                practice.setupOpen = false
+            }
         }
 
         Button {
             ClickCursor {}
-            text: practice.generating ? qsTr("Generating topic…") : qsTr("Generate topic")
-            enabled: !practice.writingBusy
-            onClicked: practice.topicRequested()
+            visible: practice.exercises.length > 0
+            text: practice.setupOpen ? qsTr("Close setup") : qsTr("New exercise")
+            enabled: !practice.pending
+            onClicked: practice.setupOpen = !practice.setupOpen
+        }
+    }
+
+    Column {
+        width: parent.width
+        visible: practice.setupOpen
+        spacing: 8
+
+        Flow {
+            width: parent.width
+            spacing: 8
+
+            Column {
+                spacing: 4
+                Label { text: qsTr("Genre") }
+                Dropdown {
+                    id: genre
+                    textRole: "label"
+                    valueRole: "value"
+                    model: [
+                        { label: qsTr("Argumentative"), value: "Argumentative" },
+                        { label: qsTr("Explanatory"), value: "Explanatory" },
+                        { label: qsTr("Narrative"), value: "Narrative" },
+                        { label: qsTr("Reflective"), value: "Reflective" },
+                        { label: "IELTS Writing Task 2", value: "IELTS Writing Task 2" }
+                    ]
+                    Accessible.name: qsTr("Writing genre")
+                }
+            }
+
+            Column {
+                spacing: 4
+                Label { text: qsTr("Difficulty") }
+                Dropdown {
+                    id: difficulty
+                    currentIndex: 1
+                    textRole: "label"
+                    valueRole: "value"
+                    model: [
+                        { label: qsTr("Beginner"), value: "Beginner" },
+                        { label: qsTr("Intermediate"), value: "Intermediate" },
+                        { label: qsTr("Advanced"), value: "Advanced" }
+                    ]
+                    Accessible.name: qsTr("Writing difficulty")
+                }
+            }
+
+            Column {
+                spacing: 4
+                Label { text: qsTr("Word limit") }
+                SpinBox {
+                    id: wordLimit
+                    from: genre.currentValue === "IELTS Writing Task 2" ? 250 : 50
+                    to: 2000
+                    value: 250
+                    stepSize: 25
+                    editable: true
+                    Accessible.name: qsTr("Essay word limit")
+                }
+            }
+        }
+
+        Button {
+            ClickCursor {}
+            text: practice.pending === "generate" ? qsTr("Generating exercise…") : qsTr("Generate exercise")
+            enabled: !practice.modelSettings.busy
+            onClicked: {
+                const settings = practice.modelSettings
+                if (settings.modelReady()) {
+                    practice.status = ""
+                    practice.pending = "generate"
+                    backend.generateWritingExercise(settings.provider.endpoint, settings.provider.model, settings.apiKey,
+                        genre.currentValue, difficulty.currentValue, wordLimit.value)
+                }
+            }
         }
     }
 
     Label {
-        width: practice.width
-        visible: !practice.selectedExercise
-        text: qsTr("Generate an essay question to start a new exercise.")
-        wrapMode: Text.Wrap
-    }
-
-    Label {
-        width: practice.width
-        visible: !!practice.selectedExercise
-        text: practice.selectedExercise ? practice.selectedExercise.topic : ""
+        width: parent.width
+        visible: !!practice.exercise
+        text: practice.exercise?.topic || ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font.pixelSize: Typography.scaled(18, backend.fontSizePercent, Window.window)
@@ -130,240 +236,424 @@ Column {
     }
 
     Label {
-        width: practice.width
-        visible: !!practice.selectedExercise
-        text: qsTr("Refine section sends that answer, its question, the topic, and Wordbook headwords. Submit sends the full essay and topic to the configured model.")
-        opacity: 0.78
-        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+        width: parent.width
+        visible: !!practice.exercise
+        text: qsTr("Stage %1 of %2 planned · %3 / %4 words")
+            .arg(practice.stageIndex + 1).arg(practice.stages.length)
+            .arg(backend.writingEssayWordCount(practice.currentEssay)).arg(practice.exercise?.wordLimit || 0)
         wrapMode: Text.Wrap
+        opacity: 0.78
     }
 
-    readonly property var sections: [
-        { key: "introduction", title: qsTr("Introduction"),
-          question: qsTr("What is the subject, why is it a problem, and what position will you take?") },
-        { key: "argument", title: qsTr("Body paragraph 1"),
-          question: qsTr("What is your strongest argument, and what reason or example supports it?") },
-        { key: "perspective", title: qsTr("Body paragraph 2"),
-          question: qsTr("What argument from a different perspective supports your position?") },
-        { key: "counterargument", optional: true, title: qsTr("Body paragraph 3 (optional)"),
-          question: qsTr("What might someone on the other side argue, and how would you respond?") },
-        { key: "conclusion", title: qsTr("Conclusion"),
-          question: qsTr("How would you restate your position and explain why it matters beyond this essay?") }
-    ]
+    Column {
+        id: editor
+        width: parent.width
+        visible: !!practice.stage.id
+        spacing: 8
 
-    Repeater {
-        id: sectionEditors
-        model: practice.selectedExercise ? practice.sections : []
+        Label {
+            width: parent.width
+            text: practice.stage.title || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+            font.weight: Font.DemiBold
+        }
 
-        delegate: Column {
-            id: section
-            required property var modelData
-            readonly property var exercise: practice.selectedExercise
-            readonly property string feedbackKey: exercise ? exercise.id + "/" + modelData.key : ""
-            readonly property var feedback: practice.feedbackBySection[feedbackKey]
-            readonly property bool refining: !!exercise && practice.refiningExerciseId === exercise.id
-                                             && practice.refiningSection === modelData.key
-            readonly property bool requiredSection: !modelData.optional
-            readonly property bool missingRequiredAnswer: requiredSection && !response.text.trim().length
-            property bool loadingDraft: false
-            property bool draftReady: false
-            width: practice.width
-            spacing: 6
+        Label {
+            width: parent.width
+            visible: text.length > 0
+            text: practice.stage.question || ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+        }
 
-            function focusAnswer() {
-                response.forceActiveFocus()
-                practice.requiredSectionRequested(section.mapToItem(practice, 0, 0).y)
-            }
+        TextArea {
+            id: response
+            width: parent.width
+            implicitHeight: Math.max(160, contentHeight + topPadding + bottomPadding)
+            placeholderText: qsTr("Write your response…")
+            Accessible.name: practice.stage.title || qsTr("Stage response")
+            textFormat: TextEdit.PlainText
+            wrapMode: TextEdit.Wrap
+            selectByMouse: true
+            readOnly: practice.pending === "stage" || practice.pending === "review"
+            persistentSelection: true
 
-            function loadDraft() {
-                loadingDraft = true
-                response.text = exercise ? (exercise.drafts[modelData.key] || "") : ""
-                loadingDraft = false
-            }
-
-            onExerciseChanged: {
-                if (draftReady)
-                    loadDraft()
-            }
-            Component.onCompleted: {
-                loadDraft()
-                draftReady = true
-            }
-
-            RowLayout {
-                width: parent.width
-                spacing: 4
-
-                Label {
-                    text: section.modelData.title
-                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-                    font.weight: Font.DemiBold
-                    wrapMode: Text.Wrap
-                    Layout.maximumWidth: section.width - requiredMarker.width - requiredError.width - 8
+            onTextChanged: {
+                if (!practice.loadingDraft && practice.stage.id) {
+                    const updated = backend.saveExerciseSection(practice.selectedId, practice.stage.id, text)
+                    if (updated.id)
+                        practice.stage = updated
+                    practice.status = updated.id ? "" : qsTr("Could not save this edit locally.")
                 }
+            }
+        }
 
-                Label {
-                    id: requiredMarker
-                    visible: section.requiredSection
-                    text: "*"
-                    color: "#ff777e"
-                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-                    font.weight: Font.DemiBold
-                }
+        Flow {
+            width: parent.width
+            spacing: 8
 
-                Label {
-                    id: requiredError
-                    visible: practice.showRequired && section.missingRequiredAnswer
-                    text: qsTr("(required)")
-                    color: "#ff777e"
-                }
-
-                Item { Layout.fillWidth: true }
+            Button {
+                ClickCursor {}
+                text: qsTr("Previous stage")
+                enabled: practice.stageIndex > 0 && !practice.pending
+                onClicked: practice.switchStage(practice.stageIndex - 1)
             }
 
-            Label {
-                width: parent.width
-                text: section.modelData.question
-                wrapMode: Text.Wrap
-                opacity: 0.78
-            }
-
-            TextArea {
-                id: response
-                width: parent.width
-                implicitHeight: Math.max(100, contentHeight + topPadding + bottomPadding)
-                placeholderText: qsTr("Write your response…")
-                Accessible.name: section.modelData.title
-                Accessible.description: section.requiredSection ? qsTr("Required") : ""
-                textFormat: TextEdit.PlainText
-                wrapMode: TextEdit.Wrap
-                selectByMouse: true
-
-                onTextChanged: {
-                    if (section.draftReady && !section.loadingDraft && section.exercise) {
-                        backend.saveExerciseSection(section.exercise.id, section.modelData.key, text)
-                        practice.exerciseSubmitted = false
-                        practice.saveStatus = ""
-                        practice.submissionError = ""
+            Button {
+                ClickCursor {}
+                text: practice.pending === "stage" ? qsTr("Evaluating…")
+                    : practice.stage.completed ? qsTr("Evaluate changes") : qsTr("Submit stage")
+                enabled: !practice.modelSettings.busy && !!response.text.trim() && !practice.stageReviewed
+                onClicked: {
+                    const settings = practice.modelSettings
+                    if (settings.modelReady()) {
+                        practice.status = ""
+                        practice.pending = "stage"
+                        backend.evaluateWritingStage(practice.selectedId, practice.stage.id,
+                            settings.provider.endpoint, settings.provider.model, settings.apiKey)
                     }
                 }
             }
 
             Button {
                 ClickCursor {}
-                text: section.refining ? qsTr("Refining…") : qsTr("Refine section")
-                enabled: !practice.writingBusy && response.text.trim().length > 0
-                onClicked: practice.sectionRefinementRequested(section.exercise.id, section.modelData.key,
-                    section.exercise.topic, section.modelData.question, response.text)
+                text: qsTr("Next stage")
+                enabled: !practice.pending && !!practice.stage.completed
+                    && practice.stageIndex + 1 < practice.stages.length
+                onClicked: practice.switchStage(practice.stageIndex + 1)
             }
+
+            Button {
+                ClickCursor {}
+                text: qsTr("Save draft")
+                enabled: !practice.pending
+                onClicked: {
+                    const title = backend.saveWritingExerciseDraft(practice.selectedId)
+                    practice.reload()
+                    practice.status = title ? qsTr("Draft saved as “%1”.").arg(title) : qsTr("Could not save the draft.")
+                }
+            }
+
+            Button {
+                ClickCursor {}
+                text: qsTr("Compare with original")
+                visible: practice.stage.original !== undefined && response.text !== practice.stage.original
+                enabled: !practice.pending
+                onClicked: originalDialog.open()
+            }
+        }
+
+        Column {
+            id: feedback
+            width: parent.width
+            visible: !!practice.stage.strength
+            spacing: 8
 
             Label {
                 width: parent.width
-                visible: !!section.feedback && !!section.feedback.error
-                text: section.feedback ? section.feedback.error : ""
-                textFormat: Text.PlainText
+                visible: !practice.stageReviewed
+                text: qsTr("Feedback refers to the previously evaluated draft.")
                 wrapMode: Text.Wrap
-                color: "#ff9ba0"
+                opacity: 0.78
             }
 
-            WritingFeedback {
-                width: parent.width
-                revision: section.feedback ? section.feedback.revision : ""
-                notes: section.feedback ? section.feedback.notes : ""
-                original: section.feedback ? section.feedback.original : ""
-                draft: response.text
-                applied: section.feedback ? section.feedback.applied : false
-                onApplyRequested: {
-                    response.text = revision
-                    const updated = Object.assign({}, practice.feedbackBySection)
-                    updated[section.feedbackKey] = Object.assign({}, section.feedback, { applied: true })
-                    practice.feedbackBySection = updated
+            Repeater {
+                model: [
+                    { label: qsTr("What works"), text: practice.stage.strength },
+                    { label: qsTr("Reasoning"), text: practice.stage.reasoning },
+                    { label: qsTr("Language"), text: practice.stage.language }
+                ].filter(item => item.text)
+
+                delegate: Column {
+                    required property var modelData
+                    width: feedback.width
+                    spacing: 3
+                    Label { text: parent.modelData.label; font.weight: Font.DemiBold }
+                    Label {
+                        width: parent.width
+                        text: parent.modelData.text
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            Repeater {
+                model: practice.stage.suggestions || []
+
+                delegate: GroupBox {
+                    id: suggestion
+                    required property var modelData
+                    required property int index
+                    width: feedback.width
+                    visible: modelData.state === "available" || modelData.state === "applied"
+                    title: (modelData.state === "applied" ? qsTr("Applied · %1") : qsTr("%1")).arg(modelData.category)
+
+                    Column {
+                        width: parent.width
+                        spacing: 6
+
+                        Label {
+                            width: parent.width
+                            text: qsTr("Original wording · %1").arg(suggestion.modelData.original)
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                        }
+
+                        Label {
+                            width: parent.width
+                            text: suggestion.modelData.explanation
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                        }
+
+                        Label {
+                            width: parent.width
+                            visible: suggestion.modelData.meaningChange
+                            text: qsTr("This suggestion may change your meaning or factual claim.")
+                            wrapMode: Text.Wrap
+                        }
+
+                        Repeater {
+                            model: suggestion.modelData.alternatives
+
+                            delegate: Column {
+                                id: option
+                                required property var modelData
+                                required property int index
+                                width: parent.width
+                                visible: suggestion.modelData.state !== "applied"
+                                    || modelData.text === suggestion.modelData.replacement
+                                spacing: 4
+
+                                Label {
+                                    width: parent.width
+                                    text: option.modelData.text
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    font.weight: Font.DemiBold
+                                }
+
+                                Flow {
+                                    width: parent.width
+                                    spacing: 6
+
+                                    Button {
+                                        ClickCursor {}
+                                        visible: suggestion.modelData.state === "available"
+                                        enabled: !practice.pending
+                                        text: suggestion.modelData.meaningChange ? qsTr("Apply meaning change") : qsTr("Apply")
+                                        Accessible.name: qsTr("%1: %2").arg(text).arg(option.modelData.text)
+                                        onClicked: practice.changeSuggestion(suggestion.index, option.index, "apply")
+                                    }
+
+                                    Button {
+                                        ClickCursor {}
+                                        visible: !!option.modelData.term
+                                        text: qsTr("Look up")
+                                        onClicked: practice.lookupRequested(option.modelData.term)
+                                    }
+
+                                    Button {
+                                        ClickCursor {}
+                                        visible: !!option.modelData.term && !!option.modelData.definition
+                                        text: qsTr("Save to Wordbook")
+                                        onClicked: {
+                                            const item = option.modelData
+                                            const saved = backend.saveSentence(item.term, "", item.definition, item.text)
+                                            practice.status = saved ? qsTr("Saved “%1” to Wordbook.").arg(item.term)
+                                                : qsTr("Could not save the expression.")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Flow {
+                            width: parent.width
+                            spacing: 6
+
+                            Button {
+                                ClickCursor {}
+                                text: qsTr("Show in draft")
+                                onClicked: {
+                                    const item = suggestion.modelData
+                                    practice.highlight(item.start, item.state === "applied" ? item.replacement : item.original)
+                                }
+                            }
+
+                            Button {
+                                ClickCursor {}
+                                enabled: !practice.pending
+                                text: suggestion.modelData.state === "applied" ? qsTr("Undo replacement") : qsTr("Dismiss")
+                                onClicked: practice.changeSuggestion(suggestion.index, -1,
+                                    suggestion.modelData.state === "applied" ? "undo" : "dismiss")
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
+    Label {
+        width: parent.width
+        visible: !!practice.status
+        text: practice.status
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+    }
+
     Flow {
         width: parent.width
         spacing: 8
-        visible: !!practice.selectedExercise
+        visible: practice.finished || !!practice.review.overview || !!practice.review.independent
 
         Button {
             ClickCursor {}
-            text: qsTr("Save draft")
-            onClicked: practice.saveDraft()
+            visible: practice.finished
+            text: practice.pending === "review" ? qsTr("Reviewing essay…") : qsTr("Get final review")
+            enabled: !practice.modelSettings.busy && !practice.currentReview
+            onClicked: {
+                const settings = practice.modelSettings
+                if (settings.modelReady()) {
+                    practice.status = ""
+                    practice.pending = "review"
+                    backend.submitWritingExercise(practice.selectedId, settings.provider.endpoint,
+                        settings.provider.model, settings.apiKey)
+                }
+            }
         }
 
         Button {
             ClickCursor {}
-            text: practice.submitting ? qsTr("Reviewing essay…")
-                : practice.exerciseSubmitted ? qsTr("Submitted") : qsTr("Submit")
-            enabled: !practice.exerciseSubmitted && !practice.writingBusy
-            onClicked: practice.submitExercise()
+            text: practice.reviewOpen ? qsTr("Hide essay") : qsTr("View essay")
+            onClicked: practice.reviewOpen = !practice.reviewOpen
         }
-    }
-
-    Label {
-        width: parent.width
-        visible: practice.saveStatus.length > 0
-        text: practice.saveStatus
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-    }
-
-    Label {
-        width: parent.width
-        visible: practice.submissionError.length > 0
-        text: practice.submissionError
-        color: "#ff777e"
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
     }
 
     Column {
+        id: finalReview
         width: parent.width
-        visible: !!practice.essayReview.overview
+        visible: practice.reviewOpen
         spacing: 8
+        readonly property bool showingOriginal: practice.showOriginal || practice.originalEssay === practice.currentEssay
+        readonly property var assessment: showingOriginal ? practice.review.independent : practice.review.assisted
+
+        RowLayout {
+            width: parent.width
+            visible: practice.originalEssay !== practice.currentEssay
+
+            Button {
+                ClickCursor {}
+                text: qsTr("Original")
+                highlighted: practice.showOriginal
+                onClicked: practice.showOriginal = true
+            }
+
+            Button {
+                ClickCursor {}
+                text: qsTr("Revised")
+                highlighted: !practice.showOriginal
+                onClicked: practice.showOriginal = false
+            }
+        }
+
+        Label {
+            text: finalReview.showingOriginal && practice.originalEssay !== practice.currentEssay
+                ? qsTr("Original essay · %1 words").arg(backend.writingEssayWordCount(essay.text))
+                : qsTr("Essay · %1 words").arg(backend.writingEssayWordCount(essay.text))
+            font.weight: Font.DemiBold
+        }
+
+        TextArea {
+            id: essay
+            width: parent.width
+            implicitHeight: Math.max(96, contentHeight + topPadding + bottomPadding)
+            text: finalReview.showingOriginal ? practice.originalEssay : practice.currentEssay
+            textFormat: TextEdit.PlainText
+            wrapMode: TextEdit.Wrap
+            readOnly: true
+            selectByMouse: true
+            Accessible.name: qsTr("Complete essay")
+        }
 
         Label {
             width: parent.width
-            visible: !practice.exerciseSubmitted
-            text: qsTr("This review is for an earlier version of the essay.")
+            visible: !!practice.review.independent && !practice.currentReview
+            text: qsTr("The assessment below refers to a previous version.")
             wrapMode: Text.Wrap
         }
 
-        Label {
-            text: qsTr("Essay overview")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-            font.weight: Font.DemiBold
+        Repeater {
+            model: {
+                const report = finalReview.assessment
+                if (!report)
+                    return practice.review.overview ? [
+                        { label: qsTr("Essay overview"), text: practice.review.overview },
+                        { label: qsTr("Suggested improvements"), text: practice.review.improvements }
+                    ] : []
+                return [
+                    { label: finalReview.showingOriginal ? qsTr("Independent writing strengths") : qsTr("Revised writing strengths"),
+                      text: report.strengths },
+                    { label: qsTr("Argumentation"), text: report.argumentation },
+                    { label: qsTr("Organization"), text: report.organization },
+                    { label: qsTr("Language"), text: report.language },
+                    { label: qsTr("Recurring issues"), text: report.recurring_issues },
+                    { label: qsTr("Estimated score"), text: report.score }
+                ].filter(item => item.text)
+            }
+
+            delegate: Column {
+                required property var modelData
+                width: finalReview.width
+                spacing: 3
+                Label { text: parent.modelData.label; font.weight: Font.DemiBold }
+                Label {
+                    width: parent.width
+                    text: parent.modelData.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: originalDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(640, parent.width - 32)
+        height: Math.min(460, parent.height - 32)
+        title: qsTr("Original stage response")
+        modal: true
+        standardButtons: Dialog.Close
+
+        contentItem: ScrollView {
+            clip: true
+            TextArea {
+                text: practice.stage.original || ""
+                textFormat: TextEdit.PlainText
+                readOnly: true
+                wrapMode: TextEdit.Wrap
+                selectByMouse: true
+            }
         }
 
-        TextArea {
-            width: parent.width
-            implicitHeight: Math.max(96, contentHeight + topPadding + bottomPadding)
-            text: practice.essayReview.overview || ""
-            textFormat: TextEdit.PlainText
-            Accessible.name: qsTr("Essay overview")
-            wrapMode: TextEdit.Wrap
-            readOnly: true
-            selectByMouse: true
-        }
+        footer: DialogButtonBox {
+            standardButtons: Dialog.Close
+            onRejected: originalDialog.close()
 
-        Label {
-            text: qsTr("Suggested improvements")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-            font.weight: Font.DemiBold
-        }
-
-        TextArea {
-            width: parent.width
-            implicitHeight: Math.max(96, contentHeight + topPadding + bottomPadding)
-            text: practice.essayReview.improvements || ""
-            textFormat: TextEdit.PlainText
-            Accessible.name: qsTr("Suggested improvements")
-            wrapMode: TextEdit.Wrap
-            readOnly: true
-            selectByMouse: true
+            Button {
+                text: qsTr("Restore original")
+                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+                onClicked: {
+                    practice.changeSuggestion(-1, -1, "restore")
+                    originalDialog.close()
+                }
+            }
         }
     }
 }

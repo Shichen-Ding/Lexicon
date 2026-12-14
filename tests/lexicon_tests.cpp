@@ -837,7 +837,7 @@ esac
         QCOMPARE(backend.writingDraft(), draft);
     }
 
-    void writingExercisesSaveTitledDraftsAndReviewTheWholeEssay()
+    void writingTutorAdaptsAndKeepsOriginalAndRevisedWriting()
     {
         QTemporaryDir dir;
         QTcpServer server;
@@ -856,7 +856,7 @@ esac
         Backend backend(dir.path());
         backend.saveWritingDraft("A separate private free-writing draft.");
         QSignalSpy generated(&backend, &Backend::writingExerciseGenerated);
-        backend.generateWritingExercise(endpoint, "fixture-model", {});
+        backend.generateWritingExercise(endpoint, "fixture-model", {}, "Argumentative", "Advanced", 250);
         QTRY_VERIFY(server.hasPendingConnections());
         auto *socket = server.nextPendingConnection();
         QByteArray request;
@@ -868,15 +868,23 @@ esac
         QTRY_VERIFY(readRequest());
         QVERIFY(!request.contains("A separate private free-writing draft."));
         QVERIFY(request.contains("recent_topics"));
+        QVERIFY(request.contains("Advanced"));
 
         const QString topic = "Should cities make public transit free?";
-        respond(socket, {{"topic", topic}});
+        const QJsonObject position{{"title", "Take a position"}, {"question", "Who would benefit from free transit?"}};
+        const QJsonObject example{{"title", "Give an example"}, {"question", "Who spends a lot on fares?"}};
+        const QJsonObject connection{{"title", "Connect the reasoning"}, {"question", "How would fares affect access to work?"}};
+        respond(socket, {{"topic", topic}, {"stages", QJsonArray{position, example}}});
         QTRY_COMPARE(generated.size(), 1);
         QCOMPARE(generated.first().at(1).toString(), QString{});
-        const auto exercise = generated.first().at(0).toMap();
-        QCOMPARE(exercise.value("topic").toString(), topic);
-        const QString id = exercise.value("id").toString();
-        backend.saveExerciseSection(id, "introduction", "Free transit would widen access.");
+
+        const auto exercise = [&] { return backend.writingExercises().first().toMap(); };
+        const auto stages = [&] { return exercise().value("stages").toList(); };
+        const auto firstStage = [&] { return stages().first().toMap(); };
+        const auto id = exercise().value("id").toString();
+        const auto section = firstStage().value("id").toString();
+        const QString original = "Fares are a big problem. For students, each fare is a big problem.";
+        backend.saveExerciseSection(id, section, original);
         const QString title = backend.saveWritingExerciseDraft(id);
         QCOMPARE(title, QString("Exercise: ") + topic);
 
@@ -884,11 +892,62 @@ esac
         backend.submitWritingExercise(id, endpoint, "fixture-model", {});
         QCOMPARE(reviewed.size(), 1);
         QVERIFY(!reviewed.takeFirst().at(2).toString().isEmpty());
-        QVERIFY(!backend.refiningWriting());
 
-        backend.saveExerciseSection(id, "argument", "It would reduce transport costs.");
-        backend.saveExerciseSection(id, "perspective", "The policy might also reduce congestion.");
-        backend.saveExerciseSection(id, "conclusion", "The policy would benefit commuters.");
+        QSignalSpy evaluated(&backend, &Backend::writingStageEvaluated);
+        const auto runEvaluation = [&](const QString &stageId, const QJsonObject &result) {
+            backend.evaluateWritingStage(id, stageId, endpoint, "fixture-model", {});
+            QTRY_VERIFY(server.hasPendingConnections());
+            socket = server.nextPendingConnection();
+            request.clear();
+            QTRY_VERIFY(readRequest());
+            respond(socket, result);
+            QTRY_COMPARE(evaluated.size(), 1);
+        };
+        runEvaluation(section, {{"strength", "Missing plan."}});
+        QVERIFY(!evaluated.takeFirst().at(2).toString().isEmpty());
+        QCOMPARE(firstStage().value("draft").toString(), original);
+        QCOMPARE(stages().size(), 2);
+
+        const auto suggestion = [](const QString &passage, const QString &anchor, const QString &replacement) {
+            return QJsonObject{{"original", passage}, {"anchor", anchor}, {"explanation", "More precise"},
+                {"category", "Precision"}, {"meaning_change", false},
+                {"alternatives", QJsonArray{QJsonObject{{"text", replacement}}}}};
+        };
+        const QJsonObject feedback{{"strength", "Identifies a group affected by fares."},
+            {"reasoning", "Link costs to access."}, {"language", "The precision change is optional."},
+            {"suggestions", QJsonArray{
+                suggestion("big problem", "big problem", "ambiguous replacement"),
+                suggestion("big problem", "each fare is a big problem", "financial burden"),
+                suggestion("a big problem", "each fare is a big problem", "an obstacle")}},
+            {"remaining", QJsonArray{connection}}};
+        runEvaluation(section, feedback);
+        QCOMPARE(evaluated.takeFirst().at(2).toString(), QString{});
+        QCOMPARE(stages().size(), 2);
+        QCOMPARE(stages().last().toMap().value("title"), connection.value("title").toVariant());
+        QCOMPARE(firstStage().value("suggestions").toList().size(), 2);
+        auto changed = backend.editWritingSuggestion(id, section, 0, 0, "apply");
+        QCOMPARE(changed.value("draft").toString(), QString("Fares are a big problem. For students, each fare is a financial burden."));
+        QVERIFY(backend.editWritingSuggestion(id, section, 1, 0, "apply").isEmpty());
+
+        const QString prefix = "Transit matters. ";
+        backend.saveExerciseSection(id, section, prefix + changed.value("draft").toString());
+        changed = backend.editWritingSuggestion(id, section, 0, -1, "undo");
+        QCOMPARE(changed.value("draft").toString(), prefix + original);
+        changed = backend.editWritingSuggestion(id, section, 0, 0, "apply");
+        const auto revised = changed.value("draft").toString();
+        QVERIFY(revised.contains("financial burden"));
+        QCOMPARE(changed.value("original").toString(), original);
+
+        const auto next = stages().last().toMap().value("id").toString();
+        backend.selectWritingStage(id, next);
+        const QString ending = "Lower fares would make it easier to get to class.";
+        backend.saveExerciseSection(id, next, ending);
+        auto endingFeedback = feedback;
+        endingFeedback.insert("remaining", QJsonArray{});
+        endingFeedback.insert("suggestions", QJsonArray{});
+        runEvaluation(next, endingFeedback);
+        QCOMPARE(evaluated.takeFirst().at(2).toString(), QString{});
+
         backend.submitWritingExercise(id, endpoint, "fixture-model", {});
         QTRY_VERIFY(server.hasPendingConnections());
         socket = server.nextPendingConnection();
@@ -898,29 +957,51 @@ esac
         const auto body = QJsonDocument::fromJson(request.mid(request.indexOf("\r\n\r\n") + 4)).object();
         const auto userMessage = body.value("messages").toArray().at(1).toObject();
         const auto input = QJsonDocument::fromJson(userMessage.value("content").toString().toUtf8()).object();
-        QCOMPARE(input.value("topic").toString(), topic);
-        const auto sections = input.value("sections").toObject();
-        QCOMPARE(sections.value("introduction").toString(), QString("Free transit would widen access."));
-        QCOMPARE(sections.value("argument").toString(), QString("It would reduce transport costs."));
-        QCOMPARE(sections.value("perspective").toString(), QString("The policy might also reduce congestion."));
-        QCOMPARE(sections.value("counterargument").toString(), QString{});
-        QCOMPARE(sections.value("conclusion").toString(), QString("The policy would benefit commuters."));
+        QCOMPARE(input.value("original_essay").toString(), original + "\n\n" + ending);
+        QCOMPARE(input.value("revised_essay").toString(), revised + "\n\n" + ending);
 
-        respond(socket, {{"overview", "A clear position."}, {"improvements", "Add evidence about congestion."}});
+        const QJsonObject assessment{{"strengths", "Clear position."}, {"argumentation", "Costs support the argument."},
+            {"organization", "Direct progression."}, {"language", "Accessible English."},
+            {"recurring_issues", "Repetition."}, {"score", ""}};
+        respond(socket, {{"original", assessment}, {"revised", assessment}});
         QTRY_COMPARE(reviewed.size(), 1);
-        QCOMPARE(reviewed.first().at(2).toString(), QString{});
+        QCOMPARE(reviewed.takeFirst().at(2).toString(), QString{});
+        backend.submitWritingExercise(id, endpoint, "fixture-model", {});
+        QCOMPARE(reviewed.size(), 1);
+        QVERIFY(!backend.refiningWriting());
+
         Backend reopened(dir.path());
-        QCOMPARE(reopened.writingExercises().size(), 1);
         const auto saved = reopened.writingExercises().first().toMap();
         QCOMPARE(saved.value("title").toString(), title);
+        QCOMPARE(saved.value("current").toString(), next);
         const auto review = saved.value("review").toMap();
-        QVERIFY(review.value("submitted").toBool());
-        QCOMPARE(review.value("overview").toString(), QString("A clear position."));
-        QCOMPARE(review.value("improvements").toString(), QString("Add evidence about congestion."));
-        reopened.saveExerciseSection(id, "conclusion", "A revised conclusion.");
-        const auto earlierReview = reopened.writingExercises().first().toMap().value("review").toMap();
-        QVERIFY(!earlierReview.value("submitted").toBool());
-        QCOMPARE(earlierReview.value("overview"), review.value("overview"));
+        QCOMPARE(review.value("originalEssay").toString(), original + "\n\n" + ending);
+        QCOMPARE(review.value("revisedEssay").toString(), revised + "\n\n" + ending);
+        QCOMPARE(review.value("originalCount").toInt(), 23);
+        QVERIFY(!review.value("assisted").toMap().isEmpty());
+    }
+
+    void writingTutorPreservesLegacyDrafts()
+    {
+        QTemporaryDir dir;
+        const QString id = "5ae55484-3321-40dc-b42d-15404fb50e69";
+        const QString group = "exercises/" + id;
+        QSettings settings(dir.filePath("writing-notebook.ini"), QSettings::IniFormat);
+        settings.setValue(group + "/topic", "An older exercise");
+        settings.setValue(group + "/title", "My saved exercise");
+        settings.setValue(group + "/drafts/introduction", "My opening.");
+        settings.setValue(group + "/drafts/counterargument", "A different view.");
+        settings.setValue(group + "/review", QVariantMap{{"overview", "An older review."}});
+        settings.sync();
+
+        Backend backend(dir.path());
+        const auto exercise = backend.writingExercises().first().toMap();
+        const auto stages = exercise.value("stages").toList();
+        QCOMPARE(exercise.value("title").toString(), QString("My saved exercise"));
+        QCOMPARE(exercise.value("review").toMap().value("overview").toString(), QString("An older review."));
+        QCOMPARE(stages.size(), 2);
+        QCOMPARE(stages.first().toMap().value("draft").toString(), QString("My opening."));
+        QCOMPARE(stages.last().toMap().value("draft").toString(), QString("A different view."));
     }
 
     void automaticWordFormsOnlyQueueUncachedHeadwords()

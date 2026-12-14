@@ -930,6 +930,7 @@ ApplicationWindow {
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "notepad"
+                        onLookupRequested: (term) => win.lookup(term)
                         onScrollRequested: (position) => {
                             const flick = scroll.contentItem
                             flick.contentY = Math.min(writingNotebook.y + position, Math.max(0, page.height - flick.height))

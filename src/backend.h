@@ -174,11 +174,20 @@ public:
                                    const QString &model, const QString &apiKey,
                                    const QVariantMap &exercise = {});
     Q_INVOKABLE QVariantList writingExercises();
-    Q_INVOKABLE void generateWritingExercise(const QString &endpoint, const QString &model, const QString &apiKey);
+    Q_INVOKABLE int writingEssayWordCount(const QString &draft) const;
+    Q_INVOKABLE QString selectedWritingExercise() const;
+    Q_INVOKABLE void setSelectedWritingExercise(const QString &id);
+    Q_INVOKABLE void generateWritingExercise(const QString &endpoint, const QString &model, const QString &apiKey,
+                                             const QString &genre, const QString &difficulty, int wordLimit);
+    Q_INVOKABLE void selectWritingStage(const QString &id, const QString &section);
+    Q_INVOKABLE void evaluateWritingStage(const QString &id, const QString &section, const QString &endpoint,
+                                          const QString &model, const QString &apiKey);
+    Q_INVOKABLE QVariantMap editWritingSuggestion(const QString &id, const QString &section,
+                                                 int index, int alternative, const QString &action);
     Q_INVOKABLE QString saveWritingExerciseDraft(const QString &id);
     Q_INVOKABLE void submitWritingExercise(const QString &id, const QString &endpoint,
                                            const QString &model, const QString &apiKey);
-    Q_INVOKABLE void saveExerciseSection(const QString &id, const QString &section, const QString &text);
+    Q_INVOKABLE QVariantMap saveExerciseSection(const QString &id, const QString &section, const QString &text);
     Q_INVOKABLE void copySentence(const QString &sentence) const;
     Q_INVOKABLE bool saveSentence(const QString &word, const QString &partOfSpeech,
                                   const QString &definition, const QString &sentence,
@@ -214,6 +223,7 @@ signals:
     void sentenceAnalyzed(const QVariantList &items, const QString &error);
     void definitionRefined(int id, const QString &error);
     void writingExerciseGenerated(const QVariantMap &exercise, const QString &error);
+    void writingStageEvaluated(const QString &id, const QString &section, const QString &error);
     void writingExerciseReviewed(const QString &id, const QVariantMap &review, const QString &error);
     void writingKeySaved(const QString &endpoint);
     void writingKeyLoaded(const QString &endpoint, const QString &key);
@@ -246,6 +256,8 @@ private:
     void requestWritingCompletion(const QString &endpoint, const QString &model, const QString &apiKey,
                                   const QString &instructions, const QJsonObject &input,
                                   std::function<void(const QJsonObject &, const QString &)> completed);
+    QVariantMap writingTutor(const QString &id) const;
+    bool saveWritingTutor(const QString &id, const QVariantMap &exercise);
     void runWritingKeyring(const QString &endpoint, bool lookup, const QString &key);
     void lookInOtherDictionaries(const QString &word);
     void showMissing(const QString &word);
