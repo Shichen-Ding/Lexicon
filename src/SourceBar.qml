@@ -10,7 +10,8 @@ Item {
     implicitHeight: sources.implicitHeight
     implicitWidth: sources.implicitWidth
     property color hint: "#9898a2"
-    property color accent: theme.accent
+    readonly property color accent: theme.accent
+    readonly property color selectedText: theme.accentForeground
     property bool showingAiDefinition: false
     property bool aiDefinitionAvailable: false
     property bool showAiBack: false
@@ -29,15 +30,14 @@ Item {
         width: sources.implicitWidth
         height: sources.implicitHeight
         radius: Math.min(height / 2, 14)
-        color: "#181c24"
-        border.color: "#2b323f"
+        color: Qt.tint("#17171b", Qt.alpha(root.accent, 0.04))
+        border.color: Qt.alpha(root.accent, 0.15)
     }
 
     SlidingSelection {
         id: sourceSelection
         objectName: "dictionarySourceSelection"
-        color: Qt.tint("#283c51", Qt.alpha(root.accent, 0.12))
-        border.color: Qt.alpha(root.accent, 0.32)
+        color: root.accent
         radius: height / 2
         selectedItem: {
             const source = root.selectedSource
@@ -118,7 +118,7 @@ Item {
 
                 background: Rectangle {
                     radius: height / 2
-                    color: chip.hovered || chip.visualFocus ? "#262e39" : "transparent"
+                    color: chip.hovered || chip.visualFocus ? Qt.alpha(root.accent, 0.1) : "transparent"
                     border.width: chip.visualFocus ? 1 : 0
                     border.color: root.accent
                     opacity: 1 - chip.selectionCoverage
@@ -134,7 +134,7 @@ Item {
                     text: chip.text
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: sourceSelection.foreground(chip, root.hint, Qt.tint("#ffffff", Qt.alpha(root.accent, 0.14)))
+                    color: sourceSelection.foreground(chip, root.hint, root.selectedText)
                     font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                 }
 
