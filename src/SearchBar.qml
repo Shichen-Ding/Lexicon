@@ -201,7 +201,7 @@ Item {
             anchors.baseline: input.baseline
             visible: input.text.length === 0
             text: qsTr("a word")
-            color: root.hint
+            color: Qt.alpha(root.hint, 0.76)
             font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         }
     }

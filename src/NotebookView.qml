@@ -306,7 +306,6 @@ Column {
         PageHeading {
             width: parent.width
             page: "wordbook"
-            titleSize: 26
             title: qsTr("Wordbook")
         }
 
