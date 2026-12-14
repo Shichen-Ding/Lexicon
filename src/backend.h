@@ -190,7 +190,7 @@ public:
     Q_INVOKABLE void submitWritingExercise(const QString &id, const QString &endpoint,
                                            const QString &model, const QString &apiKey);
     Q_INVOKABLE QVariantMap saveExerciseSection(const QString &id, const QString &section, const QString &text);
-    Q_INVOKABLE void copySentence(const QString &sentence) const;
+    Q_INVOKABLE bool copySentence(const QString &sentence) const;
     Q_INVOKABLE bool saveSentence(const QString &word, const QString &partOfSpeech,
                                   const QString &definition, const QString &sentence,
                                   const QString &source = {});

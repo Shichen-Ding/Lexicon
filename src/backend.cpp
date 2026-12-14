@@ -2351,9 +2351,11 @@ void Backend::requestWritingCompletion(const QString &endpoint, const QString &m
     });
 }
 
-void Backend::copySentence(const QString &sentence) const
+bool Backend::copySentence(const QString &sentence) const
 {
-    QGuiApplication::clipboard()->setText(sentence);
+    auto *clipboard = QGuiApplication::clipboard();
+    clipboard->setText(sentence);
+    return clipboard->text() == sentence;
 }
 
 bool Backend::saveSentence(const QString &word, const QString &partOfSpeech,

@@ -322,6 +322,12 @@ ApplicationWindow {
         function onSentenceAnalyzed(items, error) {
             win.analyzingSentence = false
             if (!error) {
+                // Retire the previous term only when its replacement succeeds.
+                if (win.sentenceLookup || (win.sentenceMode && win.aiDefinitionAvailable)) {
+                    backend.search("")
+                    win.sentenceLookup = null
+                    win.definitionSourceChoice = ""
+                }
                 win.submittedSentence = win.requestedSentence
                 win.sentenceTerms = items
                 win.hasSentenceAnalysis = true
@@ -677,6 +683,7 @@ ApplicationWindow {
                                 rightPadding: clearSentenceInput.visible ? clearSentenceInput.width + 10 : 16
                                 font: search.field.font
                                 wrapMode: TextEdit.Wrap
+                                onTextChanged: sentenceCopied.stop()
 
                                 Keys.onPressed: (event) => {
                                     const modified = event.modifiers & (Qt.ShiftModifier | Qt.ControlModifier
@@ -703,16 +710,23 @@ ApplicationWindow {
                             enabled: sentenceInput.length > 0
                             focusPolicy: Qt.TabFocus
                             display: AbstractButton.IconOnly
-                            icon.source: "qrc:/icons/copy.svg"
+                            icon.source: sentenceCopied.running ? "qrc:/icons/check.svg" : "qrc:/icons/copy.svg"
                             icon.width: 16
                             icon.height: 16
                             Accessible.name: qsTr("Copy sentence")
                             ClickCursor {}
                             HoverTip {
                                 text: parent.Accessible.name
-                                visible: parent.hovered
+                                visible: parent.hovered && !sentenceCopied.running
                             }
-                            onClicked: backend.copySentence(sentenceInput.text)
+                            onClicked: {
+                                if (backend.copySentence(sentenceInput.text))
+                                    sentenceCopied.restart()
+                            }
+                            Timer {
+                                id: sentenceCopied
+                                interval: 1500
+                            }
                         }
 
                         ToolButton {
@@ -1316,7 +1330,7 @@ ApplicationWindow {
                                 entries: backend.entries
                                 contextMeaning: win.sentenceLookup?.term === backend.word
                                     ? win.sentenceLookup.meaning : ""
-                                contextSentence: contextMeaning ? win.submittedSentence : ""
+                                contextSentence: win.sentenceLookup?.sentence ?? ""
                                 linkTargets: notebook.linkTargets
                                 linkSignature: notebook.linkSignature
                                 onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
