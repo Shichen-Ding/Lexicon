@@ -168,15 +168,13 @@ Column {
         }
     }
 
-    TextField {
+    WordSearchField {
         id: search
-        font.family: lexiconTextFamily
         width: parent.width
         visible: map.creating || !!map.activeFamily
-        placeholderText: map.creating
+        prompt: map.creating
             ? (map.initialWord ? qsTr("Change starting word") : qsTr("Find a starting word"))
             : qsTr("Find words to add by word or definition")
-        Accessible.name: placeholderText
         onTextChanged: suggestions.currentIndex = -1
         Keys.onDownPressed: suggestions.step(1)
         Keys.onUpPressed: suggestions.step(-1)

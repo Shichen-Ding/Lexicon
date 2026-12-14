@@ -317,37 +317,15 @@ Column {
             spacing: 8
             readonly property int controlFontSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
 
-            TextField {
+            WordSearchField {
                 id: notebookSearch
-                font.family: lexiconTextFamily
+                prompt: qsTr("Search")
+                Accessible.name: qsTr("Search wordbook")
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredWidth: notebook.width * (notebook.compact ? 0.65 : 0.42)
                 Layout.maximumWidth: Layout.preferredWidth
-                Layout.preferredHeight: order.implicitHeight
-                font.pixelSize: searchRow.controlFontSize
-                topPadding: 4
-                bottomPadding: 4
-                leftPadding: searchIcon.width + 20
-                rightPadding: clearNotebookSearch.visible ? clearNotebookSearch.width + 4 : 8
-                placeholderText: qsTr("Search")
-                Accessible.name: qsTr("Search wordbook")
-                selectByMouse: true
-
-                Image {
-                    id: searchIcon
-                    anchors.left: parent.left
-                    anchors.leftMargin: 11
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 16
-                    height: 16
-                    source: "qrc:/icons/search.svg"
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: theme.tintedGray("#b8b8c4", theme.accent)
-                    }
-                }
+                rightPadding: clearNotebookSearch.visible ? clearNotebookSearch.width + 4 : 12
 
                 ToolButton {
                     ClickCursor {}

@@ -21,13 +21,14 @@ Item {
     signal dictionarySelected(string source)
     signal aiDefinitionSelected()
 
+    readonly property int tabHeight: Math.max(29, Typography.scaled(13, backend.fontSizePercent, Window.window) + 14)
     readonly property string selectedSource: showingAiDefinition ? "ai" : backend.source
 
     SlidingSelection {
         id: sourceSelection
         objectName: "dictionarySourceSelection"
         color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
-        radius: selectedItem?.background?.radius ?? 0
+        radius: height / 2
         selectedItem: {
             const source = root.selectedSource
             for (let index = 0; index < sourceChips.count; ++index) {
@@ -42,7 +43,7 @@ Item {
     Flow {
         id: sources
         width: parent.width
-        spacing: 8
+        spacing: 5
 
         function focusSource(index, offset) {
             const chip = sourceChips.itemAt(index + offset)
@@ -54,8 +55,8 @@ Item {
 
         ToolButton {
             visible: root.showAiBack
-            width: 34
-            height: 34
+            width: root.tabHeight
+            height: root.tabHeight
             padding: 4
             icon.source: "qrc:/icons/arrow-left.svg"
             icon.width: 20
@@ -69,8 +70,8 @@ Item {
         ToolButton {
             visible: root.showAiRegenerate
             enabled: root.aiRegenerateEnabled
-            width: 34
-            height: 34
+            width: root.tabHeight
+            height: root.tabHeight
             padding: 4
             icon.source: "qrc:/icons/update.svg"
             icon.width: 20
@@ -98,14 +99,14 @@ Item {
                 readonly property real selectionCoverage: sourceSelection.coverage(chip)
                 Accessible.name: text
                 Accessible.selected: root.selectedSource === modelData.id
-                width: label.implicitWidth + 24
-                height: 34
+                width: label.implicitWidth + 20
+                height: root.tabHeight
                 hoverEnabled: true
                 text: modelData.name
                 ClickCursor {}
 
                 background: Rectangle {
-                    radius: Math.min(8, theme.radius)
+                    radius: height / 2
                     color: chip.hovered || chip.visualFocus ? "#1c1c22" : "transparent"
                     border.width: chip.visualFocus ? 1 : 0
                     border.color: root.accent
@@ -123,7 +124,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     color: sourceSelection.foreground(chip, root.hint, root.accent)
-                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
+                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                 }
 
                 Keys.onLeftPressed: sources.focusSource(index, Qt.application.layoutDirection === Qt.RightToLeft ? 1 : -1)

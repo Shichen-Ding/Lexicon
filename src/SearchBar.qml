@@ -9,7 +9,6 @@ Item {
     implicitHeight: bar.height
     property alias field: input
     property bool compact: false
-    readonly property int cornerRadius: 11
     property int maximumSuggestionsHeight: 212
     property int highlighted: -1
     property color foreground: "#e9e9ec"
@@ -65,7 +64,7 @@ Item {
         id: bar
         width: parent.width
         height: Math.max(root.compact ? 40 : 42, input.contentHeight + 14)
-        radius: root.cornerRadius
+        radius: Window.window.searchRadius
         color: root.surface
         border.width: 1
         border.color: input.activeFocus ? Qt.alpha(root.accent, 0.68) : root.line

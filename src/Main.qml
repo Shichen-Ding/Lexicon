@@ -11,7 +11,10 @@ ApplicationWindow {
     minimumWidth: 340
     minimumHeight: 300
     visible: true
-    title: "Lexicon"
+    title: {
+        const page = railPages.model.find(item => item.page === currentPage)
+        return page ? "Lexicon — " + page.label : "Lexicon"
+    }
     color: "#0e0e10"
 
     Material.theme: Material.Dark
@@ -23,6 +26,7 @@ ApplicationWindow {
     readonly property real responsiveFontScale: Typography.windowFontScale(width, height)
     readonly property int navigationRailWidth: compact ? 60 : 68
     readonly property int pageWidth: 760
+    readonly property int searchRadius: 11
     readonly property bool compact: width < 620
     readonly property bool shortWindow: height < 460
     readonly property int navigationButtonSize: shortWindow ? 44 : 48
@@ -642,7 +646,7 @@ ApplicationWindow {
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             background: Rectangle {
                                 color: win.surfaceColor
-                                radius: search.cornerRadius
+                                radius: win.searchRadius
                                 border.color: sentenceInput.activeFocus ? Qt.alpha(win.accentColor, 0.68) : win.lineColor
 
                                 Label {
@@ -742,6 +746,8 @@ ApplicationWindow {
 
                         ToolButton {
                             id: sentenceToggle
+                            objectName: "sentenceToggle"
+                            hoverEnabled: true
                             ClickCursor {}
                             Layout.preferredWidth: search.implicitHeight
                             Layout.preferredHeight: search.implicitHeight
@@ -758,10 +764,12 @@ ApplicationWindow {
                             icon.color: checked ? win.accentColor : win.textSecondary
                             icon.width: 19
                             icon.height: 19
-                            Accessible.name: qsTr("AI sentence search")
+                            Accessible.name: checked ? qsTr("Switch to word search") : qsTr("Switch to AI sentence search")
                             HoverTip {
-                                text: parent.Accessible.name
-                                visible: parent.hovered
+                                objectName: "sentenceToggleHint"
+                                text: sentenceToggle.Accessible.name
+                                visible: sentenceToggle.hovered && !sentenceToggle.down
+                                delay: 500
                             }
                             onClicked: {
                                 win.setSentenceMode(checked)
