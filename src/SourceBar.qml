@@ -30,7 +30,7 @@ Item {
         width: sources.implicitWidth
         height: sources.implicitHeight
         radius: Math.min(height / 2, 14)
-        color: Qt.tint("#17171b", Qt.alpha(root.accent, 0.10))
+        color: Window.window.surfaceColor
         border.color: Qt.alpha(root.accent, 0.52)
     }
 

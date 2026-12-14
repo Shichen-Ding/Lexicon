@@ -4,6 +4,6 @@ Rectangle {
     required property bool focused
 
     radius: Window.window.searchRadius
-    color: Qt.tint(Window.window.surfaceColor, Qt.alpha(theme.accent, focused ? 0.18 : 0.10))
+    color: Window.window.surfaceColor
     border.color: focused ? theme.accent : Qt.alpha(theme.accent, 0.52)
 }
