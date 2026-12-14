@@ -65,6 +65,7 @@ Item {
         width: parent.width
         height: Math.max(root.compact ? 44 : 46, input.contentHeight + 14)
         focused: input.activeFocus
+        neutralBorder: true
 
         Canvas {
             id: magnifier
@@ -77,18 +78,13 @@ Item {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                ctx.strokeStyle = root.accent
+                ctx.strokeStyle = "#8d8d98"
                 ctx.lineWidth = 1.7
                 ctx.beginPath()
                 ctx.arc(7.2, 7.2, 5.2, 0, Math.PI * 2)
                 ctx.moveTo(11.2, 11.2)
                 ctx.lineTo(16, 16)
                 ctx.stroke()
-            }
-
-            Connections {
-                target: root
-                function onAccentChanged() { magnifier.requestPaint() }
             }
         }
 
@@ -99,7 +95,7 @@ Item {
             anchors.baseline: input.baseline
             visible: !root.compact
             text: qsTr("define")
-            color: root.foreground
+            color: root.hint
             font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         }
 
@@ -198,7 +194,7 @@ Item {
             anchors.baseline: input.baseline
             visible: input.text.length === 0
             text: qsTr("a word")
-            color: root.hint
+            color: Qt.darker(root.hint, 1.3)
             font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         }
     }

@@ -9,9 +9,10 @@ Item {
     id: root
     implicitHeight: sources.implicitHeight
     implicitWidth: sources.implicitWidth
-    property color hint: Qt.alpha(theme.accent, 0.9)
+    property color hint: "#9898a2"
     readonly property color accent: theme.accent
-    readonly property color selectedText: theme.accentForeground
+    readonly property color selectedText: theme.accent
+    readonly property color selectionColor: Qt.alpha(theme.accent, 0.14)
     property bool showingAiDefinition: false
     property bool aiDefinitionAvailable: false
     property bool showAiBack: false
@@ -29,16 +30,15 @@ Item {
         anchors.left: parent.left
         width: sources.implicitWidth
         height: sources.implicitHeight
-        radius: Math.min(height / 2, 14)
+        radius: 7
         color: Window.window.surfaceColor
-        border.color: Qt.alpha(root.accent, 0.52)
     }
 
     SlidingSelection {
         id: sourceSelection
         objectName: "dictionarySourceSelection"
-        color: root.accent
-        radius: height / 2
+        color: root.selectionColor
+        radius: 6
         selectedItem: {
             const source = root.selectedSource
             for (let index = 0; index < sourceChips.count; ++index) {
@@ -117,7 +117,7 @@ Item {
                 ClickCursor {}
 
                 background: Rectangle {
-                    radius: height / 2
+                    radius: 6
                     color: chip.hovered || chip.visualFocus ? Qt.alpha(root.accent, 0.1) : "transparent"
                     border.width: chip.visualFocus ? 1 : 0
                     border.color: root.accent

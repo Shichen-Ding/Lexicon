@@ -482,7 +482,7 @@ ApplicationWindow {
                             required property var modelData
                             required property int index
                             readonly property bool selected: win.currentPage === modelData.page
-                            readonly property color idleColor: theme.tintedGray("#b8b8c4", theme.accent)
+                            readonly property color idleColor: "#9898a2"
 
                             ClickCursor {}
                             width: win.navigationButtonSize
@@ -556,7 +556,7 @@ ApplicationWindow {
                 height: 40
                 display: AbstractButton.IconOnly
                 icon.source: "qrc:/icons/settings.svg"
-                icon.color: theme.tintedGray("#b8b8c4", theme.accent)
+                icon.color: "#9898a2"
                 icon.width: win.navigationIconSize
                 icon.height: win.navigationIconSize
                 Accessible.name: qsTr("Settings")
@@ -653,6 +653,7 @@ ApplicationWindow {
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             background: SearchSurface {
                                 focused: sentenceInput.activeFocus
+                                neutralBorder: true
 
                                 Label {
                                     anchors.left: parent.left
@@ -661,7 +662,7 @@ ApplicationWindow {
                                     anchors.topMargin: sentenceInput.topPadding
                                     visible: sentenceInput.length === 0 && sentenceInput.preeditText.length === 0
                                     text: sentenceInput.placeholderText
-                                    color: Qt.alpha(win.accentColor, 0.82)
+                                    color: win.textSecondary
                                     font: sentenceInput.font
                                 }
                             }
@@ -1036,7 +1037,7 @@ ApplicationWindow {
                                         anchors.left: parent.left
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: qsTr("Recent")
-                                        color: win.textPrimary
+                                        color: win.accentColor
                                         font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                                         font.weight: Font.Medium
                                     }
@@ -1045,7 +1046,8 @@ ApplicationWindow {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: qsTr("Clear")
-                                        color: clearMouse.containsMouse ? win.textPrimary : win.textSecondary
+                                        color: clearMouse.containsMouse ? Qt.lighter(win.textSecondary, 1.15)
+                                            : win.textSecondary
                                         font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
 
                                         MouseArea {
@@ -1078,16 +1080,14 @@ ApplicationWindow {
                                             model: backend.history
 
                                             delegate: Rectangle {
-                                                width: Math.min(parent.width, wordText.implicitWidth + 24)
-                                                height: 30
-                                                radius: Math.min(6, theme.radius)
+                                                width: Math.min(parent.width, wordText.implicitWidth + 20)
+                                                height: Math.max(28, wordText.implicitHeight + 10)
+                                                radius: 6
                                                 color: wordMouse.containsMouse ? "#202028" : win.surfaceColor
-                                                border.width: 1
-                                                border.color: win.lineColor
 
                                                 Text {
                                                     id: wordText
-                                                    width: parent.width - 24
+                                                    width: parent.width - 20
                                                     anchors.centerIn: parent
                                                     elide: Text.ElideRight
                                                     textFormat: Text.PlainText
@@ -1382,7 +1382,7 @@ ApplicationWindow {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "LEXICON"
-                    color: win.textSecondary
+                    color: Qt.alpha(win.textSecondary, 0.65)
                     font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                     font.weight: Font.Medium
                     font.letterSpacing: 1.6
@@ -1392,7 +1392,7 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Qt.application.version
                     font.family: lexiconCountDigitFamily
-                    color: win.textSecondary
+                    color: Qt.alpha(win.textSecondary, 0.55)
                     font.pixelSize: Typography.scaled(10, backend.fontSizePercent, Window.window)
                 }
             }
