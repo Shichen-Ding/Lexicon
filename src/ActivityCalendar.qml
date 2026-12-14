@@ -112,8 +112,8 @@ Column {
                 required property string modelData
                 text: modelData
                 y: calendar.monthHeight + index * 2 * calendar.cellStep
-                font.pixelSize: 10
-                opacity: 0.72
+                font.pixelSize: Window.window?.pageWidth ? 12 : 10
+                opacity: 0.82
             }
         }
 
@@ -151,8 +151,8 @@ Column {
                         y: -parent.y
                         visible: text.length > 0
                         text: parent.modelData.month
-                        font.pixelSize: 10
-                        opacity: 0.72
+                        font.pixelSize: Window.window?.pageWidth ? 12 : 10
+                        opacity: 0.82
                     }
 
                     HoverHandler { id: dayHover }

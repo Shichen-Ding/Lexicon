@@ -4,7 +4,7 @@ import "Typography.js" as Typography
 
 Column {
     id: notebook
-    spacing: 12
+    spacing: 16
 
     required property ModelSettings modelSettings
     signal scrollRequested(real position)
@@ -52,19 +52,28 @@ Column {
     TabBar {
         id: notebookPage
         width: parent.width
-
-        TabButton {
-            ClickCursor {}
-            width: implicitWidth
-            text: qsTr("Free writing")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+        background: Rectangle {
+            color: "transparent"
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: "#32323b"
+            }
         }
 
         TabButton {
             ClickCursor {}
-            width: implicitWidth
+            width: Math.min(implicitWidth, notebookPage.width * 0.4)
+            text: qsTr("Free writing")
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
+        }
+
+        TabButton {
+            ClickCursor {}
+            width: Math.min(implicitWidth, notebookPage.width * 0.6)
             text: qsTr("Structured Writing")
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
     }
 
@@ -83,12 +92,34 @@ Column {
         visible: notebookPage.currentIndex === 0
         spacing: 12
 
+        WritingEditor {
+            id: freeDraft
+            width: parent.width
+            minimumHeight: 320
+            prompt: qsTr("Start writing…")
+            Accessible.name: qsTr("Notepad draft")
+
+            property bool loaded: false
+            Component.onCompleted: {
+                text = backend.writingDraft()
+                loaded = true
+            }
+            onTextChanged: {
+                if (loaded)
+                    backend.saveWritingDraft(text)
+            }
+        }
+
         Flow {
             width: parent.width
             spacing: 8
 
             Button {
                 ClickCursor {}
+                icon.source: "qrc:/icons/wand.svg"
+                icon.width: 18
+                icon.height: 18
+                highlighted: enabled
                 text: notebook.refiningDraft
                     ? qsTr("Refining…") : qsTr("Refine draft")
                 enabled: freeDraft.text.trim().length > 0 && !notebook.writingBusy
@@ -109,27 +140,6 @@ Column {
             wrapMode: Text.Wrap
             opacity: 0.78
             font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-        }
-
-        TextArea {
-            id: freeDraft
-            width: parent.width
-            implicitHeight: Math.max(320, contentHeight + topPadding + bottomPadding)
-            placeholderText: qsTr("Start writing…")
-            Accessible.name: qsTr("Notepad draft")
-            textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.Wrap
-            selectByMouse: true
-
-            property bool loaded: false
-            Component.onCompleted: {
-                text = backend.writingDraft()
-                loaded = true
-            }
-            onTextChanged: {
-                if (loaded)
-                    backend.saveWritingDraft(text)
-            }
         }
 
         WritingFeedback {

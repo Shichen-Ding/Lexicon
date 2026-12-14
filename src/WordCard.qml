@@ -22,8 +22,8 @@ Rectangle {
     readonly property var families: entry?.families ?? []
 
     color: "#17171b"
-    border.color: frequencyBadge.visible ? frequencyBadge.tagColor : "#2a2a33"
-    border.width: frequencyBadge.visible ? 2 : 1
+    border.color: frequencyBadge.visible ? Qt.alpha(frequencyBadge.tagColor, 0.6) : "#32323b"
+    border.width: 1
     radius: Math.min(8, theme.radius)
 
     function dateLabel(timestamp, format) {
@@ -125,7 +125,7 @@ Rectangle {
                 text: card.entry ? card.entry.word : ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.pixelSize: Typography.scaled(39, backend.fontSizePercent, Window.window)
+                font.pixelSize: Typography.scaled(32, backend.fontSizePercent, Window.window)
                 font.weight: Font.DemiBold
             }
 
@@ -138,7 +138,10 @@ Rectangle {
                     ToolButton {
                         ClickCursor {}
                         text: qsTr("Look up")
-                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                        icon.source: "qrc:/icons/search.svg"
+                        icon.width: 16
+                        icon.height: 16
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                         horizontalPadding: 7
                         onClicked: card.lookupRequested(card.entry.word)
                     }
@@ -146,7 +149,10 @@ Rectangle {
                     ToolButton {
                         ClickCursor {}
                         text: qsTr("Start family")
-                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                        icon.source: "qrc:/icons/wordmap.svg"
+                        icon.width: 16
+                        icon.height: 16
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                         horizontalPadding: 7
                         onClicked: card.startFamilyRequested(card.entry.word)
                     }
@@ -155,7 +161,10 @@ Rectangle {
                         ClickCursor {}
                         Material.foreground: card.deleteColor
                         text: qsTr("Delete")
-                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                        icon.source: "qrc:/icons/trash.svg"
+                        icon.width: 16
+                        icon.height: 16
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                         horizontalPadding: 7
                         onClicked: card.deleteRequested(card.entry.word)
                     }

@@ -4,7 +4,7 @@ import QtQuick.Layouts
 
 Column {
     id: map
-    spacing: 12
+    spacing: 16
 
     required property var entries
     signal wordRequested(string word)
@@ -109,6 +109,10 @@ Column {
 
         Button {
             text: qsTr("New family")
+            icon.source: "qrc:/icons/wordmap.svg"
+            icon.width: 18
+            icon.height: 18
+            highlighted: !map.activeFamily
             enabled: map.entries.length > 0
             ClickCursor {}
             onClicked: map.startFamily("")

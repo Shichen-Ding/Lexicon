@@ -21,17 +21,18 @@ ApplicationWindow {
     Material.roundedScale: theme.radius
 
     readonly property real responsiveFontScale: Typography.windowFontScale(width, height)
-    readonly property int navigationRailWidth: 60
-    readonly property bool compact: width - navigationRailWidth < 560
+    readonly property int navigationRailWidth: compact ? 60 : 68
+    readonly property int pageWidth: 760
+    readonly property bool compact: width < 620
     readonly property bool shortWindow: height < 460
     readonly property int navigationButtonSize: shortWindow ? 44 : 48
-    readonly property int navigationIconSize: 32
+    readonly property int navigationIconSize: 24
     readonly property int settingsIconSize: 24
     readonly property int pageMargin: compact ? 24 : 36
     readonly property int headerMargin: shortWindow ? 14 : 24
     readonly property int footerMargin: shortWindow ? 12 : 18
     readonly property int pageGap: shortWindow ? 9 : 12
-    readonly property int headingSearchGap: shortWindow ? 6 : 16
+    readonly property int headingSearchGap: shortWindow ? 10 : 18
     readonly property int pageTop: headerMargin + pageGap
 
     property string currentPage: "dictionary"
@@ -64,9 +65,9 @@ ApplicationWindow {
     }
     property color accentColor: theme.accent
     property color textPrimary: "#e9e9ec"
-    property color textSecondary: "#9898a2"
+    property color textSecondary: "#aaaab6"
     property color surfaceColor: "#17171b"
-    property color lineColor: "#2a2a33"
+    property color lineColor: "#32323b"
     readonly property bool typing: activeFocusItem instanceof TextInput
                                    || activeFocusItem instanceof TextEdit
     readonly property int textAlign: Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
@@ -447,7 +448,7 @@ ApplicationWindow {
 
                 Column {
                     id: railItems
-                    spacing: 4
+                    spacing: win.shortWindow ? 3 : 7
 
                     function step(index, offset) {
                         const button = railPages.itemAt(index + offset)
@@ -488,9 +489,10 @@ ApplicationWindow {
                                 hoverActive: railButton.hovered || railButton.visualFocus
                                 ink: railButton.Material.rippleColor
                                 selected: railButton.selected
-                                selectionInk: win.Material.listHighlightColor
+                                selectionInk: Qt.alpha(win.accentColor, 0.16)
+                                radius: Math.min(14, theme.radius)
                             }
-                            icon.source: "qrc:/icons/" + modelData.page + ".svg"
+                            icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
                             icon.color: selected ? win.accentColor : idleColor
                             Behavior on icon.color {
                                 enabled: navigationRail.motionEnabled
@@ -575,9 +577,8 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            spacing: 0
-
             anchors.topMargin: win.headerMargin
+            spacing: 0
 
             Item {
                 visible: win.currentPage === "dictionary"
@@ -591,7 +592,7 @@ ApplicationWindow {
 
                 Column {
                     id: header
-                    width: Math.min(parent.width - 2 * win.pageMargin, 720)
+                    width: Math.min(parent.width - 2 * win.pageMargin, win.pageWidth)
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: win.headingSearchGap
 
@@ -742,6 +743,14 @@ ApplicationWindow {
                         ToolButton {
                             id: sentenceToggle
                             ClickCursor {}
+                            Layout.preferredWidth: search.implicitHeight
+                            Layout.preferredHeight: search.implicitHeight
+                            background: Rectangle {
+                                radius: Math.min(12, theme.radius)
+                                color: sentenceToggle.checked ? Qt.alpha(win.accentColor, 0.14)
+                                    : sentenceToggle.hovered || sentenceToggle.down ? win.lineColor : win.surfaceColor
+                                border.color: sentenceToggle.visualFocus || sentenceToggle.checked ? win.accentColor : win.lineColor
+                            }
                             Layout.alignment: Qt.AlignTop
                             checkable: true
                             checked: win.sentenceMode
@@ -865,9 +874,9 @@ ApplicationWindow {
                     NotebookView {
                         id: notebook
                         sentenceEditors: sharedSentenceEditors
-                        headingSearchGap: Math.round(win.headingSearchGap * 1.2)
+                        headingSearchGap: win.headingSearchGap
                         viewportHeight: Math.max(0, scroll.availableHeight - y - (win.shortWindow ? 18 : 26))
-                        width: Math.min(760, page.width - 2 * win.pageMargin)
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "wordbook"
@@ -879,7 +888,7 @@ ApplicationWindow {
 
                     WordMap {
                         id: wordMap
-                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "wordmap"
@@ -893,7 +902,7 @@ ApplicationWindow {
                     WritingNotebook {
                         id: writingNotebook
                         modelSettings: notebook.modelSettings
-                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "notepad"
@@ -906,7 +915,7 @@ ApplicationWindow {
 
                     ActivityCalendar {
                         id: activityCalendar
-                        width: Math.min(760, page.width - 2 * win.pageMargin)
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "calendar"
@@ -914,7 +923,7 @@ ApplicationWindow {
 
                     Column {
                         id: analysisResults
-                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         spacing: 8
@@ -984,7 +993,7 @@ ApplicationWindow {
                                 dictionaryTransition.word = resultWord
                             }
                         }
-                        width: Math.min(720, page.width - 2 * win.pageMargin)
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         spacing: 24

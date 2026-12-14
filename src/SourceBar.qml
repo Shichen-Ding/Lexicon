@@ -57,8 +57,8 @@ Item {
 
         ToolButton {
             visible: root.showAiBack
-            width: 30
-            height: 30
+            width: 34
+            height: 34
             padding: 4
             icon.source: "qrc:/icons/arrow-left.svg"
             icon.width: 20
@@ -72,8 +72,8 @@ Item {
         ToolButton {
             visible: root.showAiRegenerate
             enabled: root.aiRegenerateEnabled
-            width: 30
-            height: 30
+            width: 34
+            height: 34
             padding: 4
             icon.source: "qrc:/icons/update.svg"
             icon.width: 20
@@ -101,8 +101,8 @@ Item {
                 readonly property real selectionCoverage: sourceSelection.coverage(chip)
                 Accessible.name: text
                 Accessible.selected: root.selectedSource === modelData.id
-                width: label.implicitWidth + 26
-                height: 30
+                width: label.implicitWidth + 24
+                height: 34
                 hoverEnabled: true
                 text: modelData.name
                 ClickCursor {}
@@ -126,7 +126,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     color: sourceSelection.foreground(chip, root.hint, root.accent)
-                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                 }
 
                 Keys.onLeftPressed: sources.focusSource(index, Qt.application.layoutDirection === Qt.RightToLeft ? 1 : -1)

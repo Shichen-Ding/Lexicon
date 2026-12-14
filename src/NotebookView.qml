@@ -313,7 +313,7 @@ Column {
             id: searchRow
             width: notebook.width
             visible: notebook.savedEntries.length > 0
-            spacing: 6
+            spacing: 8
             readonly property int controlFontSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
 
             TextField {
@@ -327,7 +327,7 @@ Column {
                 font.pixelSize: searchRow.controlFontSize
                 topPadding: 4
                 bottomPadding: 4
-                leftPadding: searchIcon.width + 12
+                leftPadding: searchIcon.width + 20
                 rightPadding: clearNotebookSearch.visible ? clearNotebookSearch.width + 4 : 8
                 placeholderText: qsTr("Search")
                 Accessible.name: qsTr("Search wordbook")
@@ -336,10 +336,10 @@ Column {
                 Image {
                     id: searchIcon
                     anchors.left: parent.left
-                    anchors.leftMargin: 8
+                    anchors.leftMargin: 11
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 14
-                    height: 14
+                    width: 16
+                    height: 16
                     source: "qrc:/icons/search.svg"
                     layer.enabled: true
                     layer.effect: MultiEffect {
@@ -448,7 +448,7 @@ Column {
                 onActivated: backend.wordbookSortOrder = currentIndex
                 visible: !notebook.compact
                 implicitWidth: Math.max(76, Math.ceil(widestLabel) + leftPadding + rightPadding)
-                implicitHeight: 34
+                implicitHeight: 40
                 padding: 4
                 readonly property int indicatorGap: 6
                 readonly property int leadingPadding: 11
@@ -553,8 +553,13 @@ Column {
         objectName: "settingsDialog"
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(580, parent.width - 24)
-        height: Math.min(400, parent.height - 24)
+        width: Math.min(660, parent.width - 24)
+        height: Math.min(490, parent.height - 24)
+        background: Rectangle {
+            color: "#17171b"
+            border.color: "#363640"
+            radius: Math.min(16, theme.radius)
+        }
         title: qsTr("Settings")
         modal: true
         standardButtons: Dialog.Close
@@ -589,7 +594,7 @@ Column {
             ScrollView {
                 id: settingsNavigation
                 clip: true
-                Layout.preferredWidth: settingsDialog.width < 400 ? 122 : 150
+                Layout.preferredWidth: settingsDialog.width < 400 ? 122 : 162
                 Layout.fillHeight: true
                 contentWidth: availableWidth
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -624,8 +629,8 @@ Column {
                                 enabled: settingsDialog.motionEnabled
                                 ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
                             }
-                            icon.width: 17
-                            icon.height: 17
+                            icon.width: 18
+                            icon.height: 18
                             spacing: 8
                             leftPadding: modelData.icon ? padding : padding + icon.width + spacing
                             Accessible.selected: selected
@@ -636,7 +641,7 @@ Column {
 
                             background: NavigationBackground {
                                 id: settingsFill
-                                implicitHeight: settingsItem.Material.delegateHeight
+                                implicitHeight: 44
                                 radius: Math.min(6, theme.radius)
                                 motionEnabled: settingsDialog.motionEnabled
                                 pressed: settingsItem.down
@@ -693,7 +698,7 @@ Column {
                             const section = settingsDialog.sections[settingsDialog.section]
                             return section.title ?? section.label
                         }
-                        font.pixelSize: Typography.scaled(19, backend.fontSizePercent, Window.window)
+                        font.pixelSize: Typography.scaled(20, backend.fontSizePercent, Window.window)
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
                     }

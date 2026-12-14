@@ -139,6 +139,18 @@ Column {
             Layout.minimumWidth: 0
             model: practice.exercises
             textRole: "title"
+            implicitHeight: 40
+            font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
+            padding: 4
+            leftPadding: mirrored ? 36 : 12
+            rightPadding: mirrored ? 12 : 36
+            displayText: {
+                const exercise = practice.exercise
+                if (!exercise?.created || !exercise.genre)
+                    return currentText
+                const date = new Date(Number(exercise.created)).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+                return width < 270 ? date : qsTr("%1 · %2").arg(exercise.genre).arg(date)
+            }
             valueRole: "id"
             currentIndex: practice.exercises.findIndex(item => item.id === practice.selectedId)
             Accessible.name: qsTr("Saved exercises")
@@ -157,6 +169,12 @@ Column {
             ClickCursor {}
             visible: practice.exercises.length > 0
             text: practice.setupOpen ? qsTr("Close setup") : qsTr("New exercise")
+            icon.source: practice.setupOpen ? "qrc:/icons/clear.svg" : "qrc:/icons/edit.svg"
+            icon.width: 17
+            icon.height: 17
+            display: practice.width < 400 ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+            Accessible.name: text
+            HoverTip { visible: parent.hovered; text: parent.text }
             enabled: !practice.pending
             onClicked: practice.setupOpen = !practice.setupOpen
         }
@@ -223,6 +241,7 @@ Column {
 
         Button {
             ClickCursor {}
+            highlighted: enabled
             text: practice.pending === "generate" ? qsTr("Generating exercise…") : qsTr("Generate exercise")
             enabled: !practice.modelSettings.busy
             onClicked: {
@@ -250,7 +269,7 @@ Column {
     Label {
         width: parent.width
         visible: !!practice.exercise
-        text: qsTr("Stage %1 of %2 planned · %3 / %4 words")
+        text: qsTr("Stage %1 of %2   ·   %3 / %4 words")
             .arg(practice.stageIndex + 1).arg(practice.stages.length)
             .arg(backend.writingEssayWordCount(practice.currentEssay)).arg(practice.exercise?.wordLimit || 0)
         wrapMode: Text.Wrap
@@ -341,7 +360,7 @@ Column {
                     }
 
                     Label {
-                        height: hintButton.height
+                        height: practice.width < 320 ? implicitHeight : hintButton.height
                         verticalAlignment: Text.AlignVCenter
                         text: practice.stage.min_words === practice.stage.max_words
                             ? qsTr("%1 words suggested").arg(practice.stage.min_words || 0)
@@ -401,15 +420,12 @@ Column {
             }
         }
 
-        TextArea {
+        WritingEditor {
             id: response
             width: parent.width
-            implicitHeight: Math.max(160, contentHeight + topPadding + bottomPadding)
-            placeholderText: qsTr("Write your response…")
+            minimumHeight: 160
+            prompt: qsTr("Write your response…")
             Accessible.name: practice.stage.title || qsTr("Stage response")
-            textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.Wrap
-            selectByMouse: true
             visible: practice.hasGuidance || !!text
             readOnly: practice.pending === "stage" || practice.pending === "review" || practice.pending === "guidance"
             persistentSelection: true
@@ -430,13 +446,20 @@ Column {
 
             Button {
                 ClickCursor {}
+                visible: practice.stageIndex > 0
                 text: qsTr("Previous stage")
+                display: AbstractButton.IconOnly
+                icon.source: "qrc:/icons/arrow-left.svg"
+                Accessible.name: text
+                HoverTip { visible: parent.hovered; text: parent.text }
                 enabled: practice.stageIndex > 0 && !practice.pending
                 onClicked: practice.switchStage(practice.stageIndex - 1)
             }
 
             Button {
                 ClickCursor {}
+                visible: !practice.stageReviewed
+                highlighted: enabled
                 text: practice.pending === "stage" ? qsTr("Evaluating…")
                     : practice.stage.completed ? qsTr("Evaluate changes") : qsTr("Submit stage")
                 enabled: practice.hasGuidance && !practice.modelSettings.busy
@@ -454,6 +477,8 @@ Column {
 
             Button {
                 ClickCursor {}
+                visible: !!practice.stage.completed && practice.stageIndex + 1 < practice.stages.length
+                highlighted: practice.stageReviewed
                 text: qsTr("Next stage")
                 enabled: !practice.pending && !!practice.stage.completed
                     && practice.stageIndex + 1 < practice.stages.length
@@ -462,6 +487,7 @@ Column {
 
             Button {
                 ClickCursor {}
+                flat: true
                 text: qsTr("Save draft")
                 enabled: !practice.pending
                 onClicked: {
@@ -649,6 +675,7 @@ Column {
         Button {
             ClickCursor {}
             visible: practice.finished
+            highlighted: enabled
             text: practice.pending === "review" ? qsTr("Reviewing essay…") : qsTr("Get final review")
             enabled: !practice.modelSettings.busy && !practice.currentReview
             onClicked: {
