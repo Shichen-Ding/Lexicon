@@ -45,8 +45,32 @@ Rectangle {
     readonly property int contentInset: 6
     readonly property int panelMargin: 14
     readonly property string displayedWord: entry?.word ?? ""
+    readonly property int firstSentenceSectionIndex: {
+        const senses = entry?.senses ?? []
+        for (let index = 0; index < senses.length; ++index) {
+            if ((senses[index].sentences?.length ?? 0) > 0)
+                return index
+        }
+        return -1
+    }
+    // Saving a sentence can rebuild the sense delegates. Keep their state on the card.
+    property var sentenceDisclosure: ({})
+
+    function sentenceSectionKey(sense) {
+        return [sense?.partOfSpeech ?? "",
+                sense?.originalDefinition ?? sense?.definition ?? ""].join("\u001f")
+    }
+
+    function setSentenceSectionExpanded(key, expanded) {
+        if (sentenceDisclosure[key] === expanded)
+            return
+        const next = Object.assign({}, sentenceDisclosure)
+        next[key] = expanded
+        sentenceDisclosure = next
+    }
 
     onDisplayedWordChanged: {
+        sentenceDisclosure = ({})
         if (headerScroll.contentItem)
             headerScroll.contentItem.contentY = 0
         if (cardScroll.contentItem)
@@ -217,6 +241,8 @@ Rectangle {
                     id: meaning
                     required property var modelData
                     required property int index
+                    readonly property string sentenceSectionKey: card.sentenceSectionKey(modelData)
+                    readonly property bool defaultSentenceExpanded: index === card.firstSentenceSectionIndex
                     width: parent.width
                     spacing: 6
 
@@ -226,7 +252,7 @@ Rectangle {
                         Layout.topMargin: 4
                         Layout.bottomMargin: 4
                         implicitHeight: 1
-                        color: "#34343c"
+                        color: Qt.alpha(savedSenseNotes.neutralInk, 0.10)
                     }
 
                     Label {
@@ -252,6 +278,10 @@ Rectangle {
                         highlightDefinition: card.highlightDefinition
                         highlightSentence: card.highlightSentence
                         onWordLinkActivated: (word) => card.wordLinkActivated(word)
+                        expanded: card.sentenceDisclosure[meaning.sentenceSectionKey]
+                            ?? meaning.defaultSentenceExpanded
+                        onDisclosureToggled: (open) => card.setSentenceSectionExpanded(
+                            meaning.sentenceSectionKey, open)
 
                         definitionActionAlwaysVisible: !!meaning.modelData.originalDefinition
                         definitionAction: definitionActionAlwaysVisible ? restoreAction : null

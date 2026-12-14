@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
 import "Typography.js" as Typography
 
@@ -15,7 +17,12 @@ Column {
     property string linkSignature: ""
     property var highlightDefinition: null
     property var highlightSentence: null
+    property bool expanded: true
+    readonly property color neutralInk: Material.theme === Material.Dark ? "#e9e9ec" : "#212125"
+    readonly property bool motionEnabled: backend.animationsEnabled
+        && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
     signal wordLinkActivated(string word)
+    signal disclosureToggled(bool expanded)
 
     function escapeText(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -164,24 +171,65 @@ Column {
         visible: !notes.addBesideDefinition && (notes.sentences.length > 0 || !notes.editing)
         spacing: 4
 
-        Text {
+        AbstractButton {
+            id: disclosure
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
             visible: notes.sentences.length > 0
-            text: qsTr("My sentences")
-            color: theme.accent
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-            font.weight: Font.Medium
-            Layout.alignment: Qt.AlignBaseline
+            padding: 0
+            hoverEnabled: true
+            focusPolicy: Qt.StrongFocus
+            ClickCursor {}
+            Accessible.name: notes.expanded
+                ? qsTr("Collapse my sentences") : qsTr("Expand my sentences")
+            Accessible.checkable: true
+            Accessible.checked: notes.expanded
+            onClicked: notes.disclosureToggled(!notes.expanded)
+
+            contentItem: RowLayout {
+                spacing: 6
+
+                ControlsImpl.IconImage {
+                    source: notes.expanded ? "qrc:/icons/chevron-down.svg"
+                                           : "qrc:/icons/chevron-right.svg"
+                    color: Qt.alpha(notes.neutralInk, 0.62)
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                    Layout.alignment: Qt.AlignVCenter
+                }
+
+                Text {
+                    text: qsTr("My sentences")
+                    color: Qt.alpha(notes.neutralInk, 0.78)
+                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+                    font.weight: Font.Medium
+                    Layout.alignment: Qt.AlignBaseline
+                }
+
+                Text {
+                    text: qsTr("(%L1)").arg(notes.sentences.length)
+                    color: Qt.alpha(notes.neutralInk, 0.62)
+                    font.pixelSize: Typography.scaled(Typography.sectionLabelSize - 2, backend.fontSizePercent, Window.window)
+                    Layout.alignment: Qt.AlignBaseline
+                }
+
+                Item { Layout.fillWidth: true }
+            }
+
+            background: Rectangle {
+                radius: 6
+                color: disclosure.hovered || disclosure.visualFocus
+                    ? Qt.alpha(notes.neutralInk, disclosure.pressed ? 0.1 : 0.06)
+                    : "transparent"
+                border.color: disclosure.visualFocus ? theme.accent : "transparent"
+                border.width: disclosure.visualFocus ? 1 : 0
+            }
         }
 
-        Text {
-            visible: notes.sentences.length > 0
-            text: qsTr("(%L1)").arg(notes.sentences.length)
-            color: "#9898a2"
-            font.pixelSize: Typography.scaled(Typography.sectionLabelSize - 2, backend.fontSizePercent, Window.window)
-            Layout.alignment: Qt.AlignBaseline
+        Item {
+            Layout.fillWidth: true
+            visible: !disclosure.visible
         }
-
-        Item { Layout.fillWidth: true }
 
         AddSentenceButton {
             visible: !notes.editing
@@ -192,136 +240,157 @@ Column {
         }
     }
 
-    Repeater {
-        model: notes.sentences
-        delegate: Column {
-            id: savedSentence
-            required property string modelData
-            readonly property bool revising: notes.originalSentence === modelData
-            width: notes.width
-            spacing: 4
+    Item {
+        id: sentenceRegion
+        width: notes.width
+        property real reveal: notes.expanded ? 1 : 0
+        height: sentenceList.implicitHeight * reveal
+        visible: height > 0
+        clip: reveal < 1
 
-            RowLayout {
-                width: parent.width
-                visible: !savedSentence.revising
-                spacing: 6
+        Behavior on reveal {
+            enabled: notes.motionEnabled
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+        }
 
-                HoverHandler {
-                    id: sentenceHover
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                }
+        Column {
+            id: sentenceList
+            x: notes.addBesideDefinition ? 0 : 12
+            width: parent.width - x
+            spacing: notes.spacing
 
-                Text {
-                    Layout.fillWidth: true
-                    id: sentenceText
-                    font.family: lexiconTextFamily
-                    text: notes.wordsBySentence ? notes.linkedSentence(savedSentence.modelData)
-                                                : qsTr("“%1”").arg(savedSentence.modelData)
-                    textFormat: notes.wordsBySentence ? Text.StyledText : Text.PlainText
-                    linkColor: theme.accent
-                    onLinkActivated: (link) => notes.wordLinkActivated(decodeURIComponent(link))
+            Repeater {
+                model: notes.sentences
+                delegate: Column {
+                    id: savedSentence
+                    required property string modelData
+                    readonly property bool revising: notes.originalSentence === modelData
+                    width: sentenceList.width
+                    spacing: 4
 
-                    WordLinkPreview {
-                        link: sentenceText.hoveredLink
-                        hoverPosition: wordLinkHover.point.position
-                    }
-                    HoverHandler {
-                        id: wordLinkHover
-                        cursorShape: sentenceText.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    }
-                    color: "#f4e6c9"
-                    font.italic: true
-                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
-                    wrapMode: Text.Wrap
-                }
+                    RowLayout {
+                        width: parent.width
+                        visible: !savedSentence.revising
+                        spacing: 6
 
-                Item {
-                    Layout.preferredWidth: sentenceActions.implicitWidth
-                    Layout.preferredHeight: sentenceActions.implicitHeight
-                    Layout.alignment: Qt.AlignTop
-                    visible: !notes.editing
-
-                    Row {
-                        id: sentenceActions
-                        visible: sentenceHover.hovered
-
-                        ToolButton {
-                            ClickCursor {}
-                            width: 32
-                            height: 32
-                            display: AbstractButton.IconOnly
-                            icon.source: copied.running ? "qrc:/icons/check.svg" : "qrc:/icons/copy.svg"
-                            icon.width: 18
-                            icon.height: 18
-                            Accessible.name: qsTr("Copy sentence")
-                            HoverTip {
-                                text: parent.Accessible.name
-                                visible: parent.hovered && !copied.running
-                            }
-                            onClicked: {
-                                backend.copySentence(savedSentence.modelData)
-                                copied.restart()
-                            }
-
-                            Timer {
-                                id: copied
-                                interval: 1500
-                            }
+                        HoverHandler {
+                            id: sentenceHover
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                         }
 
-                        ToolButton {
-                            ClickCursor {}
-                            width: 32
-                            height: 32
-                            display: AbstractButton.IconOnly
-                            icon.source: "qrc:/icons/edit.svg"
-                            icon.width: 18
-                            icon.height: 18
-                            Accessible.name: qsTr("Edit sentence")
-                            HoverTip {
-                                text: parent.Accessible.name
-                                visible: parent.hovered
+                        Text {
+                            Layout.fillWidth: true
+                            id: sentenceText
+                            font.family: lexiconTextFamily
+                            text: notes.wordsBySentence ? notes.linkedSentence(savedSentence.modelData)
+                                                        : qsTr("“%1”").arg(savedSentence.modelData)
+                            textFormat: notes.wordsBySentence ? Text.StyledText : Text.PlainText
+                            linkColor: theme.accent
+                            onLinkActivated: (link) => notes.wordLinkActivated(decodeURIComponent(link))
+
+                            WordLinkPreview {
+                                link: sentenceText.hoveredLink
+                                hoverPosition: wordLinkHover.point.position
                             }
-                            onClicked: {
-                                deleteFailure.visible = false
-                                notes.originalSentence = savedSentence.modelData
+                            HoverHandler {
+                                id: wordLinkHover
+                                cursorShape: sentenceText.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
                             }
+                            color: "#f4e6c9"
+                            font.italic: true
+                            font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
+                            wrapMode: Text.Wrap
                         }
 
-                        ToolButton {
-                            ClickCursor {}
-                            width: 32
-                            height: 32
-                            display: AbstractButton.IconOnly
-                            icon.source: "qrc:/icons/trash.svg"
-                            icon.width: 18
-                            icon.height: 18
-                            icon.color: "#ff777e"
-                            Accessible.name: qsTr("Delete sentence")
-                            HoverTip {
-                                text: parent.Accessible.name
-                                visible: parent.hovered
-                            }
-                            onClicked: {
-                                if (!backend.deleteSentence(notes.word, notes.partOfSpeech,
-                                                            notes.definition, savedSentence.modelData))
-                                    deleteFailure.visible = true
+                        Item {
+                            Layout.preferredWidth: sentenceActions.implicitWidth
+                            Layout.preferredHeight: sentenceActions.implicitHeight
+                            Layout.alignment: Qt.AlignTop
+                            visible: !notes.editing
+
+                            Row {
+                                id: sentenceActions
+                                visible: sentenceHover.hovered
+
+                                ToolButton {
+                                    ClickCursor {}
+                                    width: 32
+                                    height: 32
+                                    display: AbstractButton.IconOnly
+                                    icon.source: copied.running ? "qrc:/icons/check.svg" : "qrc:/icons/copy.svg"
+                                    icon.width: 18
+                                    icon.height: 18
+                                    Accessible.name: qsTr("Copy sentence")
+                                    HoverTip {
+                                        text: parent.Accessible.name
+                                        visible: parent.hovered && !copied.running
+                                    }
+                                    onClicked: {
+                                        backend.copySentence(savedSentence.modelData)
+                                        copied.restart()
+                                    }
+
+                                    Timer {
+                                        id: copied
+                                        interval: 1500
+                                    }
+                                }
+
+                                ToolButton {
+                                    ClickCursor {}
+                                    width: 32
+                                    height: 32
+                                    display: AbstractButton.IconOnly
+                                    icon.source: "qrc:/icons/edit.svg"
+                                    icon.width: 18
+                                    icon.height: 18
+                                    Accessible.name: qsTr("Edit sentence")
+                                    HoverTip {
+                                        text: parent.Accessible.name
+                                        visible: parent.hovered
+                                    }
+                                    onClicked: {
+                                        deleteFailure.visible = false
+                                        notes.originalSentence = savedSentence.modelData
+                                    }
+                                }
+
+                                ToolButton {
+                                    ClickCursor {}
+                                    width: 32
+                                    height: 32
+                                    display: AbstractButton.IconOnly
+                                    icon.source: "qrc:/icons/trash.svg"
+                                    icon.width: 18
+                                    icon.height: 18
+                                    icon.color: "#ff777e"
+                                    Accessible.name: qsTr("Delete sentence")
+                                    HoverTip {
+                                        text: parent.Accessible.name
+                                        visible: parent.hovered
+                                    }
+                                    onClicked: {
+                                        if (!backend.deleteSentence(notes.word, notes.partOfSpeech,
+                                                                    notes.definition, savedSentence.modelData))
+                                            deleteFailure.visible = true
+                                    }
+                                }
                             }
                         }
                     }
+
+                    Label {
+                        id: deleteFailure
+                        width: parent.width
+                        visible: false
+                        text: qsTr("Could not delete the sentence. Try again.")
+                        wrapMode: Text.Wrap
+                    }
+
+                    InlineEditor {
+                        active: savedSentence.revising
+                    }
                 }
-            }
-
-            Label {
-                id: deleteFailure
-                width: parent.width
-                visible: false
-                text: qsTr("Could not delete the sentence. Try again.")
-                wrapMode: Text.Wrap
-            }
-
-            InlineEditor {
-                active: savedSentence.revising
             }
         }
     }
@@ -373,7 +442,7 @@ Column {
     }
 
     component InlineEditor: Loader {
-        width: notes.width
+        width: parent.width
         visible: active
         height: item ? item.implicitHeight : 0
         sourceComponent: sentenceEditor
@@ -390,7 +459,7 @@ Column {
             TextArea {
                 id: sentence
                 font.family: lexiconTextFamily
-                width: notes.width
+                width: editor.width
                 placeholderText: qsTr("Paste or type a source sentence")
                 Accessible.name: editor.original.length ? qsTr("Edit sentence") : placeholderText
                 wrapMode: TextEdit.Wrap
@@ -420,18 +489,28 @@ Column {
                     text: qsTr("Save sentence")
                     enabled: sentence.text.trim().length > 0
                     onClicked: {
-                        const original = notes.originalSentence
+                        // A successful save may synchronously replace this delegate.
+                        const target = notes
+                        const original = target.originalSentence
+                        const reveal = !original && !target.expanded
+                        if (reveal)
+                            target.disclosureToggled(true)
                         const saved = original
                             ? backend.reviseSentence(notes.word, notes.partOfSpeech, notes.definition,
                                                      original, sentence.text)
                             : backend.saveSentence(notes.word, notes.partOfSpeech, notes.definition,
                                                    sentence.text, notes.source)
+                        if (!target)
+                            return
                         if (saved) {
                             if (!original)
-                                notes.additionDraft = ""
-                            notes.originalSentence = null
-                        } else
+                                target.additionDraft = ""
+                            target.originalSentence = null
+                        } else {
+                            if (reveal)
+                                target.disclosureToggled(false)
                             failure.visible = true
+                        }
                     }
                 }
 
