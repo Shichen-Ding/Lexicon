@@ -14,7 +14,7 @@ Column {
     property real viewportHeight: 0
     property int headingSearchGap: 16
     readonly property bool compact: width < 490
-    readonly property int listWordSize: Typography.sectionLabelSize
+    readonly property int listWordSize: Typography.sectionLabelSize + 1
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal wordLinkActivated(string word)

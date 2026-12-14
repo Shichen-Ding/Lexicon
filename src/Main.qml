@@ -647,7 +647,7 @@ ApplicationWindow {
                             background: Rectangle {
                                 color: win.surfaceColor
                                 radius: win.searchRadius
-                                border.color: sentenceInput.activeFocus ? Qt.alpha(win.accentColor, 0.68) : win.lineColor
+                                border.color: sentenceInput.activeFocus ? Qt.alpha(win.accentColor, 0.82) : win.lineColor
 
                                 Label {
                                     anchors.left: parent.left
