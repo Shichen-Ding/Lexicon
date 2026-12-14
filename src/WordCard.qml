@@ -32,27 +32,42 @@ Rectangle {
         return isNaN(date.getTime()) ? "" : format.arg(date.toLocaleDateString(Qt.locale(), Locale.ShortFormat))
     }
 
+    readonly property int contentInset: 6
+    readonly property int panelMargin: 14
+    readonly property string displayedWord: entry?.word ?? ""
+
+    onDisplayedWordChanged: {
+        if (headerScroll.contentItem)
+            headerScroll.contentItem.contentY = 0
+        if (cardScroll.contentItem)
+            cardScroll.contentItem.contentY = 0
+    }
+
+    // Keep the title pinned. Only an oversized header needs its own scrolling.
     ScrollView {
-        id: cardScroll
-        anchors.fill: parent
-        anchors.margins: 14
+        id: headerScroll
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: card.panelMargin
+        readonly property real availableSpace: Math.max(0, card.height - 2 * card.panelMargin)
+        height: Math.min(contentHeight, availableSpace - Math.min(56, availableSpace * 0.4))
         clip: true
         contentWidth: availableWidth
-        contentHeight: entryContent.implicitHeight + 2 * entryContent.contentInset
+        contentHeight: headerContent.implicitHeight + card.contentInset
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         ScrollBar.vertical.policy: ScrollBar.AsNeeded
-        readonly property string displayedWord: card.entry?.word ?? ""
-        onDisplayedWordChanged: {
-            if (contentItem)
-                contentItem.contentY = 0
+        Binding {
+            target: headerScroll.contentItem
+            property: "interactive"
+            value: headerScroll.contentHeight > headerScroll.height
         }
 
         Column {
-            id: entryContent
-            readonly property int contentInset: 6
-            width: Math.max(0, cardScroll.availableWidth - 2 * contentInset)
-            x: contentInset
-            y: contentInset
+            id: headerContent
+            width: Math.max(0, headerScroll.availableWidth - 2 * card.contentInset)
+            x: card.contentInset
+            y: card.contentInset
             spacing: 6
 
             RowLayout {
@@ -107,7 +122,7 @@ Rectangle {
 
                 Label {
                     id: encounteredDate
-                    Layout.preferredWidth: Math.min(implicitWidth, entryContent.width * 0.42)
+                    Layout.preferredWidth: Math.min(implicitWidth, headerContent.width * 0.42)
                     Layout.minimumWidth: 0
                     text: card.entry ? card.dateLabel(card.entry.created, qsTr("Encountered %1")) : ""
                     horizontalAlignment: Text.AlignRight
@@ -161,6 +176,30 @@ Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    ScrollView {
+        id: cardScroll
+        anchors.top: headerScroll.bottom
+        anchors.topMargin: card.contentInset
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: card.panelMargin
+        anchors.rightMargin: card.panelMargin
+        anchors.bottomMargin: card.panelMargin
+        clip: true
+        contentWidth: availableWidth
+        contentHeight: entryContent.implicitHeight + card.contentInset
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+        ScrollBar.vertical.policy: ScrollBar.AsNeeded
+
+        Column {
+            id: entryContent
+            width: Math.max(0, cardScroll.availableWidth - 2 * card.contentInset)
+            x: card.contentInset
+            spacing: 6
 
             Repeater {
                 model: card.entry ? card.entry.senses : []
