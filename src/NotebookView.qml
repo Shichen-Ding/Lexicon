@@ -1099,7 +1099,7 @@ Column {
 
                 RowLayout {
                     width: parent.width
-                    height: 40
+                    height: order.implicitHeight
                     spacing: 8
 
                     Label {
@@ -1118,9 +1118,8 @@ Column {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: 0
-                        Layout.preferredHeight: 40
-                        implicitHeight: 40
-                        padding: 4
+                        implicitHeight: Math.max(28, Math.ceil(sortFont.height) + 4)
+                        verticalPadding: 2
                         readonly property int indicatorGap: 6
                         readonly property int leadingPadding: 11
                         readonly property int indicatorInset: (searchControl.filterWidth - indicator.width) / 2
@@ -1146,6 +1145,7 @@ Column {
 
                         background: SearchSurface {
                             focused: order.activeFocus
+                            radius: 5
                         }
 
                         contentItem: Label {
