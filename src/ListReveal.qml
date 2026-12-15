@@ -4,6 +4,7 @@ QtObject {
     id: reveal
     required property Flickable view
     property Item item: null
+    property real topInset: 0
     readonly property bool running: scroll.running
     readonly property bool motionEnabled: backend.animationsEnabled
         && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
@@ -12,12 +13,13 @@ QtObject {
         if (!item || !view.visible || view.height <= 0)
             return
         const top = item.mapToItem(view.contentItem, 0, 0).y
+        const inset = Math.min(topInset, Math.max(0, view.height - item.height))
         const bottom = top + Math.min(item.height, view.height)
         const position = view.contentY
-        const margin = Math.min(6, Math.max(0, (view.height - item.height) / 2))
+        const margin = Math.min(6, Math.max(0, (view.height - inset - item.height) / 2))
         const destination = Math.max(view.originY, Math.min(
             view.originY + Math.max(0, view.contentHeight - view.height),
-            top < position + margin ? top - margin
+            top < position + inset + margin ? top - inset - margin
                 : bottom > position + view.height - margin ? bottom + margin - view.height : position))
 
         if (scroll.running && Math.abs(scroll.to - destination) < 0.5)

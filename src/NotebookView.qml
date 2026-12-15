@@ -960,6 +960,73 @@ Column {
         }
     }
 
+    component RarityHeading: Item {
+        id: rarityHeading
+        required property var row
+        property int topPadding: 0
+        width: parent.width
+        height: notebook.rarityHeadingHeight + topPadding
+
+        RowLayout {
+            id: categoryHeading
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: rarityHeading.topPadding
+            height: notebook.rarityHeadingHeight - 3
+            spacing: 4
+
+            ToolButton {
+                ClickCursor {}
+                readonly property bool folded: !!notebook.foldedRarity[rarityHeading.row?.tier]
+                text: folded ? "+" : "−"
+                hoverEnabled: true
+                Material.foreground: hovered ? "#ffffff" : "#b8b8c4"
+                font.pixelSize: Typography.scaled(Math.round(Typography.sectionLabelSize * 1.2), backend.fontSizePercent, Window.window)
+                leftPadding: 0
+                rightPadding: 0
+                Layout.preferredWidth: notebook.rarityNameInset - categoryHeading.spacing
+                Layout.preferredHeight: parent.height
+                Accessible.name: folded
+                    ? qsTr("Expand %1").arg(categoryLabel.text)
+                    : qsTr("Collapse %1").arg(categoryLabel.text)
+                onClicked: notebook.toggleRarity(rarityHeading.row.tier)
+            }
+
+            Label {
+                id: categoryLabel
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: Math.max(0, categoryHeading.width - notebook.rarityNameInset
+                    - rarityCount.implicitWidth - categoryHeading.spacing - 3)
+                text: rarityHeading.row?.tier !== undefined ? Frequency.label(rarityHeading.row.tier) : ""
+                color: rarityHeading.row?.tier !== undefined ? Frequency.color(rarityHeading.row.tier) : "#9898a2"
+                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+
+            Label {
+                id: rarityCount
+                text: rarityHeading.row?.tier !== undefined ? qsTr("(%1)").arg(rarityHeading.row.tierCount) : ""
+                color: "#9898a2"
+                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+                Layout.rightMargin: 3
+            }
+
+            Item { Layout.fillWidth: true }
+        }
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.leftMargin: categoryLabel.x
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 1
+            color: categoryLabel.color
+            opacity: 0.65
+        }
+    }
+
     GridLayout {
         id: wordPanels
         width: notebook.width
@@ -1178,6 +1245,29 @@ Column {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: notebook.listRows
+                reveal.topInset: notebook.sortByRarity && !currentItem?.modelData.sectionStart ? notebook.rarityHeadingHeight : 0
+
+                // The inline heading takes over as its group reaches the top.
+                RarityHeading {
+                    id: pinnedRarity
+                    z: 3
+                    width: wordList.width
+                    readonly property Item first: notebook.sortByRarity && wordList.count
+                        ? wordList.itemAt(1, wordList.contentY + 0.5) : null
+                    row: first?.modelData
+                    visible: !!row && (!row.sectionStart || first.y + first.headingGap < wordList.contentY)
+                    readonly property bool lastInGroup: !!first && !!notebook.listRows[first.index + 1]?.sectionStart
+                    y: lastInGroup ? Math.min(0, first.y + first.height - wordList.contentY - height)
+                                   : 0
+
+                    Rectangle {
+                        z: -1
+                        anchors.fill: parent
+                        color: Window.window.surfaceColor
+                        MouseArea { anchors.fill: parent }
+                    }
+                }
+
                 readonly property int selectionIndex: notebook.entry
                     ? notebook.listRows.findIndex(row => row.word === notebook.entry.word) : -1
 
@@ -1213,77 +1303,17 @@ Column {
                     required property var modelData
                     required property int index
                     width: ListView.view.width
+                    readonly property int headingGap: index > 0 ? notebook.raritySectionGap : 0
                     readonly property bool selectionVisible: wordItem.visible
                     readonly property real selectionX: Math.max(1, (wordItem.leftPadding - 3) / 2)
                     readonly property real selectionY: wordItem.y + wordItem.contentItem.y + listContent.y
                         + (listHeadword.height - selectionHeight) / 2
                     readonly property real selectionHeight: Math.max(22, listHeadword.height + 2)
 
-                    Item {
-                        id: rarityHeading
-                        readonly property int sectionGap: listRow.index > 0 ? notebook.raritySectionGap : 0
+                    RarityHeading {
                         visible: notebook.sortByRarity && listRow.modelData.sectionStart === true
-                        width: parent.width
-                        height: notebook.rarityHeadingHeight + sectionGap
-
-                        RowLayout {
-                            id: categoryHeading
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.topMargin: rarityHeading.sectionGap
-                            height: notebook.rarityHeadingHeight - 3
-                            spacing: 4
-
-                            ToolButton {
-                                ClickCursor {}
-                                readonly property bool folded: !!notebook.foldedRarity[listRow.modelData.tier]
-                                text: folded ? "+" : "−"
-                                hoverEnabled: true
-                                Material.foreground: hovered ? "#ffffff" : "#b8b8c4"
-                                font.pixelSize: Typography.scaled(Math.round(Typography.sectionLabelSize * 1.2), backend.fontSizePercent, Window.window)
-                                leftPadding: 0
-                                rightPadding: 0
-                                Layout.preferredWidth: notebook.rarityNameInset - categoryHeading.spacing
-                                Layout.preferredHeight: parent.height
-                                Accessible.name: folded
-                                    ? qsTr("Expand %1").arg(categoryLabel.text)
-                                    : qsTr("Collapse %1").arg(categoryLabel.text)
-                                onClicked: notebook.toggleRarity(listRow.modelData.tier)
-                            }
-
-                            Label {
-                                id: categoryLabel
-                                Layout.minimumWidth: 0
-                                Layout.maximumWidth: Math.max(0, categoryHeading.width - notebook.rarityNameInset
-                                    - rarityCount.implicitWidth - categoryHeading.spacing - 3)
-                                text: rarityHeading.visible ? Frequency.label(listRow.modelData.tier) : ""
-                                color: rarityHeading.visible ? Frequency.color(listRow.modelData.tier) : "#9898a2"
-                                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-                                font.weight: Font.DemiBold
-                                elide: Text.ElideRight
-                            }
-
-                            Label {
-                                id: rarityCount
-                                text: rarityHeading.visible ? qsTr("(%1)").arg(listRow.modelData.tierCount) : ""
-                                color: "#9898a2"
-                                font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-                                Layout.rightMargin: 3
-                            }
-
-                            Item { Layout.fillWidth: true }
-                        }
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.leftMargin: categoryLabel.x
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 1
-                            color: categoryLabel.color
-                            opacity: 0.65
-                        }
+                        row: listRow.modelData
+                        topPadding: listRow.headingGap
                     }
 
                     ItemDelegate {
