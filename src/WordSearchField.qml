@@ -6,6 +6,8 @@ import "Typography.js" as Typography
 TextField {
     id: field
     required property string prompt
+    property bool neutralBorder: false
+    property bool filterOpen: false
     implicitHeight: Math.max(40, contentHeight + 14)
     font.family: lexiconTextFamily
     font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
@@ -19,7 +21,8 @@ TextField {
     Accessible.name: prompt
 
     background: SearchSurface {
-        focused: field.activeFocus
+        focused: field.activeFocus || field.filterOpen
+        neutralBorder: field.neutralBorder
 
         ControlsImpl.IconImage {
             anchors.left: parent.left
@@ -28,7 +31,7 @@ TextField {
             width: 19
             height: 19
             source: "qrc:/icons/search.svg"
-            color: theme.accent
+            color: field.neutralBorder ? field.Window.window.textSecondary : theme.accent
         }
 
         Label {

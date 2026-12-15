@@ -1065,6 +1065,8 @@ Column {
 
                     WordSearchField {
                         id: notebookSearch
+                        neutralBorder: true
+                        filterOpen: searchFilters.visible
                         anchors.fill: parent
                         prompt: qsTr("Search")
                         Accessible.name: qsTr("Search wordbook")
@@ -1115,7 +1117,7 @@ Column {
                         icon.source: "qrc:/icons/filter.svg"
                         icon.width: 18
                         icon.height: 18
-                        icon.color: notebook.searchAllFields ? Qt.alpha(theme.accent, 0.82) : theme.accent
+                        icon.color: theme.accent
                         Accessible.name: qsTr("Filter wordbook search")
                         ClickCursor {}
                         HoverTip {
@@ -1211,7 +1213,8 @@ Column {
                         chevronColor: theme.accent
 
                         background: SearchSurface {
-                            focused: order.activeFocus
+                            focused: order.activeFocus || order.popup.visible
+                            neutralBorder: true
                             radius: 5
                         }
 
