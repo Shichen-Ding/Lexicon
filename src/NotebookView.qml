@@ -975,7 +975,7 @@ Column {
             Layout.fillHeight: notebook.sideBySide
             Layout.fillWidth: notebook.compact
             Layout.preferredWidth: notebook.wordListWidth
-            readonly property real reservedHeight: browserControls.height + 10 + recordedStatus.height
+            readonly property real reservedHeight: browserControls.height + wordList.anchors.topMargin + recordedStatus.height
             Layout.preferredHeight: notebook.sideBySide ? wordPanels.height : reservedHeight
                 + Math.min(Math.max(0, wordPanels.height - reservedHeight) * 0.38,
                     Math.max(wordList.contentHeight, notebook.visibleWordCount * wordList.resultHeight
@@ -993,7 +993,7 @@ Column {
                 Item {
                     id: searchControl
                     width: parent.width
-                    height: 40
+                    height: 35
                     readonly property int filterWidth: 34
 
                     WordSearchField {
@@ -1170,7 +1170,7 @@ Column {
             NavigableList {
                 id: wordList
                 anchors.top: browserControls.bottom
-                anchors.topMargin: 10
+                anchors.topMargin: 15
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: Math.max(0, parent.height - parent.reservedHeight - parent.statusGap)
