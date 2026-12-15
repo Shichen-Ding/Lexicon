@@ -961,6 +961,69 @@ esac
         QCOMPARE(backend.writingDraft(), draft);
     }
 
+    void sentencePracticeKeepsAttemptsSeparateAndRetriesInvalidFeedback()
+    {
+        QTemporaryDir dir;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QString endpoint = QStringLiteral("http://127.0.0.1:%1/v1/chat/completions").arg(server.serverPort());
+        const auto respond = [](QTcpSocket *socket, const QJsonObject &result) {
+            const QString content = QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact));
+            const QByteArray response = QJsonDocument(QJsonObject{
+                {"choices", QJsonArray{QJsonObject{{"message", QJsonObject{{"content", content}}}}}}
+            }).toJson(QJsonDocument::Compact);
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(response.size()) + "\r\n\r\n" + response);
+            socket->disconnectFromHost();
+        };
+
+        Backend backend(dir.path());
+        const QString word = "call off";
+        const QString draft = "She called the trip off yesterday.";
+        QVERIFY(backend.saveSentence(word, "verb", "Cancel", "Private sentence."));
+        QVERIFY(backend.saveSentence("gelid", "adjective", "Cold", "Private note."));
+        const auto before = backend.notebook();
+        backend.savePracticeDraft(word, draft, false, false);
+        QCOMPARE(backend.nextPracticeWord({}), word);
+        QCOMPARE(backend.nextPracticeWord({word}), QString("gelid"));
+        QSignalSpy checked(&backend, &Backend::practiceChecked);
+        const QJsonObject feedback{{"verdict", "natural"}, {"usage", "Natural separable phrasal verb."},
+            {"correction", ""}, {"optional", ""}, {"revision", ""}, {"challenge", "What about a search?"}};
+        const auto check = [&](const QJsonObject &reply, bool challenge) {
+            backend.checkPracticeSentence(word, endpoint, "fixture", {});
+            QTRY_VERIFY(server.hasPendingConnections());
+            auto *socket = server.nextPendingConnection();
+            QByteArray request;
+            QTRY_VERIFY((request += socket->readAll()).contains("call off"));
+            QVERIFY(!request.contains("Private sentence."));
+            QVERIFY(!request.contains("gelid"));
+            QCOMPARE(request.contains("What about a search?"), challenge);
+            respond(socket, reply);
+            QTRY_COMPARE(checked.size(), 1);
+            QCOMPARE(checked.takeFirst().last().toString().isEmpty(), !reply.isEmpty());
+        };
+        check({}, false);
+        QCOMPARE(backend.sentencePractice(word).value("draft").toString(), draft);
+        QVERIFY(backend.sentencePractice(word).value("history").toList().isEmpty());
+        check(feedback, false);
+        backend.checkPracticeSentence(word, endpoint, "fixture", {});
+        QVERIFY(!backend.refiningWriting());
+        checked.clear();
+        backend.savePracticeDraft(word, "She called off the trip.", false, false);
+        check(feedback, false);
+        backend.savePracticeDraft(word, "The search was called off.", true, true);
+        check(feedback, true);
+        Backend reopened(dir.path());
+        const auto attempts = reopened.sentencePractice(word).value("history").toList();
+        QCOMPARE(attempts.size(), 3);
+        QCOMPARE(attempts.last().toMap().value("sentence").toString(), draft);
+        QVERIFY(attempts.at(1).toMap().value("revised").toBool());
+        QVERIFY(attempts.first().toMap().value("hinted").toBool());
+        QVERIFY(!attempts.first().toMap().value("revised").toBool());
+        QCOMPARE(backend.notebook(), before);
+        QVERIFY(reopened.writingExercises().isEmpty());
+    }
+
     void writingTutorAdaptsAndKeepsOriginalAndRevisedWriting()
     {
         QTemporaryDir dir;

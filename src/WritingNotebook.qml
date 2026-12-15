@@ -64,22 +64,29 @@ Column {
 
         TabButton {
             ClickCursor {}
-            width: Math.min(implicitWidth, notebookPage.width * 0.4)
+            width: Math.min(implicitWidth, notebookPage.width * 0.32)
             text: qsTr("Free writing")
             font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
 
         TabButton {
             ClickCursor {}
-            width: Math.min(implicitWidth, notebookPage.width * 0.6)
+            width: Math.min(implicitWidth, notebookPage.width * 0.42)
             text: qsTr("Structured Writing")
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
+        }
+
+        TabButton {
+            ClickCursor {}
+            width: Math.min(implicitWidth, notebookPage.width * 0.26)
+            text: qsTr("Sentences")
             font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
     }
 
     Label {
         width: parent.width
-        visible: notebook.status.length > 0
+        visible: notebookPage.currentIndex === 0 && notebook.status.length > 0
         text: notebook.status
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -164,5 +171,11 @@ Column {
         modelSettings: notebook.modelSettings
         onScrollRequested: (position) => notebook.scrollRequested(practice.y + position)
         onLookupRequested: (term) => notebook.lookupRequested(term)
+    }
+
+    SentencePractice {
+        width: parent.width
+        visible: notebookPage.currentIndex === 2
+        modelSettings: notebook.modelSettings
     }
 }

@@ -160,6 +160,11 @@ public:
     Q_INVOKABLE QString cachedSentenceLinks(const QString &key, const QString &signature) const;
     Q_INVOKABLE void cacheSentenceLinks(const QString &key, const QString &signature, const QString &text);
     bool refiningWriting() const { return m_writingReply != nullptr; }
+    Q_INVOKABLE QString nextPracticeWord(const QStringList &skip) const;
+    Q_INVOKABLE QVariantMap sentencePractice(const QString &word) const;
+    Q_INVOKABLE void savePracticeDraft(const QString &word, const QString &draft, bool hinted, bool challenge);
+    Q_INVOKABLE void checkPracticeSentence(const QString &word, const QString &endpoint,
+                                           const QString &model, const QString &apiKey);
     Q_INVOKABLE QString writingDraft() const;
     Q_INVOKABLE void saveWritingDraft(const QString &text);
     Q_INVOKABLE QVariantMap writingProvider() const;
@@ -237,6 +242,7 @@ signals:
     void writingKeySaved(const QString &endpoint);
     void writingKeyLoaded(const QString &endpoint, const QString &key);
     void writingKeyStorageError(const QString &endpoint, const QString &message);
+    void practiceChecked(const QString &word, const QString &error);
     void writingRefined(const QString &draft, const QString &text,
                         const QString &notes, const QString &error);
     void scanningWordFormsChanged();

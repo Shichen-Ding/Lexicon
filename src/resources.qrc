@@ -70,6 +70,7 @@
         <file alias="NotebookView.qml">NotebookView.qml</file>
         <file>ShortcutSettings.qml</file>
         <file>WritingNotebook.qml</file>
+        <file>SentencePractice.qml</file>
         <file>WritingEditor.qml</file>
         <file>ActivityCalendar.qml</file>
         <file>ModelSettings.qml</file>
