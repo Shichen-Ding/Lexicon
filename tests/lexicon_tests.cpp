@@ -476,6 +476,57 @@ private slots:
         QCOMPARE(restored.notebook().size(), 2);
     }
 
+    void wordbookPronunciationsCacheDistinctFormsAcrossRestarts()
+    {
+        QTemporaryDir dir;
+        {
+            QSettings cache(dir.filePath("notebook-links.ini"), QSettings::IniFormat);
+            cache.setValue("pronunciations/hello", QStringList{
+                "/həˈloʊ/", "/həˈloʊ/", "/həˈləʊ/", "/hɛˈloʊ/", "/hʌˈloʊ/"});
+            cache.sync();
+        }
+
+        Backend backend(dir.path());
+        QCOMPARE(backend.wordPronunciations("Hello"),
+                 (QStringList{"/həˈloʊ/", "/həˈləʊ/", "/hɛˈloʊ/"}));
+        QVERIFY(!backend.requestWordPronunciation("hello"));
+        QVERIFY(backend.history().isEmpty());
+        QCOMPARE(backend.status(), QString("idle"));
+    }
+
+    void wordbookPronunciationUsesSavedSourceAndDebouncesNavigation()
+    {
+        QTcpServer proxy;
+        QVERIFY(proxy.listen(QHostAddress::LocalHost));
+        QTemporaryDir dir;
+        write(dir.path() + "/notebook.json",
+              R"([{"word":"hello","source":"cambridge","senses":[]}])");
+        Backend backend(dir.path());
+        auto *network = backend.findChild<QNetworkAccessManager *>();
+        QVERIFY(network);
+        network->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", proxy.serverPort()));
+
+        QVERIFY(backend.requestWordPronunciation("hello"));
+        QTRY_VERIFY(network->findChild<QNetworkReply *>());
+        auto *savedSourceReply = network->findChild<QNetworkReply *>();
+        QVERIFY(savedSourceReply->url().toString().contains("dictionary-api.eliaschen.dev/api/dictionary/en/hello"));
+        backend.cancelWordPronunciation("hello");
+        QTRY_VERIFY(!network->findChild<QNetworkReply *>());
+
+        QVERIFY(backend.requestWordPronunciation("alpha"));
+        QTest::qWait(50);
+        QVERIFY(backend.requestWordPronunciation("beta"));
+        QTest::qWait(80);
+        QVERIFY(!network->findChild<QNetworkReply *>());
+        QTRY_VERIFY(network->findChild<QNetworkReply *>());
+        QCOMPARE(network->findChildren<QNetworkReply *>().size(), 1);
+        QVERIFY(network->findChild<QNetworkReply *>()->url().path().endsWith("/beta"));
+        backend.cancelWordPronunciation("beta");
+        QTRY_VERIFY(!network->findChild<QNetworkReply *>());
+        QVERIFY(backend.history().isEmpty());
+        QCOMPARE(backend.status(), QString("idle"));
+    }
+
     void notebookUsesDownloadedFrequencyAcrossRestarts()
     {
         QTemporaryDir dir;

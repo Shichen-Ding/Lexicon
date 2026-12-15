@@ -1421,6 +1421,7 @@ Column {
 
         WordCard {
             visible: notebook.entry !== null
+            pronunciationActive: notebook.visible
             sentenceEditors: notebook.sentenceEditors
             Layout.fillWidth: true
             Layout.fillHeight: true

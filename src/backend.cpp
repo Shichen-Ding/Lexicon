@@ -367,6 +367,17 @@ void storeContextDefinition(QVariantList &entries, const QString &headword, cons
     storeNotebookSenses(entries, index, entry, senses, {});
 }
 
+QStringList normalizePronunciations(const QStringList &values)
+{
+    QStringList out;
+    for (const QString &value : values) {
+        const QString text = value.trimmed().normalized(QString::NormalizationForm_C);
+        if (!text.isEmpty() && !out.contains(text))
+            out << text;
+    }
+    return out;
+}
+
 bool matchesSavedSense(const QVariantList &entries, const QVariantList &savedSenses)
 {
     for (const auto &value : entries) {
@@ -417,6 +428,25 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
         setSavedRecords(records);
     connect(this, &Backend::resultChanged, this, &Backend::dictionarySensesChanged);
     initGitHubSync();
+
+    // Moving through Wordbook words shouldn't start a request for every row.
+    m_pronunciationTimer.setSingleShot(true);
+    m_pronunciationTimer.setInterval(220);
+    connect(&m_pronunciationTimer, &QTimer::timeout, this, [this] {
+        const QString word = m_pronunciationRequestedWord;
+        QStringList sources;
+        for (const auto &source : activeDictionaries()) {
+            if (source.id != "wordnet") // Datamuse definitions have no IPA.
+                sources << source.id;
+        }
+        const auto index = notebookWordIndex(m_savedRecords, word);
+        if (index >= 0) {
+            const auto preferred = m_savedRecords.at(index).toMap().value("source").toString();
+            if (sources.removeOne(preferred))
+                sources.prepend(preferred);
+        }
+        fetchWordPronunciation(word, sources);
+    });
 
     // A source that never answers should say so instead of spinning forever.
     m_timeout.setSingleShot(true);
@@ -608,6 +638,74 @@ void Backend::retry()
         fetch(m_word, {}, m_spellingHint);
 }
 
+QString Backend::pronunciationKey(const QString &word) const
+{
+    return "pronunciations/" + QString::fromLatin1(QUrl::toPercentEncoding(word.simplified().toLower()));
+}
+
+QStringList Backend::wordPronunciations(const QString &word) const
+{
+    return normalizePronunciations(m_savedLinks.value(pronunciationKey(word)).toStringList()).mid(0, 3);
+}
+
+void Backend::storeWordPronunciations(const QString &word, const QVariantList &entries)
+{
+    QStringList values;
+    for (const auto &entry : entries)
+        values += entry.toMap().value("pronunciations").toStringList();
+    values = normalizePronunciations(values).mid(0, 3);
+    if (values.isEmpty() || values == wordPronunciations(word))
+        return;
+
+    m_savedLinks.setValue(pronunciationKey(word), values);
+    ++m_pronunciationRevision;
+    emit wordPronunciationRevisionChanged();
+}
+
+bool Backend::requestWordPronunciation(const QString &text)
+{
+    const QString word = text.simplified();
+    if (word == m_pronunciationRequestedWord && (m_pronunciationTimer.isActive() || m_pronunciationReply))
+        return true;
+    cancelWordPronunciation();
+    if (word.isEmpty() || !wordPronunciations(word).isEmpty())
+        return false;
+    m_pronunciationRequestedWord = word;
+    m_pronunciationTimer.start();
+    return true;
+}
+
+void Backend::cancelWordPronunciation(const QString &word)
+{
+    if (!word.isEmpty() && word.simplified() != m_pronunciationRequestedWord)
+        return;
+    m_pronunciationTimer.stop();
+    cancelReply(m_pronunciationReply);
+    m_pronunciationRequestedWord.clear();
+}
+
+void Backend::fetchWordPronunciation(const QString &word, QStringList sources)
+{
+    if (sources.isEmpty() || !wordPronunciations(word).isEmpty())
+        return;
+    const auto source = sources.takeFirst();
+    QNetworkRequest lookup{QUrl(Dictionary::url(source, word))};
+    lookup.setHeader(QNetworkRequest::UserAgentHeader,
+                     "lexicon/" + QCoreApplication::applicationVersion() + " (Omarchy)");
+    lookup.setTransferTimeout(5000);
+    auto *reply = m_pronunciationReply = m_network.get(lookup);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, word, source, sources] {
+        reply->deleteLater();
+        if (reply != m_pronunciationReply)
+            return;
+        m_pronunciationReply = nullptr;
+        if (reply->error() == QNetworkReply::NoError)
+            storeWordPronunciations(word, Dictionary::parse(source, word, reply->readAll()));
+        if (word == m_pronunciationRequestedWord && wordPronunciations(word).isEmpty())
+            fetchWordPronunciation(word, sources);
+    });
+}
+
 void Backend::fetch(const QString &word, const QVariantList &legacySenses,
                     const QString &spellingHint, const QString &contextMeaning, const QString &sentence)
 {
@@ -736,6 +834,7 @@ void Backend::applyAnswer(QNetworkReply *reply, quint64 request, const QString &
 void Backend::showEntries(const QString &word, const QVariantList &entries)
 {
     m_entries = entries;
+    storeWordPronunciations(word, entries);
     addToHistory({word});
     setStatus("found");
     emit resultChanged();
@@ -1295,7 +1394,10 @@ void Backend::scanNextWordForm()
         if (reply->error() == QNetworkReply::NoError || status == 404) {
             QStringList forms;
             if (status != 404) {
-                for (const auto &entry : Dictionary::parse("wiktionary", word, reply->readAll()))
+                const auto entries = Dictionary::parse("wiktionary", word, reply->readAll());
+                if (wordPronunciations(word).isEmpty())
+                    storeWordPronunciations(word, entries);
+                for (const auto &entry : entries)
                     forms += entry.toMap().value("forms").toStringList();
                 forms.removeDuplicates();
             }

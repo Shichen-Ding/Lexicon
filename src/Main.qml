@@ -247,6 +247,7 @@ ApplicationWindow {
             }
 
             WordCard {
+                pronunciationActive: linkedWordDrawer.visible
                 sentenceEditors: sharedSentenceEditors
                 Layout.fillWidth: true
                 Layout.fillHeight: true

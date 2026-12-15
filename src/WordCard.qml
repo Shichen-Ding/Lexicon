@@ -18,7 +18,12 @@ Rectangle {
     signal wordLinkActivated(string word)
     signal familyRequested(string family)
     signal startFamilyRequested(string word)
+    property bool pronunciationActive: true
     readonly property var families: entry?.families ?? []
+    readonly property var pronunciations: {
+        backend.wordPronunciationRevision
+        return backend.wordPronunciations(displayedWord)
+    }
 
     color: "#17171b"
     border.color: "#32323b"
@@ -69,13 +74,25 @@ Rectangle {
         sentenceDisclosure = next
     }
 
+    function updatePronunciationRequest() {
+        if (!pronunciationActive || !visible || !entry || !displayedWord.length) {
+            backend.cancelWordPronunciation(displayedWord)
+            return
+        }
+        backend.requestWordPronunciation(displayedWord)
+    }
+
     onDisplayedWordChanged: {
         sentenceDisclosure = ({})
         if (headerScroll.contentItem)
             headerScroll.contentItem.contentY = 0
         if (cardScroll.contentItem)
             cardScroll.contentItem.contentY = 0
+        updatePronunciationRequest()
     }
+    onPronunciationActiveChanged: updatePronunciationRequest()
+    onVisibleChanged: updatePronunciationRequest()
+    Component.onCompleted: updatePronunciationRequest()
 
     // Keep the title pinned. Only an oversized header needs its own scrolling.
     ScrollView {
@@ -209,6 +226,18 @@ Rectangle {
                         onClicked: card.deleteRequested(card.entry.word)
                     }
                 }
+            }
+
+            Text {
+                id: pronunciation
+                objectName: "wordCardPronunciation"
+                width: parent.width
+                visible: text.length > 0
+                text: card.pronunciations.join("   ·   ")
+                color: "#9898a2"
+                font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
             }
         }
     }

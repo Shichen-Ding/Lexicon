@@ -48,6 +48,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool scanningWordForms READ scanningWordForms NOTIFY scanningWordFormsChanged)
     Q_PROPERTY(QVariantList dictionarySenses READ dictionarySenses NOTIFY dictionarySensesChanged)
     Q_PROPERTY(QString savedContextDefinition READ savedContextDefinition NOTIFY dictionarySensesChanged)
+    Q_PROPERTY(int wordPronunciationRevision READ wordPronunciationRevision NOTIFY wordPronunciationRevisionChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
     Q_PROPERTY(bool installingUpdate READ installingUpdate NOTIFY updateCheckChanged)
@@ -152,6 +153,10 @@ public:
     Q_INVOKABLE void enableAutomaticWordForms();
     Q_INVOKABLE void retryWordForms();
     Q_INVOKABLE QStringList savedWordForms(const QString &word) const;
+    Q_INVOKABLE QStringList wordPronunciations(const QString &word) const;
+    Q_INVOKABLE bool requestWordPronunciation(const QString &word);
+    Q_INVOKABLE void cancelWordPronunciation(const QString &word = {});
+    int wordPronunciationRevision() const { return m_pronunciationRevision; }
     Q_INVOKABLE QString cachedSentenceLinks(const QString &key, const QString &signature) const;
     Q_INVOKABLE void cacheSentenceLinks(const QString &key, const QString &signature, const QString &text);
     bool refiningWriting() const { return m_writingReply != nullptr; }
@@ -221,6 +226,7 @@ signals:
     void notebookChanged();
     void dictionarySensesChanged();
     void savedRecordsChanged();
+    void wordPronunciationRevisionChanged();
     void refiningWritingChanged();
     void sentenceAnalyzed(const QVariantList &items, const QString &error);
     void definitionRefined(int id, const QString &error);
@@ -275,6 +281,9 @@ private:
     void rebuildHistory();
     void setSavedRecords(const QVariantList &records);
     bool updateNotebook(const std::function<bool(QVariantList &)> &change);
+    QString pronunciationKey(const QString &word) const;
+    void storeWordPronunciations(const QString &word, const QVariantList &entries);
+    void fetchWordPronunciation(const QString &word, QStringList sources);
     void loadState();
     void saveState();
     void loadShortcuts();
@@ -389,4 +398,8 @@ private:
     quint64 m_suggestionRequest = 0;
     QString m_suggestionQuery;
     QTimer m_suggestionTimer;
+    QNetworkReply *m_pronunciationReply = nullptr;
+    QString m_pronunciationRequestedWord;
+    int m_pronunciationRevision = 0;
+    QTimer m_pronunciationTimer;
 };
