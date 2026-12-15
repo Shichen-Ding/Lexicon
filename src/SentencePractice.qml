@@ -329,22 +329,30 @@ Column {
         }
     }
 
+    component PracticeAction: Button {
+        icon.width: 17
+        icon.height: 17
+        horizontalPadding: 12
+        spacing: 6
+        ClickCursor {}
+    }
+
     Flow {
         width: parent.width
         visible: practice.available
         spacing: 8
-        Button {
+        PracticeAction {
             id: submit
-            visible: !practice.reviewed
+            icon.source: "qrc:/icons/check.svg"
             highlighted: enabled
-            text: practice.pending ? qsTr("Checking…") : practice.error ? qsTr("Retry") : qsTr("Check sentence")
+            text: practice.pending ? qsTr("Checking…") : practice.error ? qsTr("Retry") : qsTr("Check")
             enabled: !practice.pending && !practice.modelSettings.busy && !practice.reviewed
                 && draft.text.trim().length > 0 && draft.text.trim().length <= 3000
             onClicked: practice.check()
-            ClickCursor {}
         }
-        Button {
+        PracticeAction {
             visible: practice.reviewed
+            icon.source: "qrc:/icons/edit.svg"
             text: qsTr("Try another context")
             onClicked: {
                 meaning.checked = false
@@ -355,23 +363,22 @@ Column {
                 draft.clear()
                 draft.forceActiveFocus()
             }
-            ClickCursor {}
         }
-        Button {
+        PracticeAction {
+            icon.source: "qrc:/icons/shuffle.svg"
             text: qsTr("Random word")
             flat: true
             visible: backend.notebook.length > 1
             enabled: !practice.pending
             onClicked: practice.next()
-            ClickCursor {}
         }
-        Button {
+        PracticeAction {
             id: past
             visible: practice.history.length > 0
             flat: true
             checkable: true
+            icon.source: "qrc:/icons/history.svg"
             text: qsTr("History (%1)").arg(practice.history.length)
-            ClickCursor {}
         }
     }
 
