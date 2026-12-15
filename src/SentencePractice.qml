@@ -34,7 +34,7 @@ Column {
             backend.savePracticeDraft(word, draft.text, hinted, challenge)
     }
 
-    function choose(target) {
+    function choose(target, focusEditor = false) {
         loading = true
         word = target
         const saved = target ? backend.sentencePractice(target) : {}
@@ -55,6 +55,8 @@ Column {
         error = ""
         loading = false
         save()
+        if (focusEditor)
+            draft.forceActiveFocus()
     }
 
     function next() {
@@ -110,7 +112,32 @@ Column {
     }
 
     component Feedback: Column {
+        id: feedback
         required property var attempt
+        property bool interactive: false
+        readonly property var edits: attempt?.edits ?? []
+
+        // At most three edits. Match the entire draft to a known combination, even
+        // after restarting. Never search a manually edited sentence for a match.
+        function edited(mask) {
+            let result = attempt.sentence
+            const selected = edits.filter((edit, index) => mask & (1 << index))
+            selected.sort((a, b) => b.start - a.start)
+            for (const edit of selected)
+                result = result.slice(0, edit.start) + edit.replacement
+                    + result.slice(edit.start + edit.original.length)
+            return result
+        }
+
+        readonly property int applied: {
+            if (interactive && edits.length) {
+                for (let mask = 0; mask < (1 << edits.length); ++mask)
+                    if (edited(mask) === draft.text)
+                        return mask
+            }
+            return -1
+        }
+
         spacing: 8
         Repeater {
             model: [
@@ -126,6 +153,46 @@ Column {
                 spacing: 3
                 Note { text: modelData.title; color: theme.accent }
                 Note { text: modelData.body ?? ""; color: Window.window.textPrimary }
+            }
+        }
+        Repeater {
+            model: feedback.edits
+            delegate: Column {
+                id: change
+                required property var modelData
+                required property int index
+                readonly property int bit: 1 << index
+                readonly property bool used: feedback.applied >= 0 && (feedback.applied & bit) !== 0
+                width: parent.width
+                RowLayout {
+                    width: parent.width
+                    spacing: 4
+                    Note {
+                        Layout.fillWidth: true
+                        text: change.modelData.original + "  →  " + change.modelData.replacement
+                        color: change.used ? theme.accent : Window.window.textPrimary
+                    }
+                    Button {
+                        id: reason
+                        flat: true
+                        checkable: true
+                        text: qsTr("Why?")
+                        ClickCursor {}
+                    }
+                    Button {
+                        visible: feedback.interactive && feedback.applied >= 0
+                        enabled: !practice.pending
+                        flat: true
+                        text: change.used ? qsTr("Undo") : qsTr("Apply")
+                        Accessible.name: text + " " + change.modelData.replacement
+                        onClicked: {
+                            if (feedback.applied >= 0)
+                                draft.text = feedback.edited(feedback.applied ^ change.bit)
+                        }
+                        ClickCursor {}
+                    }
+                }
+                Note { visible: reason.checked; text: change.modelData.why }
             }
         }
     }
@@ -217,10 +284,7 @@ Column {
                 width: matches.width
                 text: modelData.word
                 highlighted: ListView.isCurrentItem
-                onClicked: {
-                    practice.choose(modelData.word)
-                    draft.forceActiveFocus()
-                }
+                onClicked: practice.choose(modelData.word, true)
                 ClickCursor {}
             }
             ScrollBar.vertical: ScrollBar {}
@@ -318,12 +382,14 @@ Column {
         color: practice.error ? "#ff9ba0" : practice.muted
     }
     Note {
-        visible: !!practice.latest && !practice.reviewed && !practice.challenge && !past.checked
+        visible: !!practice.latest && !practice.reviewed && !practice.challenge && !past.checked && currentFeedback.applied < 0
         text: qsTr("Previous attempt · %1").arg(practice.latest?.sentence ?? "")
     }
     Feedback {
+        id: currentFeedback
         width: parent.width
         visible: !!practice.latest && !practice.challenge && !past.checked
+        interactive: true
         attempt: practice.latest
     }
 

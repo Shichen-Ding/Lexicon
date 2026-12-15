@@ -988,7 +988,7 @@ esac
         QCOMPARE(backend.nextPracticeWord({word}), QString("gelid"));
         QSignalSpy checked(&backend, &Backend::practiceChecked);
         const QJsonObject feedback{{"verdict", "natural"}, {"usage", "Natural separable phrasal verb."},
-            {"correction", ""}, {"optional", ""}, {"revision", ""}, {"challenge", "What about a search?"}};
+            {"edits", QJsonArray{}}, {"challenge", "What about a search?"}};
         const auto check = [&](const QJsonObject &reply, bool challenge) {
             backend.checkPracticeSentence(word, endpoint, "fixture", {});
             QTRY_VERIFY(server.hasPendingConnections());
@@ -1005,7 +1005,16 @@ esac
         check({}, false);
         QCOMPARE(backend.sentencePractice(word).value("draft").toString(), draft);
         QVERIFY(backend.sentencePractice(word).value("history").toList().isEmpty());
-        check(feedback, false);
+        auto withEdits = feedback;
+        withEdits.insert("edits", QJsonArray{
+            QJsonObject{{"original", "the trip"}, {"replacement", "her trip"}, {"why", "Clarify whose trip."}},
+            QJsonObject{{"original", "trip"}, {"replacement", "journey"}, {"why", "Overlaps."}},
+            QJsonObject{{"original", "e"}, {"replacement", "a"}, {"why", "Ambiguous."}},
+            QJsonObject{{"original", "absent"}, {"replacement", "x"}, {"why", "Not in draft."}}});
+        check(withEdits, false);
+        const auto edits = backend.sentencePractice(word).value("history").toList().first().toMap().value("edits").toList();
+        QCOMPARE(edits.size(), 1);
+        QCOMPARE(edits.first().toMap().value("start").toInt(), draft.indexOf("the trip"));
         backend.checkPracticeSentence(word, endpoint, "fixture", {});
         QVERIFY(!backend.refiningWriting());
         checked.clear();
