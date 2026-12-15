@@ -22,7 +22,7 @@ RowLayout {
         Layout.fillWidth: true
         text: heading.title
         font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
-        font.weight: Font.DemiBold
+        font.weight: heading.desktop ? Font.Bold : Font.DemiBold
         wrapMode: Text.Wrap
 
         Binding {
