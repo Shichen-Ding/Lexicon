@@ -19,6 +19,13 @@ Column {
     readonly property var latest: history[0] ?? null
     readonly property bool reviewed: !!latest && latest.sentence.trim() === draft.text.trim()
     readonly property var entry: backend.notebook.find(item => item.word === word)
+    readonly property var examples: {
+        const saved = new Set()
+        for (const sense of entry?.senses ?? [])
+            for (const sentence of sense.sentences ?? [])
+                saved.add(sentence)
+        return Array.from(saved)
+    }
     readonly property bool available: !!entry
     readonly property color muted: Window.window.textSecondary
 
@@ -42,6 +49,7 @@ Column {
             draft.clear()
         }
         meaning.checked = false
+        sentences.checked = false
         past.checked = false
         picker.checked = false
         error = ""
@@ -127,42 +135,59 @@ Column {
         text: qsTr("Save a word in Wordbook to start practising here.")
     }
 
-    RowLayout {
+    component HintButton: Button {
+        flat: true
+        checkable: true
+        onClicked: {
+            if (checked) {
+                practice.hinted = true
+                practice.save()
+            }
+        }
+        ClickCursor {}
+    }
+
+    GridLayout {
         width: parent.width
         visible: practice.available
-        spacing: 4
-        Label {
-            Layout.maximumWidth: Math.max(1, practice.width - picker.width - meaning.width - 20)
-            text: practice.word
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
-        }
-        ActionIcon {
-            id: picker
-            glyph: "search"
-            text: qsTr("Choose a Wordbook word")
-            enabled: !practice.pending
-            checkable: true
-            onClicked: {
-                query.clear()
-                if (checked)
-                    query.forceActiveFocus()
+        columns: width >= hints.implicitWidth + 220 ? 2 : 1
+        rowSpacing: 0
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Label {
+                Layout.maximumWidth: Math.max(1, parent.width - picker.width - 4)
+                text: practice.word
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
             }
-        }
-        Item { Layout.fillWidth: true }
-        Button {
-            id: meaning
-            flat: true
-            checkable: true
-            text: checked ? qsTr("Hide meaning") : qsTr("Show meaning")
-            onClicked: {
-                if (checked) {
-                    practice.hinted = true
-                    practice.save()
+            ActionIcon {
+                id: picker
+                glyph: "search"
+                text: qsTr("Choose a Wordbook word")
+                enabled: !practice.pending
+                checkable: true
+                onClicked: {
+                    query.clear()
+                    if (checked)
+                        query.forceActiveFocus()
                 }
             }
-            ClickCursor {}
+            Item { Layout.fillWidth: true }
+        }
+        RowLayout {
+            id: hints
+            spacing: 4
+            HintButton {
+                id: meaning
+                text: checked ? qsTr("Hide meaning") : qsTr("Show meaning")
+            }
+            HintButton {
+                id: sentences
+                visible: practice.examples.length > 0
+                text: checked ? qsTr("Hide sentences") : qsTr("My sentences")
+            }
         }
     }
 
@@ -206,6 +231,14 @@ Column {
     Note {
         visible: meaning.checked
         text: practice.entry?.senses.map(s => [s.partOfSpeech, s.definition].filter(Boolean).join(" · ")).join("\n") ?? ""
+    }
+    Repeater {
+        model: sentences.checked ? practice.examples : []
+        delegate: Note {
+            required property string modelData
+            text: qsTr("“%1”").arg(modelData)
+            font.italic: true
+        }
     }
     Note {
         visible: practice.challenge && !!practice.latest
@@ -251,6 +284,7 @@ Column {
             text: qsTr("Try another context")
             onClicked: {
                 meaning.checked = false
+                sentences.checked = false
                 past.checked = false
                 practice.hinted = false
                 practice.challenge = true
@@ -260,7 +294,7 @@ Column {
             ClickCursor {}
         }
         Button {
-            text: qsTr("Next word")
+            text: qsTr("Random word")
             flat: true
             visible: backend.notebook.length > 1
             enabled: !practice.pending

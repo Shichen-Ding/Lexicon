@@ -1509,7 +1509,12 @@ void Backend::checkPracticeSentence(const QString &word, const QString &endpoint
         "and separated phrasal verbs. Explicitly praise successful use and explain the nuance in context. "
         "If ambiguous, ask for clarification. Check grammar, collocation, register, meaning and naturalness. "
         "In correction explain necessary fixes and why, clearly separating unrelated issues from target errors. "
-        "In optional give at most one useful stylistic choice. In revision give a minimally changed sentence "
+        "Keep the target in every suggestion and revision, allowing natural inflection. Never recommend "
+        "replacing it with a synonym. Explain how the surrounding words make the target sound natural or unusual. "
+        "For an unusual pairing, suggest one concrete way to adjust the surrounding phrase or context while "
+        "keeping the target. Respect deliberate literary choices. If the meaning is incompatible, explain the "
+        "mismatch and invite a new context instead of changing the intended meaning. In optional give at most "
+        "one useful refinement or leave it empty. In revision give a minimally changed sentence "
         "only for a real issue, preserving voice, facts and intent. Never invent mistakes or complete a missing "
         "target for the learner. Use empty strings for unneeded fields. In challenge ask one short question "
         "inviting a different situation or sense without giving an answer. Keep each explanation brief. No scores.",
