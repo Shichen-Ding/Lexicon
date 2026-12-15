@@ -299,160 +299,10 @@ Column {
 
     spacing: notebook.headingSearchGap
 
-    Column {
+    PageHeading {
         width: notebook.width
-        spacing: notebook.headingSearchGap
-
-        PageHeading {
-            width: parent.width
-            page: "wordbook"
-            title: qsTr("Wordbook")
-        }
-
-        RowLayout {
-            width: notebook.width
-            visible: notebook.savedEntries.length > 0
-            spacing: 8
-
-            WordSearchField {
-                id: notebookSearch
-                prompt: qsTr("Search")
-                Accessible.name: qsTr("Search wordbook")
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredWidth: notebook.width * (notebook.compact ? 0.65 : 0.42)
-                Layout.maximumWidth: Layout.preferredWidth
-                rightPadding: clearNotebookSearch.visible ? clearNotebookSearch.width + 4 : 12
-
-                ToolButton {
-                    ClickCursor {}
-                    id: clearNotebookSearch
-                    anchors.right: parent.right
-                    anchors.rightMargin: 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 28
-                    height: 28
-                    visible: notebookSearch.text.length > 0
-                    focusPolicy: Qt.TabFocus
-                    display: AbstractButton.IconOnly
-                    icon.source: "qrc:/icons/clear.svg"
-                    icon.width: 14
-                    icon.height: 14
-                    Accessible.name: qsTr("Clear wordbook search")
-                    HoverTip {
-                        text: parent.Accessible.name
-                        visible: parent.hovered
-                    }
-                    onClicked: {
-                        notebookSearch.clear()
-                        notebookSearch.forceActiveFocus()
-                    }
-                }
-            }
-
-            ToolButton {
-                id: filterSearch
-                Layout.preferredWidth: 34
-                Layout.preferredHeight: order.implicitHeight
-                display: AbstractButton.IconOnly
-                icon.source: "qrc:/icons/filter.svg"
-                icon.width: 18
-                icon.height: 18
-                icon.color: notebook.searchAllFields ? Qt.alpha(theme.accent, 0.82) : theme.accent
-                Accessible.name: qsTr("Filter wordbook search")
-                ClickCursor {}
-                HoverTip {
-                    text: parent.Accessible.name
-                    visible: parent.hovered && !searchFilters.visible
-                }
-                onClicked: searchFilters.visible ? searchFilters.close() : searchFilters.open()
-
-                Popup {
-                    id: searchFilters
-                    x: parent.width - width
-                    y: parent.height + 4
-                    margins: 8
-                    padding: 8
-                    focus: true
-                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-                    contentItem: ColumnLayout {
-                        spacing: 2
-                        SettingsCheckBox {
-                            Layout.fillWidth: true
-                            text: qsTr("Words")
-                            checked: notebook.searchWords
-                            onToggled: notebook.searchWords = checked
-                        }
-                        SettingsCheckBox {
-                            Layout.fillWidth: true
-                            text: qsTr("Definitions")
-                            checked: notebook.searchDefinitions
-                            onToggled: notebook.searchDefinitions = checked
-                        }
-                        SettingsCheckBox {
-                            Layout.fillWidth: true
-                            text: qsTr("Saved sentences")
-                            checked: notebook.searchSentences
-                            onToggled: notebook.searchSentences = checked
-                        }
-                        SettingsCheckBox {
-                            Layout.fillWidth: true
-                            text: qsTr("Tag")
-                            checked: notebook.searchTags
-                            onToggled: notebook.searchTags = checked
-                        }
-                    }
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Dropdown {
-                id: order
-                objectName: "wordbookSort"
-                currentIndex: backend.wordbookSortOrder
-                onActivated: backend.wordbookSortOrder = currentIndex
-                visible: !notebook.compact
-                implicitWidth: Math.max(76, Math.ceil(widestLabel) + leftPadding + rightPadding)
-                implicitHeight: 40
-                padding: 4
-                readonly property int indicatorGap: 6
-                readonly property int leadingPadding: 11
-                readonly property int indicatorInset: 10
-                leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
-                rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
-                font: notebookSearch.font
-                model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity"), qsTr("Sentence count")]
-                Accessible.name: qsTr("Sort words")
-                HoverTip { visible: order.hovered; text: order.Accessible.name }
-
-                readonly property real widestLabel: Math.max(...model.map(label => sortFont.advanceWidth(label)))
-
-                FontMetrics {
-                    id: sortFont
-                    font: order.font
-                }
-
-                chevronSize: Qt.size(18, 18)
-                chevronInset: indicatorInset
-                chevronColor: theme.accent
-
-                background: SearchSurface {
-                    focused: order.activeFocus
-                }
-
-                contentItem: Label {
-                    text: order.displayText
-                    font: order.font
-                    color: Window.window.textPrimary
-                    horizontalAlignment: order.mirrored ? Text.AlignRight : Text.AlignLeft
-                    verticalAlignment: Text.AlignVCenter
-                }
-            }
-        }
+        page: "wordbook"
+        title: qsTr("Wordbook")
     }
 
     Item {
@@ -1110,23 +960,13 @@ Column {
         }
     }
 
-    Label {
-        width: notebook.width
-        visible: (!!notebook.searchPattern || notebook.goldOnly)
-            && !notebook.matchingEntries.length && notebook.savedEntries.length > 0
-        text: !notebook.searchAnyField && notebook.searchPattern
-            ? qsTr("Choose at least one search field in the filter.")
-            : notebook.goldOnly ? qsTr("No matching golden words.") : qsTr("No matching Wordbook entries.")
-        wrapMode: Text.Wrap
-    }
-
     GridLayout {
         id: wordPanels
         width: notebook.width
         height: Math.max(0, notebook.viewportHeight - y
             - (wordFormsStatus.visible ? wordFormsStatus.height + notebook.spacing : 0))
         columns: notebook.sideBySide ? 2 : 1
-        visible: notebook.entry !== null || notebook.goldOnly
+        visible: notebook.savedEntries.length > 0
         columnSpacing: notebook.wordListGap
         rowSpacing: 12
 
@@ -1135,21 +975,205 @@ Column {
             Layout.fillHeight: notebook.sideBySide
             Layout.fillWidth: notebook.compact
             Layout.preferredWidth: notebook.wordListWidth
-            Layout.preferredHeight: Math.min(notebook.compact
-                ? Math.max(0, wordPanels.height - recordedStatus.height) * 0.38 + recordedStatus.height
-                : wordPanels.height,
-                Math.max(wordList.contentHeight, notebook.visibleWordCount * wordList.resultHeight
-                    + notebook.raritySectionCount * notebook.rarityHeadingHeight
-                    + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap)
-                    + recordedStatus.height + statusGap)
+            readonly property real reservedHeight: browserControls.height + 10 + recordedStatus.height
+            Layout.preferredHeight: notebook.sideBySide ? wordPanels.height : reservedHeight
+                + Math.min(Math.max(0, wordPanels.height - reservedHeight) * 0.38,
+                    Math.max(wordList.contentHeight, notebook.visibleWordCount * wordList.resultHeight
+                        + notebook.raritySectionCount * notebook.rarityHeadingHeight
+                        + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap) + statusGap)
             Layout.alignment: Qt.AlignTop
 
-            NavigableList {
-                id: wordList
+            Column {
+                id: browserControls
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: Math.max(0, parent.height - recordedStatus.height - parent.statusGap)
+                spacing: 8
+
+                Item {
+                    id: searchControl
+                    width: parent.width
+                    height: 40
+                    readonly property int filterWidth: 34
+
+                    WordSearchField {
+                        id: notebookSearch
+                        anchors.fill: parent
+                        prompt: qsTr("Search")
+                        Accessible.name: qsTr("Search wordbook")
+                        rightPadding: searchControl.filterWidth
+                            + (clearNotebookSearch.visible ? clearNotebookSearch.width + 6 : 4)
+
+                        ToolButton {
+                            ClickCursor {}
+                            id: clearNotebookSearch
+                            anchors.right: parent.right
+                            anchors.rightMargin: searchControl.filterWidth + 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 28
+                            height: 28
+                            visible: notebookSearch.text.length > 0
+                            focusPolicy: Qt.TabFocus
+                            display: AbstractButton.IconOnly
+                            icon.source: "qrc:/icons/clear.svg"
+                            icon.width: 14
+                            icon.height: 14
+                            Accessible.name: qsTr("Clear wordbook search")
+                            HoverTip {
+                                text: parent.Accessible.name
+                                visible: parent.hovered
+                            }
+                            onClicked: {
+                                notebookSearch.clear()
+                                notebookSearch.forceActiveFocus()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.right: filterSearch.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 1
+                        height: 20
+                        color: Qt.alpha("#9898a2", 0.28)
+                    }
+
+                    ToolButton {
+                        id: filterSearch
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: searchControl.filterWidth
+                        height: parent.height
+                        display: AbstractButton.IconOnly
+                        icon.source: "qrc:/icons/filter.svg"
+                        icon.width: 18
+                        icon.height: 18
+                        icon.color: notebook.searchAllFields ? Qt.alpha(theme.accent, 0.82) : theme.accent
+                        Accessible.name: qsTr("Filter wordbook search")
+                        ClickCursor {}
+                        HoverTip {
+                            text: parent.Accessible.name
+                            visible: parent.hovered && !searchFilters.visible
+                        }
+                        onClicked: searchFilters.visible ? searchFilters.close() : searchFilters.open()
+
+                        Popup {
+                            id: searchFilters
+                            x: parent.width - width
+                            y: parent.height + 4
+                            margins: 8
+                            padding: 8
+                            focus: true
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                            contentItem: ColumnLayout {
+                                spacing: 2
+                                SettingsCheckBox {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Words")
+                                    checked: notebook.searchWords
+                                    onToggled: notebook.searchWords = checked
+                                }
+                                SettingsCheckBox {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Definitions")
+                                    checked: notebook.searchDefinitions
+                                    onToggled: notebook.searchDefinitions = checked
+                                }
+                                SettingsCheckBox {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Saved sentences")
+                                    checked: notebook.searchSentences
+                                    onToggled: notebook.searchSentences = checked
+                                }
+                                SettingsCheckBox {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Tag")
+                                    checked: notebook.searchTags
+                                    onToggled: notebook.searchTags = checked
+                                }
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    width: parent.width
+                    height: 40
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Sort by:")
+                        color: "#9898a2"
+                        font: notebookSearch.font
+                        verticalAlignment: Text.AlignVCenter
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    Dropdown {
+                        id: order
+                        objectName: "wordbookSort"
+                        currentIndex: backend.wordbookSortOrder
+                        onActivated: backend.wordbookSortOrder = currentIndex
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 0
+                        Layout.preferredHeight: 40
+                        implicitHeight: 40
+                        padding: 4
+                        readonly property int indicatorGap: 6
+                        readonly property int leadingPadding: 11
+                        readonly property int indicatorInset: (searchControl.filterWidth - indicator.width) / 2
+                        leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
+                        rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
+                        font: notebookSearch.font
+                        model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity"), qsTr("Sentence count")]
+                        Accessible.name: qsTr("Sort words")
+                        HoverTip { visible: order.hovered && !order.popup.visible; text: order.displayText }
+
+                        // Leave room for the longest option without widening the trigger.
+                        FontMetrics { id: sortFont; font: order.font }
+                        Binding {
+                            target: order.popup
+                            property: "width"
+                            value: Math.min(notebook.width, Math.max(order.width,
+                                Math.ceil(Math.max(...order.model.map(label => sortFont.advanceWidth(label)))) + 36))
+                        }
+
+                        chevronSize: Qt.size(18, 18)
+                        chevronInset: indicatorInset
+                        chevronColor: theme.accent
+
+                        background: SearchSurface {
+                            focused: order.activeFocus
+                        }
+
+                        contentItem: Label {
+                            text: order.displayText
+                            font: order.font
+                            color: Window.window.textPrimary
+                            horizontalAlignment: order.mirrored ? Text.AlignRight : Text.AlignLeft
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.fill: wordList
+                visible: wordList.visible
+                radius: Window.window.searchRadius
+                color: Window.window.surfaceColor
+            }
+
+            NavigableList {
+                id: wordList
+                anchors.top: browserControls.bottom
+                anchors.topMargin: 10
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.max(0, parent.height - parent.reservedHeight - parent.statusGap)
                 readonly property int resultHeight: notebook.searchPattern ? 96 : (notebook.compact ? 38 : 42)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -1421,6 +1445,8 @@ Column {
 
         WordCard {
             visible: notebook.entry !== null
+            radius: Window.window.searchRadius
+            stripRadius: radius
             pronunciationActive: notebook.visible
             sentenceEditors: notebook.sentenceEditors
             Layout.fillWidth: true
@@ -1438,6 +1464,16 @@ Column {
             onWordLinkActivated: (word) => notebook.wordLinkActivated(word)
             onFamilyRequested: (family) => notebook.familyRequested(family)
             onStartFamilyRequested: (word) => notebook.startFamilyRequested(word)
+        }
+
+        Label {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: !notebook.entry
+            text: !notebook.searchAnyField && notebook.searchPattern
+                ? qsTr("Choose at least one search field in the filter.")
+                : notebook.goldOnly ? qsTr("No matching golden words.") : qsTr("No matching Wordbook entries.")
+            wrapMode: Text.Wrap
         }
     }
 

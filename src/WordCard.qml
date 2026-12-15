@@ -19,6 +19,7 @@ Rectangle {
     signal familyRequested(string family)
     signal startFamilyRequested(string word)
     property bool pronunciationActive: true
+    property real stripRadius: 3
     readonly property var families: entry?.families ?? []
     readonly property var pronunciations: {
         backend.wordPronunciationRevision
@@ -30,14 +31,17 @@ Rectangle {
     border.width: 1
     radius: Math.min(8, theme.radius)
 
-    Rectangle {
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
+    Item {
+        width: parent.width
         height: 3
-        color: frequencyBadge.visible ? frequencyBadge.tagColor : "#32323b"
-        topLeftRadius: height
-        topRightRadius: height
+        clip: true
+
+        Rectangle {
+            width: parent.width
+            height: card.stripRadius * 2
+            radius: card.stripRadius
+            color: frequencyBadge.visible ? frequencyBadge.tagColor : "#32323b"
+        }
     }
 
     function dateLabel(timestamp, format) {
