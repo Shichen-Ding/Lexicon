@@ -156,7 +156,7 @@ Column {
             }
         }
         Repeater {
-            model: feedback.edits
+            model: feedback.interactive ? feedback.edits : []
             delegate: Column {
                 id: change
                 required property var modelData
@@ -406,7 +406,41 @@ Column {
                       .filter(Boolean).join(" · ")
             }
             Note { visible: !!modelData.prompt; text: modelData.prompt ?? "" }
-            Note { text: modelData.sentence; color: Window.window.textPrimary }
+            Note {
+                id: sentence
+                property int expanded: -1
+                color: Window.window.textPrimary
+                linkColor: "#91d9a4"
+                textFormat: Text.StyledText
+
+                function escaped(value) {
+                    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;").replace(/\n/g, "<br>")
+                }
+
+                text: {
+                    const source = modelData.sentence
+                    const edits = modelData.edits ?? []
+                    // Keep the original edit indices for the explanation links.
+                    let html = ""
+                    let cursor = 0
+                    const indices = edits.map((_, i) => i).sort((a, b) => edits[a].start - edits[b].start)
+                    for (const index of indices) {
+                        const edit = edits[index]
+                        html += escaped(source.slice(cursor, edit.start))
+                            + '<font color="#ff939b"><s>' + escaped(edit.original) + '</s></font> '
+                            + '<a href="' + index + '">' + escaped(edit.replacement) + '</a>'
+                        cursor = edit.start + edit.original.length
+                    }
+                    return html + escaped(source.slice(cursor))
+                }
+                onLinkActivated: link => expanded = expanded === Number(link) ? -1 : Number(link)
+                HoverHandler { cursorShape: sentence.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+            }
+            Note {
+                visible: sentence.expanded >= 0
+                text: modelData.edits?.[sentence.expanded]?.why ?? ""
+            }
             Feedback { width: parent.width; attempt: modelData }
         }
     }
