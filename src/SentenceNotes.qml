@@ -39,7 +39,13 @@ Column {
     }
 
     function linkedDefinition(text) {
-        return linkedText(text, [], "definition")
+        // A leading usage label can also be an inflection of a saved word.
+        const labels = text.match(/^(?:\s*\([^()]+\)\s*)+/)
+        const usage = /\b(slang|informal|formal|colloquial|vulgar|archaic|obsolete|dated|rare|figurative|figuratively|idiomatic|regional|dialectal|derogatory|offensive|humorous)\b/i
+        if (!labels || !usage.test(labels[0]))
+            return linkedText(text, [], "definition")
+        const render = highlightDefinition || escapeText
+        return render(labels[0]) + linkedText(text.slice(labels[0].length), [], "definition")
     }
 
     function linkedText(text, sharedWords, kind) {
