@@ -4,6 +4,7 @@ import QtQuick.Controls
 ToolButton {
     id: action
     required property string glyph
+    property bool tooltipOnFocus: true
     property color ink: "#b8b8c4"
 
     display: AbstractButton.IconOnly
@@ -19,6 +20,6 @@ ToolButton {
     ClickCursor {}
     HoverTip {
         text: action.text
-        visible: action.hovered || action.visualFocus
+        visible: action.hovered || (action.tooltipOnFocus && action.visualFocus)
     }
 }

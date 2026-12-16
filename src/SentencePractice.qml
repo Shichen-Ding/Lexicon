@@ -257,13 +257,13 @@ Column {
     GridLayout {
         width: parent.width
         visible: practice.available
-        columns: width >= hints.implicitWidth + 220 ? 2 : 1
+        columns: width >= hints.implicitWidth + 220 + choices.implicitWidth ? 2 : 1
         rowSpacing: 0
         RowLayout {
             Layout.fillWidth: true
             spacing: 4
             Label {
-                Layout.maximumWidth: Math.max(1, parent.width - lookup.width - parent.spacing)
+                Layout.maximumWidth: Math.max(1, parent.width - lookup.width - choices.width - 2 * parent.spacing)
                 text: practice.word
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -278,6 +278,31 @@ Column {
                     practice.hinted = true
                     practice.save()
                     practice.lookupRequested(practice.word)
+                }
+            }
+            Row {
+                id: choices
+                spacing: 4
+                ActionIcon {
+                    glyph: "shuffle"
+                    text: qsTr("Random word")
+                    tooltipOnFocus: false
+                    visible: backend.notebook.length > 1
+                    enabled: !practice.pending
+                    onClicked: practice.next()
+                }
+                ActionIcon {
+                    id: picker
+                    tooltipOnFocus: false
+                    glyph: "list"
+                    text: qsTr("Choose word")
+                    enabled: !practice.pending
+                    checkable: true
+                    onClicked: {
+                        query.clear()
+                        if (checked)
+                            query.forceActiveFocus()
+                    }
                 }
             }
             Item { Layout.fillWidth: true }
@@ -295,6 +320,40 @@ Column {
                 text: checked ? qsTr("Hide sentences") : qsTr("My sentences")
             }
         }
+    }
+
+    Column {
+        visible: picker.checked && practice.available
+        width: parent.width
+        spacing: 4
+        WordSearchField {
+            id: query
+            width: parent.width
+            neutralBorder: true
+            prompt: qsTr("Find a Wordbook word")
+            onAccepted: if (matches.currentItem) matches.currentItem.click()
+            Keys.onDownPressed: matches.incrementCurrentIndex()
+            Keys.onUpPressed: matches.decrementCurrentIndex()
+            Keys.onEscapePressed: picker.checked = false
+        }
+        ListView {
+            id: matches
+            width: parent.width
+            height: Math.min(180, contentHeight)
+            clip: true
+            model: visible ? backend.notebook.filter(item =>
+                item.word.toLowerCase().includes(query.text.trim().toLowerCase())) : []
+            delegate: ItemDelegate {
+                required property var modelData
+                width: matches.width
+                text: modelData.word
+                highlighted: ListView.isCurrentItem
+                onClicked: practice.choose(modelData.word, true)
+                ClickCursor {}
+            }
+            ScrollBar.vertical: ScrollBar {}
+        }
+        Note { visible: !matches.count; text: qsTr("No matching words.") }
     }
 
     Note {
@@ -369,30 +428,6 @@ Column {
                 draft.forceActiveFocus()
             }
         }
-        Row {
-            spacing: 8
-            PracticeAction {
-                icon.source: "qrc:/icons/shuffle.svg"
-                text: qsTr("Random word")
-                flat: true
-                visible: backend.notebook.length > 1
-                enabled: !practice.pending
-                onClicked: practice.next()
-            }
-            PracticeAction {
-                id: picker
-                flat: true
-                icon.source: "qrc:/icons/list.svg"
-                text: qsTr("Choose word")
-                enabled: !practice.pending
-                checkable: true
-                onClicked: {
-                    query.clear()
-                    if (checked)
-                        query.forceActiveFocus()
-                }
-            }
-        }
         PracticeAction {
             id: past
             visible: practice.history.length > 0
@@ -403,44 +438,10 @@ Column {
         }
     }
 
-    Column {
-        visible: picker.checked && practice.available
-        width: parent.width
-        spacing: 4
-        WordSearchField {
-            id: query
-            width: parent.width
-            neutralBorder: true
-            prompt: qsTr("Find a Wordbook word")
-            onAccepted: if (matches.currentItem) matches.currentItem.click()
-            Keys.onDownPressed: matches.incrementCurrentIndex()
-            Keys.onUpPressed: matches.decrementCurrentIndex()
-            Keys.onEscapePressed: picker.checked = false
-        }
-        ListView {
-            id: matches
-            width: parent.width
-            height: Math.min(180, contentHeight)
-            clip: true
-            model: visible ? backend.notebook.filter(item =>
-                item.word.toLowerCase().includes(query.text.trim().toLowerCase())) : []
-            delegate: ItemDelegate {
-                required property var modelData
-                width: matches.width
-                text: modelData.word
-                highlighted: ListView.isCurrentItem
-                onClicked: practice.choose(modelData.word, true)
-                ClickCursor {}
-            }
-            ScrollBar.vertical: ScrollBar {}
-        }
-        Note { visible: !matches.count; text: qsTr("No matching words.") }
-    }
-
     Note {
-        visible: practice.available && !practice.reviewed && !practice.pending
+        visible: practice.available && !practice.reviewed && !practice.pending && text.length > 0
         text: draft.text.trim().length > 3000 ? qsTr("Use at most 3,000 characters.")
-            : practice.error || qsTr("Check sends the word, sentence and any active prompt to your AI provider.")
+            : practice.error
         color: practice.error ? "#ff9ba0" : practice.muted
     }
     Note {
