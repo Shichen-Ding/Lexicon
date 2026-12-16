@@ -1,3 +1,5 @@
+#include <QCryptographicHash>
+#include <QStandardPaths>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -765,6 +767,96 @@ esac
         QVERIFY(backend.githubSyncEnabled());
     }
 #endif
+
+    void githubSyncTransfersNotebookDeltas()
+    {
+        const auto git = QStandardPaths::findExecutable("git");
+        if (git.isEmpty())
+            QSKIP("Git is optional");
+        QTemporaryDir cloud, local, other;
+        QVERIFY(cloud.isValid() && local.isValid() && other.isValid());
+        const auto gh = cloud.filePath("gh");
+        QVERIFY(QFile::copy(QFINDTESTDATA("fake-gh.sh"), gh));
+        QVERIFY(QFile::setPermissions(gh, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        write(cloud.filePath("session"), "");
+        write(cloud.filePath("repository"), R"({"full_name":"tester/lexicon-notebook","node_id":"repo","private":true,"default_branch":"main"})");
+        const auto server = cloud.filePath("server");
+        QCOMPARE(QProcess::execute(git, {"init", "--bare", "--initial-branch=main", server}), 0);
+        // Route only the test repository to a local Git server. Measure the
+        // actual push stream, including ref updates and the transmitted pack.
+        const auto wrapper = cloud.filePath("git");
+        write(wrapper, "#!/bin/sh\nreal=\"" + git.toUtf8() + "\"\n" + R"SH(
+root=${0%/*}
+export GIT_ALLOW_PROTOCOL=file
+server() {
+    "$real" --git-dir="$root/server" -c user.name=test -c user.email=test@example.org "$@"
+}
+if ! server rev-parse --verify HEAD >/dev/null 2>&1; then
+    blob=$(echo keep | server hash-object -w --stdin)
+    tree=$(printf '100644 blob %s\tREADME.md\n' "$blob" | server mktree)
+    server update-ref HEAD "$(server commit-tree "$tree" -m initial)" || exit 2
+fi
+case " $* " in
+    *" push "*)
+        if test -f "$root/race"; then
+            rm "$root/race"
+            server update-ref HEAD "$(server commit-tree HEAD^{tree} -p HEAD -m concurrent)" || exit 2
+        fi
+        export GIT_EXEC_PATH="$root" ;;
+esac
+exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lexicon-notebook.git" "$@"
+)SH");
+        const auto receive = cloud.filePath("git-receive-pack");
+        write(receive, "#!/bin/sh\ntee \"${0%/*}/stream\" | \"" + git.toUtf8() + "\" receive-pack \"$@\"\n");
+        for (const auto &file : {wrapper, receive})
+            QVERIFY(QFile::setPermissions(file, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto originalPath = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", originalPath); });
+        QVERIFY(qputenv("PATH", QFile::encodeName(cloud.path()) + ':' + originalPath));
+        const QString synced = "Notebook synced with GitHub.";
+        Backend first(local.path()), second(other.path());
+        QByteArray text;
+        for (int i = 0; i < 10000; ++i)
+            text += QCryptographicHash::hash(QByteArray::number(i), QCryptographicHash::Sha256).toHex();
+        QVERIFY(first.saveSentence("large", "adjective", "Big", QString::fromLatin1(text)));
+        first.syncWithGitHub();
+        QTRY_COMPARE(first.githubSyncStatus(), synced);
+        const auto stream = cloud.filePath("stream");
+        const auto initial = QFileInfo(stream).size();
+        QVERIFY(initial > 200000);
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        QCOMPARE(second.notebook(), first.notebook());
+        QVERIFY(first.saveSentence("birch", "noun", "A tree", "A birch grew."));
+        first.syncWithGitHub();
+        QTRY_COMPARE(first.githubSyncStatus(), synced);
+        const auto delta = QFileInfo(stream).size();
+        qInfo() << "Git upload bytes, initial and incremental" << initial << delta;
+        QVERIFY(delta > 0 && delta < initial / 10);
+        // Each device retains its own word order.
+        const auto byWord = [](const Backend &device) {
+            QVariantMap words;
+            for (const auto &item : device.notebook())
+                words.insert(item.toMap().value("word").toString(), item);
+            return words;
+        };
+        QVERIFY(QFile::remove(stream));
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        QCOMPARE(byWord(second), byWord(first));
+        QVERIFY(!QFile::exists(stream));
+        write(cloud.filePath("race"), "");
+        QVERIFY(second.saveSentence("oak", "noun", "A tree", "An oak grew."));
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), QString("GitHub rejected the update. Sync will check again."));
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        first.syncWithGitHub();
+        QTRY_COMPARE(first.githubSyncStatus(), synced);
+        QCOMPARE(byWord(second), byWord(first));
+        QCOMPARE(QProcess::execute(git, {"--git-dir=" + server, "cat-file", "-e", "HEAD:README.md"}), 0);
+        QVERIFY(!QFile::exists(cloud.filePath("put-request")));
+    }
 
     void githubSyncHandlesLargeNotebookByBlobId()
     {

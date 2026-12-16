@@ -319,6 +319,15 @@ private:
                    const QJsonObject &input = {}, bool login = false);
     void findGitHubRepository(const QString &owner);
     void useGitHubRepository(const QString &owner, const QJsonObject &repo);
+    struct NotebookGit {
+        QString directory, url, branch;
+        QByteArray siblings;
+        std::function<void()> failed;
+    } m_notebookGit;
+    void runNotebookGit(const QStringList &args, std::function<void(QByteArray)> done,
+                        const QByteArray &input = {});
+    void fetchNotebookGit(const QString &endpoint, const QString &historyError);
+    void pushNotebookGit(const QByteArray &data, std::function<void()> done);
     void downloadGitHubNotebook(const QString &endpoint, const QString &historyError);
     void syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha,
                             const QString &historyError);

@@ -66,6 +66,12 @@ Lexicon syncs your Wordbook and recent lookups at startup, after local notebook 
 **Sync now** checks immediately. If the same word was edited or deleted on both
 devices, choose which version to keep. Offline changes stay local until sync can
 reach GitHub. **Disconnect** stops sync on that device and preserves the notebook and GitHub CLI session.
+With Git installed and on your PATH, Lexicon fetches a shallow copy of the private repository on first sync.
+Later syncs reuse the local Git cache and can transfer compressed differences for Wordbook edits.
+An unchanged Wordbook needs no upload. GitHub CLI handles sign-in. If Git is unavailable or the fetch fails,
+Lexicon falls back to the full-file API. Recent lookups still sync separately through the API.
+The notebook format is unchanged, so devices can use either method.
+
 GitHub retains previous snapshots in the repository's commit history. Source builds use compact JSON and support notebooks up to 100 MiB. Update all devices before syncing notebooks over 1 MiB.
 
 You can also move notebook data manually under **Settings → Data** using **Export wordbook** and **Import wordbook**.

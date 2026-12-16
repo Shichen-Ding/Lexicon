@@ -784,9 +784,150 @@ void Backend::useGitHubRepository(const QString &owner, const QJsonObject &repo)
     }
 
     const QString contents = "repos/" + fullName + "/contents/";
-    syncGitHubHistory(contents + "recent-lookups.json", [this, contents](const QString &error) {
-        downloadGitHubNotebook(contents + "notebook.json", error);
+    const auto branch = repo.value("default_branch").toString();
+    syncGitHubHistory(contents + "recent-lookups.json", [this, contents, fullName, id, branch](const QString &error) {
+        const auto endpoint = contents + "notebook.json";
+        static const QRegularExpression safeBranch("^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$");
+        if (!safeBranch.match(branch).hasMatch() || QStandardPaths::findExecutable("git").isEmpty()) {
+            downloadGitHubNotebook(endpoint, error);
+            return;
+        }
+
+        // A disposable bare cache per verified private repository. Never check
+        // out remote files, or store credentials or the merge base here.
+        const auto key = QCryptographicHash::hash(id.toUtf8(), QCryptographicHash::Sha256).toHex();
+        m_notebookGit.directory = m_stateDirectory + "/git-cache/" + QString::fromLatin1(key);
+        m_notebookGit.url = "https://github.com/" + fullName + ".git";
+        m_notebookGit.branch = "refs/heads/" + branch;
+        m_notebookGit.failed = [this, endpoint, error] {
+            m_notebookGit = {};
+            downloadGitHubNotebook(endpoint, error);
+        };
+        if (QFileInfo::exists(m_notebookGit.directory + "/HEAD")) {
+            fetchNotebookGit(endpoint, error);
+        } else {
+            runNotebookGit({"init", "--bare", "--template=", m_notebookGit.directory},
+                           [this, endpoint, error](QByteArray) { fetchNotebookGit(endpoint, error); });
+        }
     });
+}
+
+void Backend::runNotebookGit(const QStringList &args, std::function<void(QByteArray)> done,
+                             const QByteArray &input)
+{
+    auto env = gitHubEnvironment();
+    // Ignore inherited repositories, credential helpers, URL rewrites and hooks.
+    for (const auto &key : env.keys())
+        if (key.startsWith("GIT_"))
+            env.remove(key);
+#ifdef Q_OS_WIN
+    const QString nullDevice = "NUL";
+#else
+    const QString nullDevice = "/dev/null";
+#endif
+    env.insert("GIT_CONFIG_GLOBAL", nullDevice);
+    env.insert("GIT_CONFIG_NOSYSTEM", "1");
+    env.insert("GIT_TERMINAL_PROMPT", "0");
+    env.insert("GIT_ALLOW_PROTOCOL", "https");
+    env.insert("PATH", QFileInfo(gitHubExecutable(env)).absolutePath() + QDir::listSeparator() + env.value("PATH"));
+    QStringList command{"-c", "credential.helper=!gh auth git-credential", "-c", "core.hooksPath=" + nullDevice,
+                        "-c", "gc.auto=256", "-c", "user.name=Lexicon", "-c", "user.email=lexicon@users.noreply.github.com"};
+    if (args.first() != "init")
+        command << "--git-dir=" + m_notebookGit.directory;
+    m_gitHub.disconnect(this);
+    m_gitHub.setProcessEnvironment(env);
+    m_gitHub.setProcessChannelMode(QProcess::SeparateChannels);
+    const auto fail = m_notebookGit.failed;
+    connect(&m_gitHub, &QProcess::errorOccurred, this, [fail](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            fail();
+    });
+    connect(&m_gitHub, &QProcess::finished, this, [this, done, fail](int code, QProcess::ExitStatus status) {
+        m_gitHubTimeout.stop();
+        if (code || status != QProcess::NormalExit)
+            fail();
+        else
+            done(m_gitHub.readAllStandardOutput());
+    });
+    m_gitHubTimeout.start(60000);
+    m_gitHub.start("git", command + args);
+    if (!input.isEmpty())
+        m_gitHub.write(input);
+    m_gitHub.closeWriteChannel();
+}
+
+void Backend::fetchNotebookGit(const QString &endpoint, const QString &historyError)
+{
+    QStringList args{"fetch", "--no-tags", "--no-recurse-submodules"};
+    if (QFileInfo(m_notebookGit.directory + "/FETCH_HEAD").size() == 0)
+        args << "--depth=1";
+    args << m_notebookGit.url << "+" + m_notebookGit.branch + ":refs/remotes/lexicon/current";
+    runNotebookGit(args, [this, endpoint, historyError](QByteArray) {
+        runNotebookGit({"ls-tree", "-z", "FETCH_HEAD"}, [this, endpoint, historyError](QByteArray tree) {
+            QString sha;
+            for (const auto &entry : tree.split('\0')) {
+                if (entry.isEmpty())
+                    continue;
+                if (entry.mid(entry.indexOf('\t') + 1) != "notebook.json") {
+                    m_notebookGit.siblings += entry + '\0';
+                    continue;
+                }
+                if (!entry.startsWith("100644 blob ") || !sha.isEmpty()) {
+                    finishGitHubSync(tr("The GitHub notebook is invalid or incomplete."));
+                    return;
+                }
+                sha = QString::fromLatin1(entry.mid(12, entry.indexOf('\t') - 12));
+            }
+            if (sha.isEmpty()) {
+                if (m_syncState.value("hasRemote").toBool())
+                    finishGitHubSync(tr("Could not download the notebook. Sync will retry."));
+                else
+                    syncGitHubNotebook(endpoint, {}, {}, historyError);
+                return;
+            }
+            runNotebookGit({"cat-file", "-s", sha}, [this, endpoint, historyError, sha](QByteArray size) {
+                if (size.trimmed().toLongLong() > maxNotebookBytes) {
+                    finishGitHubSync(tr("The GitHub notebook exceeds 100 MiB."));
+                    return;
+                }
+                runNotebookGit({"cat-file", "blob", sha}, [this, endpoint, historyError, sha](QByteArray data) {
+                    const auto document = QJsonDocument::fromJson(data);
+                    if (!document.isArray() || !validNotebook(document.array().toVariantList())
+                        || indexNotebook(document.array()).size() != document.array().size()) {
+                        finishGitHubSync(tr("The GitHub notebook is invalid or incomplete."));
+                        return;
+                    }
+                    syncGitHubNotebook(endpoint, document.array(), sha, historyError);
+                });
+            });
+        });
+    });
+}
+
+void Backend::pushNotebookGit(const QByteArray &data, std::function<void()> done)
+{
+    // Preserve every sibling in the fetched tree. A normal thin push can
+    // delta against the parent and rejects concurrent non-fast-forward edits.
+    m_notebookGit.failed = [this] {
+        finishGitHubSync(tr("GitHub rejected the update. Sync will check again."));
+    };
+    runNotebookGit({"hash-object", "-w", "--stdin"}, [this, done](QByteArray blob) {
+        const auto treeData = m_notebookGit.siblings + "100644 blob " + blob.trimmed() + "\tnotebook.json" + '\0';
+        runNotebookGit({"mktree", "-z"}, [this, done](QByteArray tree) {
+            runNotebookGit({"commit-tree", QString::fromLatin1(tree.trimmed()), "-p", "FETCH_HEAD",
+                            "-m", "Sync Lexicon notebook"}, [this, done](QByteArray commit) {
+                const auto id = QString::fromLatin1(commit.trimmed());
+                runNotebookGit({"push", "--thin", m_notebookGit.url, id + ":" + m_notebookGit.branch},
+                               [this, done, id](QByteArray) {
+                    // Advertise our own commit on the next fetch. A local
+                    // cache failure here does not invalidate a successful push.
+                    m_notebookGit.failed = done;
+                    runNotebookGit({"update-ref", "refs/remotes/lexicon/current", id},
+                                   [done](QByteArray) { done(); });
+                });
+            });
+        }, treeData);
+    }, data);
 }
 
 void Backend::downloadGitHubNotebook(const QString &endpoint, const QString &historyError)
@@ -927,17 +1068,7 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
         finishGitHubSync(tr("The notebook exceeds the 100 MiB GitHub sync limit."));
         return;
     }
-    QJsonObject input{{"message", "Sync Lexicon notebook"}, {"content", QString::fromLatin1(data.toBase64())}};
-    if (!sha.isEmpty())
-        input["sha"] = sha;
-    runGitHub({"api", "--hostname", "github.com", "--method", "PUT", endpoint, "--input", "-"},
-              [this, merged, synced](bool ok, int status, const QJsonObject &) {
-        if (!ok) {
-            finishGitHubSync(status == 409 || status == 422
-                ? tr("GitHub rejected the update. Sync will check again.")
-                : tr("Could not upload the notebook. Sync will retry."));
-            return;
-        }
+    const auto complete = [this, merged, synced] {
         auto state = m_syncState;
         state["base"] = merged;
         state["hasRemote"] = true;
@@ -945,6 +1076,23 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
             finishGitHubSync(synced);
         else
             finishGitHubSync(tr("Uploaded, but could not save local sync settings."));
+    };
+    if (!m_notebookGit.directory.isEmpty()) {
+        pushNotebookGit(data, complete);
+        return;
+    }
+    QJsonObject input{{"message", "Sync Lexicon notebook"}, {"content", QString::fromLatin1(data.toBase64())}};
+    if (!sha.isEmpty())
+        input["sha"] = sha;
+    runGitHub({"api", "--hostname", "github.com", "--method", "PUT", endpoint, "--input", "-"},
+              [this, complete](bool ok, int status, const QJsonObject &) {
+        if (!ok) {
+            finishGitHubSync(status == 409 || status == 422
+                ? tr("GitHub rejected the update. Sync will check again.")
+                : tr("Could not upload the notebook. Sync will retry."));
+            return;
+        }
+        complete();
     }, input);
 }
 
@@ -993,6 +1141,7 @@ void Backend::syncGitHubHistory(const QString &endpoint, std::function<void(cons
 void Backend::finishGitHubSync(const QString &status)
 {
     m_gitHubTimeout.stop();
+    m_notebookGit = {};
     m_syncLock.reset();
     m_loginActive = false;
     m_loginCode.clear();
