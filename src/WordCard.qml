@@ -21,10 +21,7 @@ Rectangle {
     property bool pronunciationActive: true
     property real stripRadius: 3
     readonly property var families: entry?.families ?? []
-    readonly property var pronunciations: {
-        backend.wordPronunciationRevision
-        return backend.wordPronunciations(displayedWord)
-    }
+    required property ModelSettings modelSettings
 
     color: "#17171b"
     border.color: "#32323b"
@@ -232,16 +229,10 @@ Rectangle {
                 }
             }
 
-            Text {
-                id: pronunciation
-                objectName: "wordCardPronunciation"
+            PronunciationText {
                 width: parent.width
-                visible: text.length > 0
-                text: card.pronunciations.join("   ·   ")
-                color: "#9898a2"
-                font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-                wrapMode: Text.Wrap
-                textFormat: Text.PlainText
+                word: card.displayedWord
+                modelSettings: card.modelSettings
             }
         }
     }

@@ -29,6 +29,12 @@ When a plane **takes off** and a career **takes off**, the same phrase means two
 
 Dictionary lookups and suggestions use online services. Your Wordbook is stored locally. GitHub sync and AI are optional. To use AI features, configure DeepSeek or a custom provider under **Settings → AI Model**. Text you submit for analysis or writing feedback goes to that provider.
 
+### Pronunciation on desktop (source build)
+
+Choose **Settings → Appearance → Pronunciation** for IPA (default), Simplified or Both. Capital letters mark primary stress in simplified spellings, which approximate English sounds. Existing cards use cached dictionary IPA first. If a sound cannot be converted reliably, the original IPA remains visible.
+
+Offline US pronunciations use [CMUdict](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690) ([license](src/cmudict/LICENSE)). “US · by word” combines individual dictionary readings, so connected speech or a different sense may sound different. Missing readings can use enabled dictionary services. If those fail, **Estimate pronunciation with AI** sends the headword to your configured provider only when clicked. Estimates are labeled and cached separately.
+
 ### New in desktop v0.1.13
 
 Open **Notepad → Sentences** to practise a Wordbook word from memory. Reveal a meaning or saved example when you need a hint. Check your sentence with your configured AI provider, try individual corrections and revisit attempts in History. Practice history stays on this device and does not count toward Gold.

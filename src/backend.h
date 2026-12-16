@@ -32,6 +32,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY resultChanged)
     Q_PROPERTY(int wordbookSortOrder READ wordbookSortOrder WRITE setWordbookSortOrder NOTIFY wordbookSortOrderChanged)
     Q_PROPERTY(int fontSizePercent READ fontSizePercent WRITE setFontSizePercent NOTIFY fontSizePercentChanged)
+    Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
@@ -153,6 +154,12 @@ public:
     Q_INVOKABLE void enableAutomaticWordForms();
     Q_INVOKABLE void retryWordForms();
     Q_INVOKABLE QStringList savedWordForms(const QString &word) const;
+    int pronunciationFormat() const { return m_pronunciationFormat; }
+    void setPronunciationFormat(int format);
+    Q_INVOKABLE QStringList displayPronunciations(const QString &word, const QStringList &preferred);
+    Q_INVOKABLE bool canEstimatePronunciation(const QString &word) const;
+    Q_INVOKABLE void estimatePronunciation(const QString &word, const QString &endpoint,
+                                           const QString &model, const QString &apiKey);
     Q_INVOKABLE QStringList wordPronunciations(const QString &word) const;
     Q_INVOKABLE bool requestWordPronunciation(const QString &word);
     Q_INVOKABLE void cancelWordPronunciation(const QString &word = {});
@@ -223,6 +230,8 @@ signals:
     void sourceChanged();
     void enabledSourcesChanged();
     void fontSizePercentChanged();
+    void pronunciationFormatChanged();
+    void pronunciationEstimateFailed(const QString &word, const QString &error);
     void animationsEnabledChanged();
     void accentOverrideChanged();
     void wordbookSortOrderChanged();
@@ -379,7 +388,7 @@ private:
 
     QString frequencyKey(const QString &term) const;
     QSettings m_savedFrequencies;
-    QSettings m_savedLinks;
+    mutable QSettings m_savedLinks;
     QSettings m_writingSettings;
     QSettings m_dictionarySettings;
     QSettings m_appearanceSettings;
@@ -407,6 +416,8 @@ private:
     QTimer m_suggestionTimer;
     QNetworkReply *m_pronunciationReply = nullptr;
     QString m_pronunciationRequestedWord;
+    int m_pronunciationFormat = 0;
+    QSet<QString> m_pronunciationMisses;
     int m_pronunciationRevision = 0;
     QTimer m_pronunciationTimer;
 };

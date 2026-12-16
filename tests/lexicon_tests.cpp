@@ -12,6 +12,7 @@
 
 #include "backend.h"
 #include "dictionary.h"
+#include "pronunciation.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -50,6 +51,7 @@ private slots:
         const auto noun = entries.first().toMap();
         QCOMPARE(noun.value("partOfSpeech").toString(), QString("noun"));
         QCOMPARE(noun.value("pronunciations").toStringList(), QStringList{"/bæŋk/"});
+        QCOMPARE(noun.value("pronunciationRegions").toMap().value("/bæŋk/").toString(), QString("US"));
         const auto senses = noun.value("senses").toList();
         QCOMPARE(senses.size(), 2);
         const auto example = senses.first().toMap().value("examples").toStringList();
@@ -494,34 +496,100 @@ private slots:
         QCOMPARE(backend.status(), QString("idle"));
     }
 
+    void pronunciationFormatsAreOfflineAndPersistent()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            QCOMPARE(backend.pronunciationFormat(), 0);
+            QCOMPARE(backend.wordPronunciations("Stark"), QStringList{"/stɑɹk/"});
+            QVERIFY(!backend.requestWordPronunciation("stark"));
+            QVERIFY(!backend.canEstimatePronunciation("stark"));
+            QCOMPARE(backend.wordPronunciations("read").size(), 2);
+            QCOMPARE(backend.displayPronunciations("uncanny", {}), QStringList{"US  /ənˈkæni/"});
+            backend.setPronunciationFormat(1);
+            QCOMPARE(backend.displayPronunciations("uncanny", {}), QStringList{"US  un-KAN-ee"});
+            QCOMPARE(backend.displayPronunciations("stark", {}), QStringList{"US  STARK"});
+            QCOMPARE(backend.displayPronunciations("uncanny", {"ʌnˈkæni"}), QStringList{"un-KAN-ee"});
+            QCOMPARE(backend.displayPronunciations("stark", {"/stɑːk/"}), QStringList{"STAHK"});
+            QVERIFY(backend.displayPronunciations("all the rage", {}).first().contains("by word"));
+            QVERIFY(backend.wordPronunciations("xyzzyqzx").isEmpty());
+            backend.setPronunciationFormat(2);
+        }
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.pronunciationFormat(), 2);
+        QCOMPARE(reopened.displayPronunciations("uncanny", {}), QStringList{"US  /ənˈkæni/  un-KAN-ee"});
+        QCOMPARE(reopened.wordPronunciations("uncanny"), QStringList{"/ənˈkæni/"});
+        QCOMPARE(Pronunciation::normalize("[θɪŋ]"), QString("/θɪŋ/"));
+        QCOMPARE(Pronunciation::simplified("/θɪŋ/"), QString("THING"));
+        QVERIFY(Pronunciation::normalize("/hə-/").isEmpty());
+        QVERIFY(Pronunciation::normalize("N/A").isEmpty());
+    }
+
+    void pronunciationEstimateIsOptInAndCannotOverrideCachedDictionary()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.setDictionaryEnabled("wordnet", true);
+        for (const auto &id : {"wiktionary", "freedictionary", "cambridge"})
+            backend.setDictionaryEnabled(id, false);
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QString endpoint = QString("http://127.0.0.1:%1/v1/chat/completions").arg(server.serverPort());
+        const QString word = "zzunlisted";
+        backend.estimatePronunciation(word, endpoint, "fixture", {});
+        QVERIFY(!backend.refiningWriting());
+        QVERIFY(backend.requestWordPronunciation(word));
+        QTRY_VERIFY(backend.canEstimatePronunciation(word));
+        QVERIFY(!server.hasPendingConnections());
+        backend.estimatePronunciation(word, endpoint, "fixture", {});
+        QTRY_VERIFY(server.hasPendingConnections());
+        auto *socket = server.nextPendingConnection();
+        QTRY_VERIFY(socket->bytesAvailable() > 0);
+        const auto content = QString::fromUtf8(QJsonDocument(QJsonObject{{"ipa", "/tɛst/"}}).toJson());
+        const auto body = QJsonDocument(QJsonObject{
+            {"choices", QJsonArray{QJsonObject{{"message", QJsonObject{{"content", content}}}}}}
+        }).toJson();
+        socket->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        socket->disconnectFromHost();
+        QTRY_VERIFY(!backend.refiningWriting());
+        QCOMPARE(backend.displayPronunciations(word, {}), QStringList{"AI estimate  /tɛst/"});
+        QVERIFY(!backend.canEstimatePronunciation(word));
+        QSettings cache(dir.filePath("notebook-links.ini"), QSettings::IniFormat);
+        cache.setValue("pronunciations/zzunlisted", QStringList{"/tɪst/"});
+        cache.sync();
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.displayPronunciations(word, {}), QStringList{"/tɪst/"});
+    }
+
     void wordbookPronunciationUsesSavedSourceAndDebouncesNavigation()
     {
         QTcpServer proxy;
         QVERIFY(proxy.listen(QHostAddress::LocalHost));
         QTemporaryDir dir;
         write(dir.path() + "/notebook.json",
-              R"([{"word":"hello","source":"cambridge","senses":[]}])");
+              R"([{"word":"zzhello","source":"cambridge","senses":[]}])");
         Backend backend(dir.path());
         auto *network = backend.findChild<QNetworkAccessManager *>();
         QVERIFY(network);
         network->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", proxy.serverPort()));
 
-        QVERIFY(backend.requestWordPronunciation("hello"));
+        QVERIFY(backend.requestWordPronunciation("zzhello"));
         QTRY_VERIFY(network->findChild<QNetworkReply *>());
         auto *savedSourceReply = network->findChild<QNetworkReply *>();
-        QVERIFY(savedSourceReply->url().toString().contains("dictionary-api.eliaschen.dev/api/dictionary/en/hello"));
-        backend.cancelWordPronunciation("hello");
+        QVERIFY(savedSourceReply->url().toString().contains("dictionary-api.eliaschen.dev/api/dictionary/en/zzhello"));
+        backend.cancelWordPronunciation("zzhello");
         QTRY_VERIFY(!network->findChild<QNetworkReply *>());
 
-        QVERIFY(backend.requestWordPronunciation("alpha"));
+        QVERIFY(backend.requestWordPronunciation("zzalpha"));
         QTest::qWait(50);
-        QVERIFY(backend.requestWordPronunciation("beta"));
+        QVERIFY(backend.requestWordPronunciation("zzbeta"));
         QTest::qWait(80);
         QVERIFY(!network->findChild<QNetworkReply *>());
         QTRY_VERIFY(network->findChild<QNetworkReply *>());
         QCOMPARE(network->findChildren<QNetworkReply *>().size(), 1);
-        QVERIFY(network->findChild<QNetworkReply *>()->url().path().endsWith("/beta"));
-        backend.cancelWordPronunciation("beta");
+        QVERIFY(network->findChild<QNetworkReply *>()->url().path().endsWith("/zzbeta"));
+        backend.cancelWordPronunciation("zzbeta");
         QTRY_VERIFY(!network->findChild<QNetworkReply *>());
         QVERIFY(backend.history().isEmpty());
         QCOMPARE(backend.status(), QString("idle"));

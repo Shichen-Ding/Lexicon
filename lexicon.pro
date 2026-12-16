@@ -7,6 +7,7 @@ TEMPLATE = app
 HEADERS += \
     src/backend.h \
     src/dictionary.h \
+    src/pronunciation.h \
     src/theme.h \
     src/translator.h
 
@@ -15,10 +16,11 @@ SOURCES += \
     src/backend.cpp \
     src/githubsync.cpp \
     src/dictionary.cpp \
+    src/pronunciation.cpp \
     src/theme.cpp \
     src/translator.cpp
 
-RESOURCES += src/resources.qrc
+RESOURCES += src/resources.qrc src/cmudict.qrc
 
 win32 {
     RC_ICONS = $$PWD/src/icons/lexicon.ico

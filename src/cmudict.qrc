@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file>cmudict/cmudict.dict</file>
+        <file>cmudict/LICENSE</file>
+    </qresource>
+</RCC>

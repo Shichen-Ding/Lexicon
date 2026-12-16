@@ -247,6 +247,7 @@ ApplicationWindow {
             }
 
             WordCard {
+                modelSettings: notebook.modelSettings
                 pronunciationActive: linkedWordDrawer.visible
                 sentenceEditors: sharedSentenceEditors
                 Layout.fillWidth: true

@@ -59,7 +59,7 @@ void appendSenses(const QJsonArray &array, QVariantList *senses)
     }
 }
 
-QStringList pronunciations(const QJsonObject &entry)
+QStringList pronunciations(const QJsonObject &entry, QVariantMap &regions)
 {
     QStringList out;
     for (const QJsonValue &value : entry.value("pronunciations").toArray()) {
@@ -70,8 +70,17 @@ QStringList pronunciations(const QJsonObject &entry)
         // composition; normalize so it isn't shown twice.
         const QString text = pronunciation.value("text").toString().trimmed().normalized(QString::NormalizationForm_C);
         // A trailing dash marks a prefix ("/hə-/"), which reads like a typo.
-        if (!text.isEmpty() && !text.endsWith('-'))
+        if (!text.isEmpty() && !text.endsWith('-')) {
             out << text;
+            for (const auto &tag : strings(pronunciation.value("tags"))) {
+                if (tag == "General American" || tag == "US" || tag == "American English")
+                    regions.insert(text, "US");
+                else if (tag == "Received Pronunciation" || tag == "UK" || tag == "British English")
+                    regions.insert(text, "UK");
+                else if (tag == "Australia" || tag == "Canada" || tag == "New Zealand" || tag == "Ireland")
+                    regions.insert(text, tag);
+            }
+        }
     }
     out.removeDuplicates();
     return out;
@@ -94,7 +103,9 @@ QVariantList parseWiktionary(const QByteArray &body)
 
         QVariantMap out;
         out["partOfSpeech"] = entry.value("partOfSpeech").toString();
-        out["pronunciations"] = pronunciations(entry);
+        QVariantMap regions;
+        out["pronunciations"] = pronunciations(entry, regions);
+        out["pronunciationRegions"] = regions;
         out["forms"] = wordsOf(entry.value("forms"));
         out["senses"] = senses;
         out["synonyms"] = strings(entry.value("synonyms"));
@@ -112,13 +123,20 @@ QVariantList parseFreeDictionary(const QByteArray &body)
         const QJsonObject item = value.toObject();
 
         QStringList pronunciations;
+        QVariantMap regions;
         const QString phonetic = item.value("phonetic").toString().trimmed();
         if (!phonetic.isEmpty())
             pronunciations << phonetic;
         for (const QJsonValue &p : item.value("phonetics").toArray()) {
             const QString text = p.toObject().value("text").toString().trimmed();
-            if (!text.isEmpty())
+            if (!text.isEmpty()) {
                 pronunciations << text;
+                const auto audio = QUrl(p.toObject().value("audio").toString()).fileName().toLower();
+                for (const auto &region : {"us", "uk", "au", "ca"}) {
+                    if (audio.endsWith(QString("-") + region + ".mp3"))
+                        regions.insert(text, QString::fromLatin1(region).toUpper());
+                }
+            }
         }
         pronunciations.removeDuplicates();
 
@@ -147,6 +165,7 @@ QVariantList parseFreeDictionary(const QByteArray &body)
             QVariantMap out;
             out["partOfSpeech"] = meaning.value("partOfSpeech").toString();
             out["pronunciations"] = pronunciations;
+            out["pronunciationRegions"] = regions;
             out["forms"] = QStringList{};
             out["senses"] = senses;
             out["synonyms"] = synonyms;
@@ -200,6 +219,7 @@ QVariantList parseCambridge(const QString &word, const QByteArray &body)
     QVariantList entries;
     for (const auto &part : parts) {
         QStringList ipa;
+        QVariantMap regions;
         for (const auto &value : pronunciation) {
             const auto sound = value.toObject();
             const auto labels = sound.value("pos").toString().split(',');
@@ -208,11 +228,15 @@ QVariantList parseCambridge(const QString &word, const QByteArray &body)
                 }))
                 continue;
             const auto text = sound.value("pron").toString().trimmed();
-            if (!text.isEmpty())
+            if (!text.isEmpty()) {
                 ipa << text;
+                const auto region = sound.value("lang").toString().toUpper();
+                if (region == "US" || region == "UK")
+                    regions.insert(text, region);
+            }
         }
         ipa.removeDuplicates();
-        entries << QVariantMap{{"partOfSpeech", part}, {"pronunciations", ipa},
+        entries << QVariantMap{{"partOfSpeech", part}, {"pronunciations", ipa}, {"pronunciationRegions", regions},
                                {"forms", part == parts.constFirst() ? forms : QStringList{}},
                                {"senses", senses.value(part)}, {"synonyms", QStringList{}},
                                {"antonyms", QStringList{}}};

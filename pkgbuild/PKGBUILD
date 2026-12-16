@@ -20,6 +20,7 @@ package() {
   cd "$startdir/.."
   install -Dm755 build/lexicon "$pkgdir/usr/bin/lexicon"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 src/cmudict/LICENSE "$pkgdir/usr/share/licenses/$pkgname/CMUdict-LICENSE"
   install -Dm644 "$startdir/lexicon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/lexicon.svg"
   install -Dm644 "$startdir/lexicon.desktop" "$pkgdir/usr/share/applications/lexicon.desktop"
 }

@@ -780,6 +780,20 @@ Column {
                             color: backend.fontSizePercent === 100 ? theme.accent : "#9898a2"
                         }
 
+                        Label {
+                            Layout.topMargin: 8
+                            text: qsTr("Pronunciation")
+                        }
+
+                        Dropdown {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Accessible.name: qsTr("Pronunciation")
+                            model: [qsTr("IPA"), qsTr("Simplified"), qsTr("Both")]
+                            currentIndex: backend.pronunciationFormat
+                            onActivated: backend.pronunciationFormat = currentIndex
+                        }
+
                         Switch {
                             objectName: "animationsSwitch"
                             ClickCursor {}
@@ -1477,6 +1491,7 @@ Column {
         }
 
         WordCard {
+            modelSettings: notebook.modelSettings
             visible: notebook.entry !== null
             radius: Window.window.searchRadius
             stripRadius: radius

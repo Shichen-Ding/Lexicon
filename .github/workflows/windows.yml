@@ -51,6 +51,7 @@ jobs:
           mkdir package
           copy release\lexicon.exe package\lexicon.exe || exit /b 1
           copy ..\LICENSE package\LICENSE || exit /b 1
+          copy ..\src\cmudict\LICENSE package\CMUdict-LICENSE.txt || exit /b 1
           windeployqt --release --compiler-runtime --qmldir ..\src package\lexicon.exe || exit /b 1
 
       - name: Bundle GitHub sign-in helper

@@ -90,13 +90,12 @@ Column {
             word: root.visible ? root.word : ""
         }
 
-        Text {
+        PronunciationText {
             width: parent.width
-            visible: text.length > 0
-            text: root.pronunciations.slice(0, 3).join("   ·   ")
-            color: root.hint
-            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-            wrapMode: Text.Wrap
+            word: root.entries.length ? root.word : ""
+            preferred: root.pronunciations
+            ink: root.hint
+            modelSettings: root.modelSettings
         }
 
         Text {

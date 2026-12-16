@@ -12,6 +12,7 @@
         <file>SelectableDefinition.qml</file>
         <file>SettingsScrollHint.qml</file>
         <file>WordCard.qml</file>
+        <file>PronunciationText.qml</file>
         <file>WordTransition.qml</file>
         <file>SlidingSelection.qml</file>
         <file>NavigationBackground.qml</file>
