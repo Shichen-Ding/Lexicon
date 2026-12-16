@@ -263,23 +263,11 @@ Column {
             Layout.fillWidth: true
             spacing: 4
             Label {
-                Layout.maximumWidth: Math.max(1, parent.width - picker.width - lookup.width - 2 * parent.spacing)
+                Layout.maximumWidth: Math.max(1, parent.width - lookup.width - parent.spacing)
                 text: practice.word
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
-            }
-            ActionIcon {
-                id: picker
-                glyph: "list"
-                text: qsTr("Choose a Wordbook word")
-                enabled: !practice.pending
-                checkable: true
-                onClicked: {
-                    query.clear()
-                    if (checked)
-                        query.forceActiveFocus()
-                }
             }
             ActionIcon {
                 id: lookup
@@ -307,40 +295,6 @@ Column {
                 text: checked ? qsTr("Hide sentences") : qsTr("My sentences")
             }
         }
-    }
-
-    Column {
-        visible: picker.checked && practice.available
-        width: parent.width
-        spacing: 4
-        WordSearchField {
-            id: query
-            width: parent.width
-            neutralBorder: true
-            prompt: qsTr("Find a Wordbook word")
-            onAccepted: if (matches.currentItem) matches.currentItem.click()
-            Keys.onDownPressed: matches.incrementCurrentIndex()
-            Keys.onUpPressed: matches.decrementCurrentIndex()
-            Keys.onEscapePressed: picker.checked = false
-        }
-        ListView {
-            id: matches
-            width: parent.width
-            height: Math.min(180, contentHeight)
-            clip: true
-            model: visible ? backend.notebook.filter(item =>
-                item.word.toLowerCase().includes(query.text.trim().toLowerCase())) : []
-            delegate: ItemDelegate {
-                required property var modelData
-                width: matches.width
-                text: modelData.word
-                highlighted: ListView.isCurrentItem
-                onClicked: practice.choose(modelData.word, true)
-                ClickCursor {}
-            }
-            ScrollBar.vertical: ScrollBar {}
-        }
-        Note { visible: !matches.count; text: qsTr("No matching words.") }
     }
 
     Note {
@@ -415,13 +369,29 @@ Column {
                 draft.forceActiveFocus()
             }
         }
-        PracticeAction {
-            icon.source: "qrc:/icons/shuffle.svg"
-            text: qsTr("Random word")
-            flat: true
-            visible: backend.notebook.length > 1
-            enabled: !practice.pending
-            onClicked: practice.next()
+        Row {
+            spacing: 8
+            PracticeAction {
+                icon.source: "qrc:/icons/shuffle.svg"
+                text: qsTr("Random word")
+                flat: true
+                visible: backend.notebook.length > 1
+                enabled: !practice.pending
+                onClicked: practice.next()
+            }
+            PracticeAction {
+                id: picker
+                flat: true
+                icon.source: "qrc:/icons/list.svg"
+                text: qsTr("Choose word")
+                enabled: !practice.pending
+                checkable: true
+                onClicked: {
+                    query.clear()
+                    if (checked)
+                        query.forceActiveFocus()
+                }
+            }
         }
         PracticeAction {
             id: past
@@ -431,6 +401,40 @@ Column {
             icon.source: "qrc:/icons/history.svg"
             text: qsTr("History (%1)").arg(practice.history.length)
         }
+    }
+
+    Column {
+        visible: picker.checked && practice.available
+        width: parent.width
+        spacing: 4
+        WordSearchField {
+            id: query
+            width: parent.width
+            neutralBorder: true
+            prompt: qsTr("Find a Wordbook word")
+            onAccepted: if (matches.currentItem) matches.currentItem.click()
+            Keys.onDownPressed: matches.incrementCurrentIndex()
+            Keys.onUpPressed: matches.decrementCurrentIndex()
+            Keys.onEscapePressed: picker.checked = false
+        }
+        ListView {
+            id: matches
+            width: parent.width
+            height: Math.min(180, contentHeight)
+            clip: true
+            model: visible ? backend.notebook.filter(item =>
+                item.word.toLowerCase().includes(query.text.trim().toLowerCase())) : []
+            delegate: ItemDelegate {
+                required property var modelData
+                width: matches.width
+                text: modelData.word
+                highlighted: ListView.isCurrentItem
+                onClicked: practice.choose(modelData.word, true)
+                ClickCursor {}
+            }
+            ScrollBar.vertical: ScrollBar {}
+        }
+        Note { visible: !matches.count; text: qsTr("No matching words.") }
     }
 
     Note {
