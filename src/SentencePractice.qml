@@ -103,6 +103,44 @@ Column {
         }
     }
 
+    function escaped(value) {
+        return value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;").replace(/\n/g, "<br>")
+    }
+
+    function comparison(edit) {
+        // Align words and punctuation so shared context stays neutral.
+        const tokens = /[\w’']+|\s+|[^\w\s]/g
+        const before = edit.original.match(tokens) ?? []
+        const after = edit.replacement.match(tokens) ?? []
+        const removed = token => '<font color="#ff939b"><s>' + escaped(token) + '</s></font>'
+        const added = token => '<font color="#91d9a4">' + escaped(token) + '</font>'
+        if (before.length * after.length > 10000)
+            return removed(edit.original) + "  →  " + added(edit.replacement)
+
+        // Longest common subsequence, bounded for unusually long model replies.
+        const lengths = Array.from({ length: before.length + 1 }, () => new Array(after.length + 1).fill(0))
+        for (let i = before.length - 1; i >= 0; --i) {
+            for (let j = after.length - 1; j >= 0; --j) {
+                lengths[i][j] = before[i] === after[j] ? 1 + lengths[i+1][j+1]
+                    : Math.max(lengths[i+1][j], lengths[i][j+1])
+            }
+        }
+        let left = "", right = ""
+        let i = 0, j = 0
+        while (i < before.length || j < after.length) {
+            if (before[i] === after[j]) {
+                left += escaped(before[i++])
+                right += escaped(after[j++])
+            } else if (j === after.length || (i < before.length && lengths[i+1][j] >= lengths[i][j+1])) {
+                left += removed(before[i++])
+            } else {
+                right += added(after[j++])
+            }
+        }
+        return left + "  →  " + right
+    }
+
     component Note: Label {
         width: parent.width
         textFormat: Text.PlainText
@@ -169,7 +207,8 @@ Column {
                     spacing: 4
                     Note {
                         Layout.fillWidth: true
-                        text: change.modelData.original + "  →  " + change.modelData.replacement
+                        textFormat: Text.StyledText
+                        text: practice.comparison(change.modelData)
                         color: change.used ? theme.accent : Window.window.textPrimary
                     }
                     Button {
@@ -343,7 +382,7 @@ Column {
         spacing: 8
         PracticeAction {
             id: submit
-            icon.source: "qrc:/icons/check.svg"
+            icon.source: "qrc:/icons/spell-check.svg"
             highlighted: enabled
             text: practice.pending ? qsTr("Checking…") : practice.error ? qsTr("Retry") : qsTr("Check")
             enabled: !practice.pending && !practice.modelSettings.busy && !practice.reviewed
@@ -420,11 +459,6 @@ Column {
                 linkColor: "#91d9a4"
                 textFormat: Text.StyledText
 
-                function escaped(value) {
-                    return value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
-                        .replace(/>/g, "&gt;").replace(/\n/g, "<br>")
-                }
-
                 text: {
                     const source = modelData.sentence
                     const edits = modelData.edits ?? []
@@ -434,12 +468,12 @@ Column {
                     const indices = edits.map((_, i) => i).sort((a, b) => edits[a].start - edits[b].start)
                     for (const index of indices) {
                         const edit = edits[index]
-                        html += escaped(source.slice(cursor, edit.start))
-                            + '<font color="#ff939b"><s>' + escaped(edit.original) + '</s></font> '
-                            + '<a href="' + index + '">' + escaped(edit.replacement) + '</a>'
+                        html += practice.escaped(source.slice(cursor, edit.start))
+                            + '<font color="#ff939b"><s>' + practice.escaped(edit.original) + '</s></font> '
+                            + '<a href="' + index + '">' + practice.escaped(edit.replacement) + '</a>'
                         cursor = edit.start + edit.original.length
                     }
-                    return html + escaped(source.slice(cursor))
+                    return html + practice.escaped(source.slice(cursor))
                 }
                 onLinkActivated: link => expanded = expanded === Number(link) ? -1 : Number(link)
                 HoverHandler { cursorShape: sentence.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
