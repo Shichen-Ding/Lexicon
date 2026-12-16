@@ -766,6 +766,46 @@ esac
     }
 #endif
 
+    void githubSyncHandlesLargeNotebookByBlobId()
+    {
+        QTemporaryDir cloud, local, other;
+        QVERIFY(cloud.isValid() && local.isValid() && other.isValid());
+        const auto gh = cloud.filePath("gh");
+        QVERIFY(QFile::copy(QFINDTESTDATA("fake-gh.sh"), gh));
+        QVERIFY(QFile::setPermissions(gh, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto originalPath = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", originalPath); });
+        QVERIFY(qputenv("PATH", QFile::encodeName(cloud.path()) + ':' + originalPath));
+        write(cloud.filePath("session"), "");
+        Backend first(local.path());
+        QVERIFY(first.saveSentence("large", "adjective", "Big", QString(1100000, 'x')));
+        first.syncWithGitHub();
+        const QString synced = "Notebook synced with GitHub.";
+        QTRY_COMPARE_WITH_TIMEOUT(first.githubSyncStatus(), synced, 15000);
+        QFile uploaded(cloud.filePath("notebook"));
+        QVERIFY(uploaded.open(QIODevice::ReadOnly));
+        auto blob = QJsonDocument::fromJson(uploaded.readAll()).object();
+        uploaded.close();
+        const auto data = QByteArray::fromBase64(blob.value("content").toString().toLatin1());
+        QVERIFY(data.size() > 1024 * 1024);
+        QCOMPARE(data, QJsonDocument::fromJson(data).toJson(QJsonDocument::Compact));
+        const QString sha(40, 'a');
+        blob.insert("sha", sha);
+        write(uploaded.fileName(), QJsonDocument(blob).toJson());
+        write(cloud.filePath("blob-id"), sha.toLatin1());
+        const QJsonObject metadata{{"sha", sha}, {"encoding", "none"}, {"size", data.size()}};
+        write(cloud.filePath("large-metadata"), QJsonDocument(metadata).toJson());
+        Backend second(other.path());
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        QCOMPARE(second.notebook(), first.notebook());
+        blob.insert("sha", QString(40, 'b'));
+        write(uploaded.fileName(), QJsonDocument(blob).toJson());
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), QString("The GitHub notebook is invalid or incomplete."));
+        QCOMPARE(second.notebook(), first.notebook());
+    }
+
     void githubSyncRestoresRemoteEditsAndProtectsConflicts()
     {
         QTemporaryDir cloud;

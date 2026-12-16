@@ -40,8 +40,16 @@ case "$*" in
         printf '{"sha":"%s","content":"%s","encoding":"base64"}\n' "$sha" "$content" > recent-lookups.json
         echo '{}'
         ;;
-    'api --hostname github.com repos/tester/lexicon-notebook/contents/notebook.json')
+    'api --hostname github.com -H Accept: application/vnd.github.object+json repos/tester/lexicon-notebook/contents/notebook.json')
         test -f notebook || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+        if test -f large-metadata; then
+            cat large-metadata
+        else
+            cat notebook
+        fi
+        ;;
+    'api --hostname github.com repos/tester/lexicon-notebook/git/blobs/'*)
+        test "${4##*/}" = "$(cat blob-id)" || exit 3
         cat notebook
         ;;
     'api --hostname github.com --method PUT repos/tester/lexicon-notebook/contents/notebook.json --input -')

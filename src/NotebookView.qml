@@ -821,7 +821,7 @@ Column {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: qsTr("Hold and drag a sidebar icon to move it or drop it on the trash can to hide it.")
+                            text: qsTr("Drag a sidebar icon to move it or drop it on the trash can to hide it.")
                             color: notebook.Window.window?.textSecondary ?? "#9898a2"
                             wrapMode: Text.Wrap
                             font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)

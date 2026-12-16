@@ -33,7 +33,7 @@ Dictionary lookups and suggestions use online services. Your Wordbook is stored 
 
 Open **Practice** for **Sentence Writing** or **Essay Writing**. Your previous exercises and drafts are available there. **My usage** is in Sentence Writing. **Notepad** is for free writing.
 
-Hold a sidebar icon and drag it up or down to reorder it. Drop it on the red trash can to hide the shortcut while keeping your data. Press Escape to cancel, or select **Undo** after hiding. Restore shortcuts or reset the sidebar under **Settings → Appearance → Sidebar**.
+Drag a sidebar icon up or down to reorder it. Drop it on the red trash can to hide the shortcut while keeping your data. Press Escape to cancel, or select **Undo** after hiding. Restore shortcuts or reset the sidebar under **Settings → Appearance → Sidebar**.
 
 ### Pronunciation on desktop (source build)
 
@@ -66,8 +66,7 @@ Lexicon syncs your Wordbook and recent lookups at startup, after local notebook 
 **Sync now** checks immediately. If the same word was edited or deleted on both
 devices, choose which version to keep. Offline changes stay local until sync can
 reach GitHub. **Disconnect** stops sync on that device and preserves the notebook and GitHub CLI session.
-GitHub retains previous snapshots in the repository's commit history. Notebook files
-up to 1 MiB can be synced.
+GitHub retains previous snapshots in the repository's commit history. Source builds use compact JSON and support notebooks up to 100 MiB. Update all devices before syncing notebooks over 1 MiB.
 
 You can also move notebook data manually under **Settings → Data** using **Export wordbook** and **Import wordbook**.
 

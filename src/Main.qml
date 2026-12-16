@@ -569,21 +569,31 @@ ApplicationWindow {
                             preventStealing: true
                             pressAndHoldInterval: 400
                             cursorShape: railButton.moving ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                            onClicked: railButton.click()
-                            onPressAndHold: mouse => {
-                                if (navigationRail.dragging || railPages.count < 2)
+                            property real pressY: 0
+                            property bool dragged: false
+                            onPressed: mouse => {
+                                pressY = mouse.y
+                                dragged = false
+                            }
+                            onClicked: if (!dragged) railButton.click()
+                            function beginDrag(mouse) {
+                                if (dragged || navigationRail.dragging || railPages.count < 2)
                                     return
+                                dragged = true
                                 const point = mapToItem(navigationRail, mouse.x, mouse.y)
                                 navigationTooltip.suppress()
                                 undoTimer.stop()
                                 railButton.forceActiveFocus(Qt.MouseFocusReason)
-                                navigationRail.grabOffset = mouse.y
+                                navigationRail.grabOffset = pressY
                                 navigationRail.pointerY = point.y
                                 navigationRail.sourceIndex = railButton.index
                                 navigationRail.updateDrag(point)
                             }
+                            onPressAndHold: mouse => beginDrag(mouse)
                             onPositionChanged: mouse => {
-                                if (railButton.moving)
+                                if (pressed && !dragged && Math.abs(mouse.y - pressY) >= 6)
+                                    beginDrag(mouse)
+                                else if (railButton.moving)
                                     navigationRail.updateDrag(mapToItem(navigationRail, mouse.x, mouse.y))
                             }
                             onReleased: mouse => {

@@ -23,6 +23,7 @@
 #endif
 
 namespace {
+constexpr qsizetype maxNotebookBytes = 100 * 1024 * 1024;
 const QString repositoryName = QStringLiteral("lexicon-notebook");
 
 QJsonObject indexNotebook(const QJsonArray &entries)
@@ -790,7 +791,7 @@ void Backend::useGitHubRepository(const QString &owner, const QJsonObject &repo)
 
 void Backend::downloadGitHubNotebook(const QString &endpoint, const QString &historyError)
 {
-    runGitHub({"api", "--hostname", "github.com", endpoint},
+    runGitHub({"api", "--hostname", "github.com", "-H", "Accept: application/vnd.github.object+json", endpoint},
               [this, endpoint, historyError](bool ok, int status, const QJsonObject &file) {
         if (!ok) {
             if (status == 404 && !m_syncState.value("hasRemote").toBool())
@@ -800,17 +801,46 @@ void Backend::downloadGitHubNotebook(const QString &endpoint, const QString &his
             return;
         }
         const QString sha = file.value("sha").toString();
-        auto encoded = file.value("content").toString().toLatin1();
-        encoded.replace("\n", "");
-        const auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
-        const auto document = QJsonDocument::fromJson(decoded.decoded);
-        if (sha.isEmpty() || file.value("encoding").toString() != "base64" || !decoded
-            || !document.isArray() || !validNotebook(document.array().toVariantList())
-            || indexNotebook(document.array()).size() != document.array().size()) {
-            finishGitHubSync(tr("The GitHub notebook is invalid or too large to sync."));
+        const auto size = file.value("size").toInteger(-1);
+        if (size > maxNotebookBytes) {
+            finishGitHubSync(tr("The GitHub notebook exceeds 100 MiB."));
             return;
         }
-        syncGitHubNotebook(endpoint, document.array(), sha, historyError);
+        const auto consume = [this, endpoint, historyError, sha, size](const QJsonObject &payload) {
+            auto encoded = payload.value("content").toString().toLatin1();
+            encoded.replace("\n", "");
+            const auto decoded = QByteArray::fromBase64Encoding(encoded, QByteArray::AbortOnBase64DecodingErrors);
+            const auto document = QJsonDocument::fromJson(decoded.decoded);
+            if (sha.isEmpty() || payload.value("sha").toString() != sha
+                || payload.value("encoding").toString() != "base64" || !decoded
+                || (size >= 0 && decoded.decoded.size() != size)
+                || !document.isArray() || !validNotebook(document.array().toVariantList())
+                || indexNotebook(document.array()).size() != document.array().size()) {
+                finishGitHubSync(tr("The GitHub notebook is invalid or incomplete."));
+                return;
+            }
+            syncGitHubNotebook(endpoint, document.array(), sha, historyError);
+        };
+
+        // The Contents API omits data above 1 MiB. Fetch the exact blob so a
+        // concurrent change still causes the conditional PUT to fail safely.
+        if (file.value("encoding").toString() == "none") {
+            static const QRegularExpression blobId("^[0-9a-f]{40}$");
+            if (!blobId.match(sha).hasMatch() || size < 0) {
+                finishGitHubSync(tr("Invalid GitHub notebook metadata."));
+                return;
+            }
+            const auto repo = endpoint.left(endpoint.lastIndexOf("/contents/"));
+            runGitHub({"api", "--hostname", "github.com", repo + "/git/blobs/" + sha},
+                      [this, consume](bool downloaded, int, const QJsonObject &blob) {
+                if (downloaded)
+                    consume(blob);
+                else
+                    finishGitHubSync(tr("Could not download the GitHub notebook."));
+            });
+            return;
+        }
+        consume(file);
     });
 }
 
@@ -892,9 +922,9 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
         finishGitHubSync(synced);
         return;
     }
-    const auto data = QJsonDocument(merged).toJson();
-    if (data.size() > 1024 * 1024) {
-        finishGitHubSync(tr("The notebook is too large for GitHub sync."));
+    const auto data = QJsonDocument(merged).toJson(QJsonDocument::Compact);
+    if (data.size() > maxNotebookBytes) {
+        finishGitHubSync(tr("The notebook exceeds the 100 MiB GitHub sync limit."));
         return;
     }
     QJsonObject input{{"message", "Sync Lexicon notebook"}, {"content", QString::fromLatin1(data.toBase64())}};
