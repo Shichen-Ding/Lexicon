@@ -180,7 +180,7 @@ Column {
         spacing: 8
         Repeater {
             model: [
-                { title: qsTr("Word use"), body: attempt?.usage },
+                { title: qsTr("Word use"), body: feedback.interactive ? attempt?.usage : "" },
                 { title: qsTr("Correction"), body: attempt?.correction },
                 { title: qsTr("Optional"), body: attempt?.optional },
                 { title: qsTr("Suggested revision"), body: attempt?.revision }
