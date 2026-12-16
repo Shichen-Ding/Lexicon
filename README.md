@@ -15,7 +15,7 @@ When a plane **takes off** and a career **takes off**, the same phrase means two
 | Platform | Download | Install |
 | --- | --- | --- |
 | Windows x64 | [Desktop ZIP](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-Windows-x64.zip) | Extract the entire archive and run `lexicon.exe`. |
-| Arch Linux / Omarchy x86-64 | [v0.1.12 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.12/lexicon-0.1.12-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.1.12-1-x86_64.pkg.tar.zst` in the download directory. |
+| Arch Linux / Omarchy x86-64 | [v0.1.13 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.13/lexicon-0.1.13-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.1.13-1-x86_64.pkg.tar.zst` in the download directory. |
 | Android | [Experimental APK from v0.1.10](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Download the APK on your device and open it to install. |
 
 ## What you can do on desktop
@@ -29,16 +29,18 @@ When a plane **takes off** and a career **takes off**, the same phrase means two
 
 Dictionary lookups and suggestions use online services. Your Wordbook is stored locally. GitHub sync and AI are optional. To use AI features, configure DeepSeek or a custom provider under **Settings → AI Model**. Text you submit for analysis or writing feedback goes to that provider.
 
-### New on main since desktop v0.1.12
+### New in desktop v0.1.13
 
-Each definition now has its own collapsible **My sentences** section. The first opens by default. Use **+** beside a heading to add another example. Word cards show rarity in a thin strip above the word, and Appearance offers seven softer accent presets plus System. These changes are available when you build from source.
+Open **Notepad → Sentences** to practise a Wordbook word from memory. Reveal a meaning or saved example when you need a hint. Check your sentence with your configured AI provider, try individual corrections and revisit attempts in History. Practice history stays on this device and does not count toward Gold.
+
+Each definition now has its own collapsible **My sentences** section. The first opens by default. Use **+** beside a heading to add another example. Word cards show rarity in a thin strip above the word, and Appearance offers seven softer accent presets plus System.
 
 ## Still in development
 
 The dictionary and Wordbook are the best places to start. Three areas are less mature and may change substantially.
 
 - **Wordmap** lets you group saved words into families. Creating and managing those groups is still a work in progress.
-- **Notepad writing guidance** is experimental. Free writing is available alongside Structured Writing, where a model proposes a topic, adapts questions to your draft and offers edits you can accept or undo. You can compare original and revised drafts. Guidance quality varies by model, and any IELTS band estimate is only a practice aid.
+- **Notepad writing guidance** is experimental. Free writing is available alongside Guided writing, where a model proposes a topic, adapts questions to your draft and offers edits you can accept or undo. You can compare original and revised drafts. Guidance quality varies by model, and any IELTS band estimate is only a practice aid.
 - **Android** is an early companion app with Dictionary, Wordbook and Calendar views. It trails the desktop release and lacks the full desktop feature set, including Wordmap and Notepad.
 
 ## Notebook sync
