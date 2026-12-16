@@ -37,7 +37,7 @@ Drag a sidebar icon up or down to reorder it. Drop it on the red trash can to hi
 
 ### Pronunciation on desktop (source build)
 
-Choose **Settings → Appearance → Pronunciation** for IPA (default), Simplified or Both. Capital letters mark primary stress in simplified spellings, which approximate English sounds. Existing cards use cached dictionary IPA first. If a sound cannot be converted reliably, the original IPA remains visible.
+Choose **Settings → Dictionaries → Pronunciation** for IPA (default), Simplified or Both. Capital letters mark primary stress in simplified spellings, which approximate English sounds. Existing cards use cached dictionary IPA first. If a sound cannot be converted reliably, the original IPA remains visible.
 
 Offline US pronunciations use [CMUdict](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690) ([license](src/cmudict/LICENSE)). “US · by word” combines individual dictionary readings, so connected speech or a different sense may sound different. Missing readings can use enabled dictionary services. If those fail, **Estimate pronunciation with AI** sends the headword to your configured provider only when clicked. Estimates are labeled and cached separately.
 
@@ -57,7 +57,7 @@ The dictionary and Wordbook are the best places to start. Three areas are less m
 
 ## Notebook sync
 
-Install GitHub CLI (`github-cli` on Arch), then open **Settings → Sync → Connect GitHub** and choose **Sign in with GitHub**.
+Install GitHub CLI (`github-cli` on Arch), then open **Settings → Data & Sync → Connect GitHub** and choose **Sign in with GitHub**.
 Lexicon uses the active GitHub CLI account or prompts you to open GitHub for browser sign-in.
 It creates a private `lexicon-notebook` repository in that account if needed. Connect
 on each device with the same account to download the notebook automatically.
@@ -74,7 +74,7 @@ The notebook format is unchanged, so devices can use either method.
 
 GitHub retains previous snapshots in the repository's commit history. Source builds use compact JSON and support notebooks up to 100 MiB. Update all devices before syncing notebooks over 1 MiB.
 
-You can also move notebook data manually under **Settings → Data** using **Export wordbook** and **Import wordbook**.
+You can also move notebook data manually under **Settings → Data & Sync** using **Export wordbook** and **Import wordbook**.
 
 ## Shortcuts
 

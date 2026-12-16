@@ -56,22 +56,11 @@ Column {
                     sourceSize: Qt.size(22, 22)
                     color: theme.accent
                 }
-                ColumnLayout {
+                Label {
                     Layout.fillWidth: true
-                    spacing: 5
-                    Label {
-                        Layout.fillWidth: true
-                        text: option.modelData.title
-                        font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
-                        wrapMode: Text.Wrap
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: option.modelData.description
-                        color: Window.window.textSecondary
-                        font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
-                        wrapMode: Text.Wrap
-                    }
+                    text: option.modelData.title
+                    font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+                    wrapMode: Text.Wrap
                 }
                 ControlsImpl.IconImage {
                     source: "qrc:/icons/chevron-right.svg"

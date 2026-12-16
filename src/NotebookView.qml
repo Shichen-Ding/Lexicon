@@ -397,8 +397,7 @@ Column {
 
         property int section: 0
         readonly property var sections: [
-            { label: qsTr("Sync"), title: qsTr("GitHub sync"), icon: "cloud" },
-            { label: qsTr("Data"), icon: "folder" },
+            { label: qsTr("Data & Sync"), icon: "cloud" },
             { label: qsTr("Shortcuts"), icon: "keyboard" },
             { label: qsTr("Appearance"), icon: "palette" },
             { label: qsTr("AI Model"), title: qsTr("Model settings"), icon: "robot" },
@@ -442,7 +441,7 @@ Column {
                             required property int index
                             required property var modelData
                             width: parent.width
-                            text: modelData.label
+                            text: modelData.label.replace(/&/g, "&&")
                             icon.source: modelData.icon ? "qrc:/icons/" + modelData.icon + ".svg" : ""
                             icon.color: selected ? settingsDialog.navigationAccent : theme.tintedGray("#b8b8c4", theme.accent)
                             Material.foreground: settingsItem.labelColor
@@ -576,13 +575,9 @@ Column {
                             enabled: !backend.githubSyncBusy
                             onClicked: backend.resolveGitHubConflict(false)
                         }
-                    }
-
-                    ColumnLayout {
-                        visible: settingsDialog.section === 1
-                        Layout.fillWidth: true
 
                         Button {
+                            Layout.topMargin: 12
                             ClickCursor {}
                             text: qsTr("Import wordbook")
                             onClicked: importDialog.open()
@@ -606,13 +601,13 @@ Column {
                     ModelSettings {
                         id: modelSettings
                         Layout.fillWidth: true
-                        visible: settingsDialog.section === 4
-                        onSetupRequested: notebook.openSettings(4)
+                        visible: settingsDialog.section === 3
+                        onSetupRequested: notebook.openSettings(3)
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: settingsDialog.section === 5
+                        visible: settingsDialog.section === 4
 
                         SettingsCheckBox {
                             id: backgroundUpdates
@@ -661,7 +656,7 @@ Column {
                     }
 
                     ColumnLayout {
-                        visible: settingsDialog.section === 6
+                        visible: settingsDialog.section === 5
                         Layout.fillWidth: true
                         spacing: 2
 
@@ -676,15 +671,29 @@ Column {
                                 onToggled: backend.setDictionaryEnabled(modelData.id, checked)
                             }
                         }
+
+                        Label {
+                            Layout.topMargin: 8
+                            text: qsTr("Pronunciation")
+                        }
+
+                        Dropdown {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Accessible.name: qsTr("Pronunciation")
+                            model: [qsTr("IPA"), qsTr("Simplified"), qsTr("Both")]
+                            currentIndex: backend.pronunciationFormat
+                            onActivated: backend.pronunciationFormat = currentIndex
+                        }
                     }
 
                     ShortcutSettings {
                         Layout.fillWidth: true
-                        visible: settingsDialog.section === 2
+                        visible: settingsDialog.section === 1
                     }
 
                     ColumnLayout {
-                        visible: settingsDialog.section === 3
+                        visible: settingsDialog.section === 2
                         Layout.fillWidth: true
 
                         Label {
@@ -781,20 +790,6 @@ Column {
                             color: backend.fontSizePercent === 100 ? theme.accent : "#9898a2"
                         }
 
-                        Label {
-                            Layout.topMargin: 8
-                            text: qsTr("Pronunciation")
-                        }
-
-                        Dropdown {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Accessible.name: qsTr("Pronunciation")
-                            model: [qsTr("IPA"), qsTr("Simplified"), qsTr("Both")]
-                            currentIndex: backend.pronunciationFormat
-                            onActivated: backend.pronunciationFormat = currentIndex
-                        }
-
                         Switch {
                             objectName: "animationsSwitch"
                             ClickCursor {}
@@ -818,13 +813,6 @@ Column {
                                 onClicked: notebook.navigationModel.reset()
                                 ClickCursor {}
                             }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Drag a sidebar icon to move it or drop it on the trash can to hide it.")
-                            color: notebook.Window.window?.textSecondary ?? "#9898a2"
-                            wrapMode: Text.Wrap
-                            font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                         }
                         Repeater {
                             model: notebook.navigationModel.ordered

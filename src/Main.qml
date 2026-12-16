@@ -407,7 +407,7 @@ ApplicationWindow {
             { action: "retry", run: () => backend.retry() },
             { action: "previousSuggestion", wordNavigation: true, run: () => notebook.stepWord(-1) },
             { action: "nextSuggestion", wordNavigation: true, run: () => notebook.stepWord(1) },
-            { action: "shortcuts", run: () => notebook.openSettings(2) },
+            { action: "shortcuts", run: () => notebook.openSettings(1) },
             { action: "quit", run: () => Qt.quit() },
             { action: "dictionary1", run: () => win.chooseSource(0) },
             { action: "dictionary2", run: () => win.chooseSource(1) },
