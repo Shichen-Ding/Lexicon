@@ -64,21 +64,28 @@ Column {
 
         TabButton {
             ClickCursor {}
-            width: Math.min(implicitWidth, notebookPage.width * 0.26)
+            width: implicitWidth
             text: qsTr("Sentences")
             font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
 
         TabButton {
             ClickCursor {}
-            width: Math.min(implicitWidth, notebookPage.width * 0.32)
+            width: implicitWidth
+            text: qsTr("My usage")
+            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
+        }
+
+        TabButton {
+            ClickCursor {}
+            width: implicitWidth
             text: qsTr("Free writing")
             font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
 
         TabButton {
             ClickCursor {}
-            width: Math.min(implicitWidth, notebookPage.width * 0.42)
+            width: implicitWidth
             text: qsTr("Guided writing")
             font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
         }
@@ -86,7 +93,7 @@ Column {
 
     Label {
         width: parent.width
-        visible: notebookPage.currentIndex === 1 && notebook.status.length > 0
+        visible: notebookPage.currentIndex === 2 && notebook.status.length > 0
         text: notebook.status
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -96,7 +103,7 @@ Column {
     Column {
         id: freeWriting
         width: parent.width
-        visible: notebookPage.currentIndex === 1
+        visible: notebookPage.currentIndex === 2
         spacing: 12
 
         WritingEditor {
@@ -167,7 +174,7 @@ Column {
     StructuredExercise {
         id: practice
         width: parent.width
-        visible: notebookPage.currentIndex === 2
+        visible: notebookPage.currentIndex === 3
         modelSettings: notebook.modelSettings
         onScrollRequested: (position) => notebook.scrollRequested(practice.y + position)
         onLookupRequested: (term) => notebook.lookupRequested(term)
@@ -178,5 +185,10 @@ Column {
         visible: notebookPage.currentIndex === 0
         modelSettings: notebook.modelSettings
         onLookupRequested: (term) => notebook.lookupRequested(term)
+    }
+
+    SentenceUsage {
+        width: parent.width
+        visible: notebookPage.currentIndex === 1
     }
 }

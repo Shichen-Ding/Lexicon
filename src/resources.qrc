@@ -75,6 +75,7 @@
         <file>ShortcutSettings.qml</file>
         <file>WritingNotebook.qml</file>
         <file>SentencePractice.qml</file>
+        <file>SentenceUsage.qml</file>
         <file>WritingEditor.qml</file>
         <file>ActivityCalendar.qml</file>
         <file>ModelSettings.qml</file>

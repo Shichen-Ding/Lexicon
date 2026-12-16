@@ -161,6 +161,7 @@ public:
     Q_INVOKABLE void cacheSentenceLinks(const QString &key, const QString &signature, const QString &text);
     bool refiningWriting() const { return m_writingReply != nullptr; }
     Q_INVOKABLE QString nextPracticeWord(const QStringList &skip) const;
+    Q_INVOKABLE QVariantList sentenceUsage();
     Q_INVOKABLE QVariantMap sentencePractice(const QString &word) const;
     Q_INVOKABLE void savePracticeDraft(const QString &word, const QString &draft, bool hinted, bool challenge);
     Q_INVOKABLE void checkPracticeSentence(const QString &word, const QString &endpoint,

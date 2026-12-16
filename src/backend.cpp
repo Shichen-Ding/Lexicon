@@ -1472,12 +1472,45 @@ QVariantMap Backend::sentencePractice(const QString &word) const
             {"history", m_writingSettings.value(key + "history").toList()}};
 }
 
+QVariantList Backend::sentenceUsage()
+{
+    // Read practice groups directly so older attempts survive removal from Wordbook.
+    QVariantList usage;
+    m_writingSettings.beginGroup("sentences");
+    const auto groups = m_writingSettings.childGroups();
+    m_writingSettings.endGroup();
+    for (const auto &group : groups) {
+        const auto key = "sentences/" + group + "/";
+        const auto fallback = QString::fromUtf8(QByteArray::fromHex(group.toLatin1()));
+        const auto word = m_writingSettings.value(key + "word", fallback).toString();
+        const auto history = m_writingSettings.value(key + "history").toList();
+        const auto draft = m_writingSettings.value(key + "draft").toString().trimmed();
+        if (!draft.isEmpty() && (history.isEmpty()
+            || history.first().toMap().value("sentence").toString().trimmed() != draft)) {
+            usage.append(QVariantMap{{"word", word}, {"sentence", draft}, {"draft", true},
+                {"time", m_writingSettings.value(key + "modified").toLongLong()}});
+        }
+        for (const auto &value : history) {
+            const auto attempt = value.toMap();
+            usage.append(QVariantMap{{"word", word}, {"sentence", attempt.value("sentence")},
+                {"time", attempt.value("time")}, {"revised", attempt.value("revised")}});
+        }
+    }
+    std::stable_sort(usage.begin(), usage.end(), [](const auto &a, const auto &b) {
+        return a.toMap().value("time").toLongLong() > b.toMap().value("time").toLongLong();
+    });
+    return usage;
+}
+
 void Backend::savePracticeDraft(const QString &word, const QString &draft, bool hinted, bool challenge)
 {
     if (word.isEmpty())
         return;
     const auto key = practiceKey(word);
     m_writingSettings.setValue("sentenceWord", word);
+    m_writingSettings.setValue(key + "word", word);
+    if (m_writingSettings.value(key + "draft").toString() != draft)
+        m_writingSettings.setValue(key + "modified", QDateTime::currentMSecsSinceEpoch());
     m_writingSettings.setValue(key + "draft", draft);
     m_writingSettings.setValue(key + "hinted", hinted);
     m_writingSettings.setValue(key + "challenge", challenge);

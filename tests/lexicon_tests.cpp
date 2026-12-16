@@ -1025,6 +1025,14 @@ esac
         Backend reopened(dir.path());
         const auto attempts = reopened.sentencePractice(word).value("history").toList();
         QCOMPARE(attempts.size(), 3);
+        QCOMPARE(reopened.sentenceUsage().size(), 3);
+        reopened.savePracticeDraft("gelid", "A gelid wind blew.", false, false);
+        const auto usage = reopened.sentenceUsage();
+        QCOMPARE(usage.size(), 4);
+        QCOMPARE(usage.first().toMap().value("word").toString(), QString("gelid"));
+        QVERIFY(usage.first().toMap().value("draft").toBool());
+        QVERIFY(usage.at(2).toMap().value("revised").toBool());
+        QCOMPARE(usage.last().toMap().value("sentence").toString(), draft);
         QCOMPARE(attempts.last().toMap().value("sentence").toString(), draft);
         QVERIFY(attempts.at(1).toMap().value("revised").toBool());
         QVERIFY(attempts.first().toMap().value("hinted").toBool());

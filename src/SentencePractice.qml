@@ -317,7 +317,7 @@ Column {
             HintButton {
                 id: sentences
                 visible: practice.examples.length > 0
-                text: checked ? qsTr("Hide sentences") : qsTr("My sentences")
+                text: checked ? qsTr("Hide sentences") : qsTr("Show sentences")
             }
         }
     }
