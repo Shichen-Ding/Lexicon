@@ -179,9 +179,37 @@ Column {
         }
 
         spacing: 8
+        Column {
+            width: parent.width
+            visible: feedback.interactive && !!feedback.attempt?.usage
+            spacing: 3
+            Note { text: qsTr("Word use"); color: theme.accent }
+            RowLayout {
+                width: parent.width
+                spacing: 6
+                FontMetrics { id: usageMetrics; font: usage.font }
+                Image {
+                    // The verdict covers the target word, edits cover the whole sentence.
+                    readonly property bool natural: feedback.attempt?.verdict === "natural"
+                        && !feedback.edits.length && !feedback.attempt.clarification
+                        && !feedback.attempt.correction && !feedback.attempt.optional && !feedback.attempt.revision
+                    source: natural ? "qrc:/icons/natural.svg" : "qrc:/icons/attention.svg"
+                    sourceSize: Qt.size(usage.font.pixelSize, usage.font.pixelSize)
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: Math.max(0, Math.round((usageMetrics.height - height) / 2))
+                    Accessible.role: Accessible.Graphic
+                    Accessible.name: natural ? qsTr("Natural") : qsTr("Needs review")
+                }
+                Note {
+                    id: usage
+                    Layout.fillWidth: true
+                    text: feedback.attempt?.usage ?? ""
+                    color: Window.window.textPrimary
+                }
+            }
+        }
         Repeater {
             model: [
-                { title: qsTr("Word use"), body: feedback.interactive ? attempt?.usage : "" },
                 { title: qsTr("Quick question"), body: feedback.interactive ? attempt?.clarification : "" },
                 { title: qsTr("Correction"), body: attempt?.correction },
                 { title: qsTr("Optional"), body: attempt?.optional },
