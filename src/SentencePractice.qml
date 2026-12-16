@@ -114,7 +114,8 @@ Column {
         const tokens = /[\w’']+|\s+|[^\w\s]/g
         const before = edit.original.match(tokens) ?? []
         const after = edit.replacement.match(tokens) ?? []
-        const removed = token => '<font color="#ff939b"><s>' + escaped(token) + '</s></font>'
+        const removed = token => edit.kind === "optional" ? escaped(token)
+            : '<font color="#ff939b"><s>' + escaped(token) + '</s></font>'
         const added = token => '<font color="#91d9a4">' + escaped(token) + '</font>'
         if (before.length * after.length > 10000)
             return removed(edit.original) + "  →  " + added(edit.replacement)
@@ -181,6 +182,7 @@ Column {
         Repeater {
             model: [
                 { title: qsTr("Word use"), body: feedback.interactive ? attempt?.usage : "" },
+                { title: qsTr("Quick question"), body: feedback.interactive ? attempt?.clarification : "" },
                 { title: qsTr("Correction"), body: attempt?.correction },
                 { title: qsTr("Optional"), body: attempt?.optional },
                 { title: qsTr("Suggested revision"), body: attempt?.revision }
@@ -209,7 +211,8 @@ Column {
                     Note {
                         Layout.fillWidth: true
                         textFormat: Text.StyledText
-                        text: practice.comparison(change.modelData)
+                        text: (change.modelData.kind === "optional" ? qsTr("Optional") + " · " : "")
+                            + practice.comparison(change.modelData)
                         color: change.used ? theme.accent : Window.window.textPrimary
                     }
                     Button {
@@ -486,8 +489,12 @@ Column {
                     for (const index of indices) {
                         const edit = edits[index]
                         html += practice.escaped(source.slice(cursor, edit.start))
-                            + '<font color="#ff939b"><s>' + practice.escaped(edit.original) + '</s></font> '
-                            + '<a href="' + index + '">' + practice.escaped(edit.replacement) + '</a>'
+                        if (edit.kind === "optional") {
+                            html += '<a href="' + index + '">' + practice.escaped(edit.original) + '</a>'
+                        } else {
+                            html += '<font color="#ff939b"><s>' + practice.escaped(edit.original) + '</s></font> '
+                                + '<a href="' + index + '">' + practice.escaped(edit.replacement) + '</a>'
+                        }
                         cursor = edit.start + edit.original.length
                     }
                     return html + practice.escaped(source.slice(cursor))
@@ -497,7 +504,9 @@ Column {
             }
             Note {
                 visible: sentence.expanded >= 0
-                text: modelData.edits?.[sentence.expanded]?.why ?? ""
+                readonly property var edit: modelData.edits?.[sentence.expanded]
+                text: edit?.kind === "optional" ? qsTr("Optional · %1 — %2").arg(edit.replacement).arg(edit.why)
+                    : edit?.why ?? ""
             }
             Feedback { width: parent.width; attempt: modelData }
         }

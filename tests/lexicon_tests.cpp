@@ -1006,13 +1006,18 @@ esac
         QCOMPARE(backend.sentencePractice(word).value("draft").toString(), draft);
         QVERIFY(backend.sentencePractice(word).value("history").toList().isEmpty());
         auto withEdits = feedback;
+        withEdits.insert("clarification", "Who was travelling?");
         withEdits.insert("edits", QJsonArray{
-            QJsonObject{{"original", "the trip"}, {"replacement", "her trip"}, {"why", "Clarify whose trip."}},
+            QJsonObject{{"original", "the trip"}, {"replacement", "her trip"}, {"why", "Clarify whose trip."}, {"kind", "optional"}},
             QJsonObject{{"original", "trip"}, {"replacement", "journey"}, {"why", "Overlaps."}},
             QJsonObject{{"original", "e"}, {"replacement", "a"}, {"why", "Ambiguous."}},
             QJsonObject{{"original", "absent"}, {"replacement", "x"}, {"why", "Not in draft."}}});
         check(withEdits, false);
-        const auto edits = backend.sentencePractice(word).value("history").toList().first().toMap().value("edits").toList();
+        const auto review = backend.sentencePractice(word).value("history").toList().first().toMap();
+        QCOMPARE(review.value("clarification").toString(), QString("Who was travelling?"));
+        QCOMPARE(review.value("verdict").toString(), QString("natural"));
+        const auto edits = review.value("edits").toList();
+        QCOMPARE(edits.first().toMap().value("kind").toString(), QString("optional"));
         QCOMPARE(edits.size(), 1);
         QCOMPARE(edits.first().toMap().value("start").toInt(), draft.indexOf("the trip"));
         backend.checkPracticeSentence(word, endpoint, "fixture", {});
