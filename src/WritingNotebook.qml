@@ -177,5 +177,6 @@ Column {
         width: parent.width
         visible: notebookPage.currentIndex === 0
         modelSettings: notebook.modelSettings
+        onLookupRequested: (term) => notebook.lookupRequested(term)
     }
 }

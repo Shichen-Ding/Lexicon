@@ -6,6 +6,7 @@ import "Typography.js" as Typography
 Column {
     id: practice
     required property ModelSettings modelSettings
+    signal lookupRequested(string term)
     spacing: 12
 
     property string word: ""
@@ -262,7 +263,7 @@ Column {
             Layout.fillWidth: true
             spacing: 4
             Label {
-                Layout.maximumWidth: Math.max(1, parent.width - picker.width - 4)
+                Layout.maximumWidth: Math.max(1, parent.width - picker.width - lookup.width - 2 * parent.spacing)
                 text: practice.word
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -270,7 +271,7 @@ Column {
             }
             ActionIcon {
                 id: picker
-                glyph: "search"
+                glyph: "list"
                 text: qsTr("Choose a Wordbook word")
                 enabled: !practice.pending
                 checkable: true
@@ -278,6 +279,17 @@ Column {
                     query.clear()
                     if (checked)
                         query.forceActiveFocus()
+                }
+            }
+            ActionIcon {
+                id: lookup
+                glyph: "search"
+                text: qsTr("Look up in Dictionary")
+                onClicked: {
+                    picker.checked = false
+                    practice.hinted = true
+                    practice.save()
+                    practice.lookupRequested(practice.word)
                 }
             }
             Item { Layout.fillWidth: true }
