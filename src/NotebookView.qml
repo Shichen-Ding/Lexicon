@@ -10,6 +10,7 @@ import "Typography.js" as Typography
 Column {
     id: notebook
     required property QtObject sentenceEditors
+    required property NavigationModel navigationModel
     property string selectedWord: ""
     property real viewportHeight: 0
     property int headingSearchGap: 16
@@ -802,6 +803,39 @@ Column {
                             Accessible.description: qsTr("Animate changes between words.")
                             checked: backend.animationsEnabled
                             onToggled: backend.animationsEnabled = checked
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 8
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Sidebar")
+                            }
+                            Button {
+                                flat: true
+                                text: qsTr("Reset sidebar")
+                                onClicked: notebook.navigationModel.reset()
+                                ClickCursor {}
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Hold and drag a sidebar icon to move it or drop it on the trash can to hide it.")
+                            color: notebook.Window.window?.textSecondary ?? "#9898a2"
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                        }
+                        Repeater {
+                            model: notebook.navigationModel.ordered
+                            SettingsCheckBox {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                checked: notebook.navigationModel.shown(modelData.page)
+                                enabled: !checked || notebook.navigationModel.visiblePages.length > 1
+                                onToggled: notebook.navigationModel.setVisible(modelData.page, checked)
+                            }
                         }
                     }
                 }

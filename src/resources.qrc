@@ -75,6 +75,10 @@
         <file alias="NotebookView.qml">NotebookView.qml</file>
         <file>ShortcutSettings.qml</file>
         <file>WritingNotebook.qml</file>
+        <file>Practice.qml</file>
+        <file>NavigationModel.qml</file>
+        <file>icons/practice.svg</file>
+        <file>icons/practice-filled.svg</file>
         <file>SentencePractice.qml</file>
         <file>SentenceUsage.qml</file>
         <file>WritingEditor.qml</file>

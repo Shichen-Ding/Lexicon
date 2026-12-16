@@ -14,7 +14,6 @@ Column {
     property string refinement: ""
     property string editorNotes: ""
     property bool refinementApplied: false
-    signal lookupRequested(string term)
     readonly property bool writingBusy: modelSettings.busy
 
     function requestRefinement() {
@@ -49,51 +48,9 @@ Column {
         title: qsTr("Notepad")
     }
 
-    TabBar {
-        id: notebookPage
-        width: parent.width
-        background: Rectangle {
-            color: "transparent"
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: Qt.alpha(theme.accent, 0.2)
-            }
-        }
-
-        TabButton {
-            ClickCursor {}
-            width: implicitWidth
-            text: qsTr("Sentences")
-            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-        }
-
-        TabButton {
-            ClickCursor {}
-            width: implicitWidth
-            text: qsTr("My usage")
-            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-        }
-
-        TabButton {
-            ClickCursor {}
-            width: implicitWidth
-            text: qsTr("Free writing")
-            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-        }
-
-        TabButton {
-            ClickCursor {}
-            width: implicitWidth
-            text: qsTr("Guided writing")
-            font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-        }
-    }
-
     Label {
         width: parent.width
-        visible: notebookPage.currentIndex === 2 && notebook.status.length > 0
+        visible: notebook.status.length > 0
         text: notebook.status
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -103,7 +60,6 @@ Column {
     Column {
         id: freeWriting
         width: parent.width
-        visible: notebookPage.currentIndex === 2
         spacing: 12
 
         WritingEditor {
@@ -169,26 +125,5 @@ Column {
                 notebook.refinementApplied = true
             }
         }
-    }
-
-    StructuredExercise {
-        id: practice
-        width: parent.width
-        visible: notebookPage.currentIndex === 3
-        modelSettings: notebook.modelSettings
-        onScrollRequested: (position) => notebook.scrollRequested(practice.y + position)
-        onLookupRequested: (term) => notebook.lookupRequested(term)
-    }
-
-    SentencePractice {
-        width: parent.width
-        visible: notebookPage.currentIndex === 0
-        modelSettings: notebook.modelSettings
-        onLookupRequested: (term) => notebook.lookupRequested(term)
-    }
-
-    SentenceUsage {
-        width: parent.width
-        visible: notebookPage.currentIndex === 1
     }
 }

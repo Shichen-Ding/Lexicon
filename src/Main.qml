@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
 import "Typography.js" as Typography
 
@@ -12,7 +13,7 @@ ApplicationWindow {
     minimumHeight: 300
     visible: true
     title: {
-        const page = railPages.model.find(item => item.page === currentPage)
+        const page = navigation.catalog.find(item => item.page === currentPage)
         return page ? "Lexicon — " + page.label : "Lexicon"
     }
     color: "#0e0e10"
@@ -37,6 +38,16 @@ ApplicationWindow {
     readonly property int pageGap: shortWindow ? 9 : 12
     readonly property int headingSearchGap: shortWindow ? 10 : 18
     readonly property int pageTop: headerMargin + pageGap
+
+    NavigationModel {
+        id: navigation
+        onVisiblePagesChanged: {
+            if (navigationRail?.dragging)
+                navigationRail.cancel()
+            if (win.currentPage && !shown(win.currentPage) && visiblePages.length)
+                win.currentPage = visiblePages[0].page
+        }
+    }
 
     property string currentPage: "dictionary"
     property bool sentenceMode: false
@@ -356,7 +367,10 @@ ApplicationWindow {
         navigationTooltip.suppress()
     }
 
-    onActiveChanged: if (!active) dismissNavigationTooltip()
+    onActiveChanged: if (!active) {
+        dismissNavigationTooltip()
+        navigationRail.cancel()
+    }
 
     function dismissToolbarFocus(position) {
         if (currentPage === "dictionary" && sentenceMode) {
@@ -421,7 +435,7 @@ ApplicationWindow {
     onCurrentPageChanged: {
         backend.clearSuggestions()
         scroll.contentItem.contentY = 0
-        if (currentPage === "wordbook")
+        if (currentPage === "wordbook" && !notebook.settingsOpen)
             notebook.forceActiveFocus()
     }
 
@@ -450,99 +464,213 @@ ApplicationWindow {
             readonly property bool motionEnabled: backend.animationsEnabled
                 && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
 
+            property int sourceIndex: -1
+            property int targetIndex: -1
+            property real pointerY: 0
+            property real grabOffset: 0
+            property bool inside: false
+            readonly property bool dragging: sourceIndex >= 0
+            readonly property bool canHide: railPages.count > 1
+            readonly property bool overTrash: dragging && canHide && inside
+                && pointerY >= railSettings.y - 4 && pointerY < height
+            property string lastHidden: ""
+
+            function updateDrag(point) {
+                pointerY = point.y
+                inside = point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height
+                const slot = Math.round((point.y - grabOffset - win.headerMargin) / railItems.pitch)
+                targetIndex = inside && !overTrash ? Math.max(0, Math.min(railPages.count - 1, slot)) : sourceIndex
+            }
+
+            function slotFor(index) {
+                if (!dragging)
+                    return index
+                if (index > sourceIndex && index <= targetIndex)
+                    return index - 1
+                if (index < sourceIndex && index >= targetIndex)
+                    return index + 1
+                return index
+            }
+
+            function cancel() {
+                sourceIndex = -1
+                targetIndex = -1
+                navigationTooltip.suppress()
+            }
+
+            function drop() {
+                const from = sourceIndex
+                const to = targetIndex
+                const hide = overTrash
+                const entry = navigation.visiblePages[from]
+                cancel()
+                if (!entry || !inside)
+                    return
+                if (hide) {
+                    lastHidden = entry.page
+                    navigation.setVisible(entry.page, false)
+                    undoTimer.restart()
+                } else {
+                    navigation.move(from, to)
+                }
+            }
+
+            Shortcut {
+                sequence: "Escape"
+                enabled: navigationRail.dragging
+                onActivated: navigationRail.cancel()
+            }
+
             Item {
+                id: railItems
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: win.headerMargin
-                width: railItems.width
-                height: railItems.height
+                readonly property int gap: win.shortWindow ? 3 : 7
+                readonly property int pitch: Math.min(win.navigationButtonSize + gap,
+                    Math.floor((railSettings.y - win.headerMargin - 4) / Math.max(1, railPages.count)))
+                width: win.navigationButtonSize
+                height: pitch * railPages.count
+                z: 1
 
-                Column {
-                    id: railItems
-                    spacing: win.shortWindow ? 3 : 7
-
-                    function step(index, offset) {
-                        const button = railPages.itemAt(index + offset)
-                        if (button) {
-                            win.currentPage = button.modelData.page
-                            button.forceActiveFocus(Qt.TabFocusReason)
-                        }
-                    }
-
-                    Repeater {
-                        id: railPages
-                        model: [
-                            { page: "dictionary", label: qsTr("Dictionary") },
-                            { page: "wordbook", label: qsTr("Wordbook") },
-                            { page: "wordmap", label: qsTr("Wordmap") },
-                            { page: "notepad", label: qsTr("Notepad") },
-                            { page: "calendar", label: qsTr("Activity Calendar") }
-                        ]
-
-                        Button {
-                            id: railButton
-                            required property var modelData
-                            required property int index
-                            readonly property bool selected: win.currentPage === modelData.page
-                            readonly property color idleColor: "#9898a2"
-
-                            ClickCursor {}
-                            width: win.navigationButtonSize
-                            height: win.navigationButtonSize
-                            verticalPadding: 6
-                            leftPadding: 6
-                            rightPadding: leftPadding
-                            text: modelData.label
-                            display: AbstractButton.IconOnly
-                            hoverEnabled: true
-                            flat: true
-                            background: NavigationBackground {
-                                motionEnabled: navigationRail.motionEnabled
-                                pressed: railButton.down
-                                hoverActive: railButton.hovered || railButton.visualFocus
-                                ink: railButton.Material.rippleColor
-                                selected: railButton.selected
-                                selectionInk: Qt.alpha(win.accentColor, 0.16)
-                                radius: Math.max(11, Math.min(14, theme.radius))
-                            }
-                            icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
-                            icon.color: selected ? win.accentColor : idleColor
-                            Behavior on icon.color {
-                                enabled: navigationRail.motionEnabled
-                                ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
-                            }
-                            icon.width: win.navigationIconSize
-                            icon.height: win.navigationIconSize
-                            Accessible.name: modelData.label
-                            Accessible.selected: selected
-                            Keys.onUpPressed: railItems.step(index, -1)
-                            Keys.onDownPressed: railItems.step(index, 1)
-                            Keys.onReturnPressed: clicked()
-
-                            HoverHandler {
-                                acceptedDevices: PointerDevice.Mouse
-                                onHoveredChanged: {
-                                    if (hovered && win.active)
-                                        navigationTooltip.begin(railButton, railButton.text)
-                                    else
-                                        navigationTooltip.leave(railButton)
-                                }
-                            }
-                            onClicked: {
-                                navigationTooltip.suppress()
-                                if (modelData.page === "dictionary")
-                                    win.focusSearch()
-                                else
-                                    win.currentPage = modelData.page
-                            }
-                        }
+                function step(index, offset) {
+                    const button = railPages.itemAt(index + offset)
+                    if (button) {
+                        win.currentPage = button.modelData.page
+                        button.forceActiveFocus(Qt.TabFocusReason)
                     }
                 }
 
+                Repeater {
+                    id: railPages
+                    model: navigation.visiblePages
+
+                    Button {
+                        id: railButton
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: win.currentPage === modelData.page
+                        readonly property color idleColor: "#9898a2"
+
+                        readonly property bool moving: navigationRail.sourceIndex === index
+                        y: moving ? Math.max(-win.headerMargin, Math.min(navigationRail.height - height - win.headerMargin,
+                            navigationRail.pointerY - navigationRail.grabOffset - win.headerMargin))
+                            : navigationRail.slotFor(index) * railItems.pitch
+                        z: moving ? 2 : 0
+                        opacity: moving && navigationRail.overTrash ? 0.28 : 1
+                        scale: moving && navigationRail.motionEnabled ? 1.08 : 1
+                        Behavior on y {
+                            enabled: navigationRail.motionEnabled && navigationRail.dragging && !railButton.moving
+                            NumberAnimation { duration: 145; easing.type: Easing.OutCubic }
+                        }
+                        MouseArea {
+                            id: railPointer
+                            anchors.fill: parent
+                            preventStealing: true
+                            pressAndHoldInterval: 400
+                            cursorShape: railButton.moving ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                            onClicked: railButton.click()
+                            onPressAndHold: mouse => {
+                                if (navigationRail.dragging || railPages.count < 2)
+                                    return
+                                const point = mapToItem(navigationRail, mouse.x, mouse.y)
+                                navigationTooltip.suppress()
+                                undoTimer.stop()
+                                railButton.forceActiveFocus(Qt.MouseFocusReason)
+                                navigationRail.grabOffset = mouse.y
+                                navigationRail.pointerY = point.y
+                                navigationRail.sourceIndex = railButton.index
+                                navigationRail.updateDrag(point)
+                            }
+                            onPositionChanged: mouse => {
+                                if (railButton.moving)
+                                    navigationRail.updateDrag(mapToItem(navigationRail, mouse.x, mouse.y))
+                            }
+                            onReleased: mouse => {
+                                if (railButton.moving) {
+                                    navigationRail.updateDrag(mapToItem(navigationRail, mouse.x, mouse.y))
+                                    navigationRail.drop()
+                                }
+                            }
+                            onCanceled: if (railButton.moving) navigationRail.cancel()
+                        }
+                        width: win.navigationButtonSize
+                        height: railItems.pitch - railItems.gap
+                        verticalPadding: 6
+                        leftPadding: 6
+                        rightPadding: leftPadding
+                        text: modelData.label
+                        display: AbstractButton.IconOnly
+                        hoverEnabled: true
+                        flat: true
+                        background: NavigationBackground {
+                            motionEnabled: navigationRail.motionEnabled
+                            pressed: railButton.down || railPointer.pressed
+                            hoverActive: !navigationRail.dragging && (railButton.hovered || railButton.visualFocus)
+                            ink: railButton.Material.rippleColor
+                            selected: railButton.selected || railButton.moving
+                            selectionInk: Qt.alpha(win.accentColor, 0.16)
+                            radius: Math.max(11, Math.min(14, theme.radius))
+                        }
+                        icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
+                        icon.color: selected || moving ? win.accentColor : idleColor
+                        Behavior on icon.color {
+                            enabled: navigationRail.motionEnabled
+                            ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
+                        }
+                        icon.width: win.navigationIconSize
+                        icon.height: win.navigationIconSize
+                        Accessible.name: modelData.label
+                        Accessible.selected: selected
+                        Keys.onEscapePressed: navigationRail.cancel()
+                        Keys.onUpPressed: railItems.step(index, -1)
+                        Keys.onDownPressed: railItems.step(index, 1)
+                        Keys.onReturnPressed: clicked()
+
+                        HoverHandler {
+                            acceptedDevices: PointerDevice.Mouse
+                            onHoveredChanged: {
+                                if (hovered && win.active && !navigationRail.dragging)
+                                    navigationTooltip.begin(railButton, railButton.text)
+                                else
+                                    navigationTooltip.leave(railButton)
+                            }
+                        }
+                        onClicked: {
+                            navigationTooltip.suppress()
+                            if (modelData.page === "dictionary")
+                                win.focusSearch()
+                            else
+                                win.currentPage = modelData.page
+                        }
+                    }
+                }
             }
 
+            Rectangle {
+                id: trash
+                objectName: "sidebarHideTarget"
+                z: 2
+                visible: navigationRail.dragging && navigationRail.canHide
+                anchors.centerIn: railSettings
+                width: 44
+                height: 44
+                radius: 12
+                color: navigationRail.overTrash ? "#bd424b" : Qt.alpha("#ff777e", 0.15)
+                ControlsImpl.IconImage {
+                    anchors.centerIn: parent
+                    source: "qrc:/icons/trash.svg"
+                    sourceSize: Qt.size(22, 22)
+                    color: navigationRail.overTrash ? "white" : "#ff777e"
+                }
+            }
+            Timer {
+                id: undoTimer
+                interval: 5000
+            }
             ToolButton {
                 id: railSettings
+                visible: !navigationRail.dragging
                 ClickCursor {}
                 objectName: "settingsButton"
                 background: NavigationBackground {
@@ -566,7 +694,7 @@ ApplicationWindow {
                 HoverHandler {
                     acceptedDevices: PointerDevice.Mouse
                     onHoveredChanged: {
-                        if (hovered && win.active)
+                        if (hovered && win.active && !navigationRail.dragging)
                             navigationTooltip.begin(railSettings, railSettings.Accessible.name)
                         else
                             navigationTooltip.leave(railSettings)
@@ -575,6 +703,39 @@ ApplicationWindow {
                 onClicked: {
                     navigationTooltip.suppress()
                     notebook.openSettings()
+                }
+            }
+        }
+
+        Rectangle {
+            visible: undoTimer.running && !navigation.shown(navigationRail.lastHidden)
+            anchors.left: navigationRail.right
+            anchors.leftMargin: 10
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: win.footerMargin
+            width: Math.min(parent.width - navigationRail.width - 20, undoRow.implicitWidth + 24)
+            height: undoRow.implicitHeight + 4
+            radius: win.searchRadius
+            color: win.surfaceColor
+            border.color: win.lineColor
+            z: 10
+            RowLayout {
+                id: undoRow
+                anchors.centerIn: parent
+                width: parent.width - 24
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("%1 hidden").arg(navigation.catalog.find(item => item.page === navigationRail.lastHidden)?.label ?? "")
+                    elide: Text.ElideRight
+                }
+                Button {
+                    flat: true
+                    text: qsTr("Undo")
+                    onClicked: {
+                        undoTimer.stop()
+                        navigation.setVisible(navigationRail.lastHidden, true)
+                    }
+                    ClickCursor {}
                 }
             }
         }
@@ -888,6 +1049,7 @@ ApplicationWindow {
                     width: scroll.availableWidth
                     height: win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
+                           : win.currentPage === "practice" ? exercises.height
                            : win.currentPage === "calendar" ? activityCalendar.height
                            : win.currentPage === "wordmap" ? wordMap.height
                            : win.sentenceMode ? analysisResults.height : contentColumn.height)
@@ -895,6 +1057,7 @@ ApplicationWindow {
 
                     NotebookView {
                         id: notebook
+                        navigationModel: navigation
                         sentenceEditors: sharedSentenceEditors
                         headingSearchGap: win.headingSearchGap
                         viewportHeight: Math.max(0, scroll.availableHeight - y)
@@ -928,10 +1091,23 @@ ApplicationWindow {
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "notepad"
-                        onLookupRequested: (term) => win.lookup(term)
                         onScrollRequested: (position) => {
                             const flick = scroll.contentItem
                             flick.contentY = Math.min(writingNotebook.y + position, Math.max(0, page.height - flick.height))
+                        }
+                    }
+
+                    Practice {
+                        id: exercises
+                        modelSettings: notebook.modelSettings
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        visible: win.currentPage === "practice"
+                        onLookupRequested: (term) => win.lookup(term)
+                        onScrollRequested: (position) => {
+                            const flick = scroll.contentItem
+                            flick.contentY = Math.min(exercises.y + position, Math.max(0, page.height - flick.height))
                         }
                     }
 
@@ -1403,9 +1579,11 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        if (!navigation.shown(currentPage))
+            currentPage = navigation.visiblePages[0].page
         if (backend.whatsNew)
             Qt.callLater(() => whatsNewDialog.open())
-        else
+        else if (currentPage === "dictionary")
             search.focusField()
         backend.enableAutomaticWordForms()
     }

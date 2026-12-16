@@ -29,6 +29,12 @@ When a plane **takes off** and a career **takes off**, the same phrase means two
 
 Dictionary lookups and suggestions use online services. Your Wordbook is stored locally. GitHub sync and AI are optional. To use AI features, configure DeepSeek or a custom provider under **Settings → AI Model**. Text you submit for analysis or writing feedback goes to that provider.
 
+### Practice and sidebar customization (source build)
+
+Open **Practice** for **Sentence Writing** or **Essay Writing**. Your previous exercises and drafts are available there. **My usage** is in Sentence Writing. **Notepad** is for free writing.
+
+Hold a sidebar icon and drag it up or down to reorder it. Drop it on the red trash can to hide the shortcut while keeping your data. Press Escape to cancel, or select **Undo** after hiding. Restore shortcuts or reset the sidebar under **Settings → Appearance → Sidebar**.
+
 ### Pronunciation on desktop (source build)
 
 Choose **Settings → Appearance → Pronunciation** for IPA (default), Simplified or Both. Capital letters mark primary stress in simplified spellings, which approximate English sounds. Existing cards use cached dictionary IPA first. If a sound cannot be converted reliably, the original IPA remains visible.
@@ -46,7 +52,7 @@ Each definition now has its own collapsible **My sentences** section. The first 
 The dictionary and Wordbook are the best places to start. Three areas are less mature and may change substantially.
 
 - **Wordmap** lets you group saved words into families. Creating and managing those groups is still a work in progress.
-- **Notepad writing guidance** is experimental. Free writing is available alongside Guided writing, where a model proposes a topic, adapts questions to your draft and offers edits you can accept or undo. You can compare original and revised drafts. Guidance quality varies by model, and any IELTS band estimate is only a practice aid.
+- **Essay guidance** is experimental. A model proposes a topic, adapts questions to your draft and offers edits you can accept or undo. You can compare original and revised drafts. Guidance quality varies by model, and any IELTS band estimate is only a practice aid.
 - **Android** is an early companion app with Dictionary, Wordbook and Calendar views. It trails the desktop release and lacks the full desktop feature set, including Wordmap and Notepad.
 
 ## Notebook sync

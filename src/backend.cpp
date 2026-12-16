@@ -3208,6 +3208,11 @@ void Backend::reloadAppearanceSettings()
         m_fontSizePercent = fontSize;
         emit fontSizePercentChanged();
     }
+    const auto sidebar = m_appearanceSettings.value("sidebar").toMap();
+    if (m_sidebarPreferences != sidebar) {
+        m_sidebarPreferences = sidebar;
+        emit sidebarPreferencesChanged();
+    }
     const int format = m_appearanceSettings.value("pronunciationFormat", 0).toInt();
     if (format >= 0 && format <= 2 && format != m_pronunciationFormat) {
         m_pronunciationFormat = format;
@@ -3225,6 +3230,14 @@ void Backend::setFontSizePercent(int percent)
     if (percent < 70 || percent > 130 || percent % 10 != 0 || percent == m_fontSizePercent)
         return;
     m_appearanceSettings.setValue("fontSizePercent", percent);
+    reloadAppearanceSettings();
+}
+
+void Backend::setSidebarPreferences(const QVariantMap &preferences)
+{
+    if (preferences == m_sidebarPreferences)
+        return;
+    m_appearanceSettings.setValue("sidebar", preferences);
     reloadAppearanceSettings();
 }
 

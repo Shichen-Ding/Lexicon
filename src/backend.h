@@ -32,6 +32,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY resultChanged)
     Q_PROPERTY(int wordbookSortOrder READ wordbookSortOrder WRITE setWordbookSortOrder NOTIFY wordbookSortOrderChanged)
     Q_PROPERTY(int fontSizePercent READ fontSizePercent WRITE setFontSizePercent NOTIFY fontSizePercentChanged)
+    Q_PROPERTY(QVariantMap sidebarPreferences READ sidebarPreferences WRITE setSidebarPreferences NOTIFY sidebarPreferencesChanged)
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
@@ -154,6 +155,8 @@ public:
     Q_INVOKABLE void enableAutomaticWordForms();
     Q_INVOKABLE void retryWordForms();
     Q_INVOKABLE QStringList savedWordForms(const QString &word) const;
+    QVariantMap sidebarPreferences() const { return m_sidebarPreferences; }
+    void setSidebarPreferences(const QVariantMap &preferences);
     int pronunciationFormat() const { return m_pronunciationFormat; }
     void setPronunciationFormat(int format);
     Q_INVOKABLE QStringList displayPronunciations(const QString &word, const QStringList &preferred);
@@ -230,6 +233,7 @@ signals:
     void sourceChanged();
     void enabledSourcesChanged();
     void fontSizePercentChanged();
+    void sidebarPreferencesChanged();
     void pronunciationFormatChanged();
     void pronunciationEstimateFailed(const QString &word, const QString &error);
     void animationsEnabledChanged();
@@ -416,6 +420,7 @@ private:
     QTimer m_suggestionTimer;
     QNetworkReply *m_pronunciationReply = nullptr;
     QString m_pronunciationRequestedWord;
+    QVariantMap m_sidebarPreferences;
     int m_pronunciationFormat = 0;
     QSet<QString> m_pronunciationMisses;
     int m_pronunciationRevision = 0;

@@ -28,7 +28,7 @@ Rectangle {
     readonly property bool opensRight: rightEdge + gap + width <= parent.width
     x: opensRight ? rightEdge + gap : rightEdge - rail.width - gap - width
     y: {
-        if (!anchorItem)
+        if (!anchorItem?.parent)
             return 0
         const center = anchorItem.parent.mapToItem(parent, 0, anchorItem.y + anchorItem.height / 2).y
         return Math.max(4, Math.min(parent.height - height - 4, center - height / 2))
@@ -55,6 +55,7 @@ Rectangle {
         pendingItem = null
         fade.stop()
         progress = 0
+        anchorItem = null
     }
 
     function fadeTo(value) {

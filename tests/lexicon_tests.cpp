@@ -5,6 +5,9 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QPair>
+#include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlEngine>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -494,6 +497,60 @@ private slots:
         QVERIFY(!backend.requestWordPronunciation("hello"));
         QVERIFY(backend.history().isEmpty());
         QCOMPARE(backend.status(), QString("idle"));
+    }
+
+    void sidebarModelMergesUpdatesAndKeepsAnEntryVisible()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.setSidebarPreferences({{"order", QVariantList{"old", "calendar", "calendar", "wordbook"}},
+                                       {"hidden", QVariantList{"old", "wordbook"}}});
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QFINDTESTDATA("../src/NavigationModel.qml")));
+        QScopedPointer<QObject> model(component.create());
+        QVERIFY2(model, qPrintable(component.errorString()));
+        const auto pages = [&]() {
+            QStringList ids;
+            const auto items = model->property("visiblePages").value<QJSValue>();
+            for (int i = 0; i < items.property("length").toInt(); ++i)
+                ids << items.property(i).property("page").toString();
+            return ids;
+        };
+        QCOMPARE(pages().count("calendar"), 1);
+        QCOMPARE(pages().first(), QString("calendar"));
+        QVERIFY(!pages().contains("old"));
+        QVERIFY(!pages().contains("wordbook"));
+        QVERIFY(pages().contains("practice"));
+        QVERIFY(QMetaObject::invokeMethod(model.data(), "move", Q_ARG(QVariant, 0), Q_ARG(QVariant, 1)));
+        QCOMPARE(pages().at(1), QString("calendar"));
+        const auto before = pages();
+        for (const auto &id : before)
+            QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, false)));
+        QCOMPARE(pages().size(), 1);
+        QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
+        QCOMPARE(pages().first(), QString("dictionary"));
+        QVERIFY(pages().contains("wordbook"));
+    }
+
+    void sidebarPreferencesSurviveRestartAndReset()
+    {
+        QTemporaryDir dir;
+        const QVariantMap layout{{"order", QVariantList{"practice", "dictionary", "notepad"}},
+                                 {"hidden", QVariantList{"notepad"}}};
+        {
+            Backend backend(dir.path());
+            QSignalSpy changed(&backend, &Backend::sidebarPreferencesChanged);
+            backend.setSidebarPreferences(layout);
+            backend.setPronunciationFormat(2);
+            QCOMPARE(changed.size(), 1);
+        }
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.sidebarPreferences(), layout);
+        reopened.setSidebarPreferences({});
+        Backend reset(dir.path());
+        QVERIFY(reset.sidebarPreferences().isEmpty());
+        QCOMPARE(reset.pronunciationFormat(), 2);
     }
 
     void pronunciationFormatsAreOfflineAndPersistent()
