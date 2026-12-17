@@ -1246,7 +1246,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QSignalSpy checked(&backend, &Backend::practiceChecked);
         const QJsonObject feedback{{"verdict", "natural"}, {"usage", "Natural separable phrasal verb."},
             {"edits", QJsonArray{}}, {"challenge", "What about a search?"}};
-        const auto check = [&](const QJsonObject &reply, bool challenge) {
+        const auto check = [&](const QJsonObject &reply, bool challenge, bool accepted = true) {
             backend.checkPracticeSentence(word, endpoint, "fixture", {});
             QTRY_VERIFY(server.hasPendingConnections());
             auto *socket = server.nextPendingConnection();
@@ -1257,13 +1257,18 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
             QCOMPARE(request.contains("What about a search?"), challenge);
             respond(socket, reply);
             QTRY_COMPARE(checked.size(), 1);
-            QCOMPARE(checked.takeFirst().last().toString().isEmpty(), !reply.isEmpty());
+            QCOMPARE(checked.takeFirst().last().toString().isEmpty(), accepted);
         };
-        check({}, false);
+        check({}, false, false);
+        auto uncertain = feedback;
+        uncertain.insert("verdict", "unsure");
+        uncertain.insert("suggestion", "Who was travelling?");
+        check(uncertain, false, false);
         QCOMPARE(backend.sentencePractice(word).value("draft").toString(), draft);
         QVERIFY(backend.sentencePractice(word).value("history").toList().isEmpty());
         auto withEdits = feedback;
-        withEdits.insert("clarification", "Who was travelling?");
+        const QString suggestion = "If the trip was cancelled yesterday, move ‘yesterday’ to the start.";
+        withEdits.insert("suggestion", suggestion);
         withEdits.insert("edits", QJsonArray{
             QJsonObject{{"original", "the trip"}, {"replacement", "her trip"}, {"why", "Clarify whose trip."}, {"kind", "optional"}},
             QJsonObject{{"original", "trip"}, {"replacement", "journey"}, {"why", "Overlaps."}},
@@ -1271,7 +1276,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
             QJsonObject{{"original", "absent"}, {"replacement", "x"}, {"why", "Not in draft."}}});
         check(withEdits, false);
         const auto review = backend.sentencePractice(word).value("history").toList().first().toMap();
-        QCOMPARE(review.value("clarification").toString(), QString("Who was travelling?"));
+        QCOMPARE(review.value("suggestion").toString(), suggestion);
         QCOMPARE(review.value("verdict").toString(), QString("natural"));
         const auto edits = review.value("edits").toList();
         QCOMPARE(edits.first().toMap().value("kind").toString(), QString("optional"));
@@ -1287,6 +1292,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         Backend reopened(dir.path());
         const auto attempts = reopened.sentencePractice(word).value("history").toList();
         QCOMPARE(attempts.size(), 3);
+        QCOMPARE(attempts.last().toMap().value("suggestion").toString(), suggestion);
         QCOMPARE(reopened.sentenceUsage().size(), 3);
         reopened.savePracticeDraft("gelid", "A gelid wind blew.", false, false);
         const auto usage = reopened.sentenceUsage();

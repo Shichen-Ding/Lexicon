@@ -19,6 +19,7 @@ Column {
     property string error: ""
     readonly property var latest: history[0] ?? null
     readonly property bool reviewed: !!latest && latest.sentence.trim() === draft.text.trim()
+    readonly property bool canRecheck: reviewed && !!latest.clarification
     readonly property var entry: backend.notebook.find(item => item.word === word)
     readonly property var examples: {
         const saved = new Set()
@@ -191,7 +192,7 @@ Column {
                 Image {
                     // The verdict covers the target word, edits cover the whole sentence.
                     readonly property bool natural: feedback.attempt?.verdict === "natural"
-                        && !feedback.edits.length && !feedback.attempt.clarification
+                        && !feedback.edits.length && !feedback.attempt.suggestion && !feedback.attempt.clarification
                         && !feedback.attempt.correction && !feedback.attempt.optional && !feedback.attempt.revision
                     source: natural ? "qrc:/icons/natural.svg" : "qrc:/icons/attention.svg"
                     sourceSize: Qt.size(usage.font.pixelSize, usage.font.pixelSize)
@@ -210,7 +211,7 @@ Column {
         }
         Repeater {
             model: [
-                { title: qsTr("Quick question"), body: feedback.interactive ? attempt?.clarification : "" },
+                { title: qsTr("Suggestion"), body: feedback.interactive ? attempt?.suggestion : "" },
                 { title: qsTr("Correction"), body: attempt?.correction },
                 { title: qsTr("Optional"), body: attempt?.optional },
                 { title: qsTr("Suggested revision"), body: attempt?.revision }
@@ -441,12 +442,14 @@ Column {
             icon.source: "qrc:/icons/spell-check.svg"
             highlighted: enabled
             text: practice.pending ? qsTr("Checking…") : practice.error ? qsTr("Retry") : qsTr("Check")
-            enabled: !practice.pending && !practice.modelSettings.busy && !practice.reviewed
+            enabled: !practice.pending && !practice.modelSettings.busy
+                && (!practice.reviewed || practice.canRecheck)
                 && draft.text.trim().length > 0 && draft.text.trim().length <= 3000
             onClicked: practice.check()
         }
         PracticeAction {
             visible: practice.reviewed
+            enabled: !practice.pending
             icon.source: "qrc:/icons/edit.svg"
             text: qsTr("Try another context")
             onClicked: {
@@ -470,7 +473,8 @@ Column {
     }
 
     Note {
-        visible: practice.available && !practice.reviewed && !practice.pending && text.length > 0
+        visible: practice.available && (!practice.reviewed || practice.canRecheck)
+            && !practice.pending && text.length > 0
         text: draft.text.trim().length > 3000 ? qsTr("Use at most 3,000 characters.")
             : practice.error
         color: practice.error ? "#ff9ba0" : practice.muted
