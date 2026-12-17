@@ -50,6 +50,18 @@ jobs:
           cd build
           qmake ../lexicon.pro CONFIG+=release "QMAKE_APPLE_DEVICE_ARCHS=arm64 x86_64"
           make -j4
+          version=$(awk '/^VERSION =/ {print $3}' ../lexicon.pro)
+          test -n "$version"
+          plist=Lexicon.app/Contents/Info.plist
+          plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+          plutil -replace CFBundleVersion -string "$version" "$plist"
+          plutil -replace CFBundleIdentifier -string io.github.shichen-ding.Lexicon "$plist"
+          # Exclude optional server drivers that require a separate database client.
+          drivers="$(qmake -query QT_INSTALL_PLUGINS)/sqldrivers"
+          mkdir unused-drivers
+          for driver in "$drivers"/libqsql{mimer,odbc,psql}*.dylib; do
+            if test -f "$driver"; then mv "$driver" unused-drivers/; fi
+          done
           macdeployqt Lexicon.app -qmldir=../src -always-overwrite -no-strip -codesign=-
           cp ../LICENSE ../android/assets/*-LICENSE.txt Lexicon.app/Contents/Resources/
           cp ../src/cmudict/LICENSE Lexicon.app/Contents/Resources/CMUdict-LICENSE.txt
@@ -68,21 +80,26 @@ jobs:
           app="$mount/Lexicon.app"
           exe="$app/Contents/MacOS/Lexicon"
           codesign --verify --deep --strict "$app"
-          plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"
-          find "$app/Contents" -type f -print0 | while IFS= read -r -d '' path; do
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          echo "Packaged Lexicon $version"
+          test "$version" = "$(awk '/^VERSION =/ {print $3}' lexicon.pro)"
+          find "$app/Contents" -type f \( -perm +111 -o -name "*.dylib" \) -print0 | while IFS= read -r -d '' path; do
             if file -b "$path" | grep -q 'Mach-O'; then
               lipo "$path" -verify_arch arm64 x86_64
             fi
           done
-          export PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/profile" QT_FORCE_STDERR_LOGGING=1
-          export CFFIXED_USER_HOME="$HOME"
+          export PATH=/usr/bin:/bin QT_FORCE_STDERR_LOGGING=1
           profile="$HOME/Library/Application Support/lexicon"
+          test ! -e "$profile"
           mkdir -p "$profile"
+          echo "Testing migration with a disposable runner profile"
           echo '[{"word":"sample","extra":"é"}]' > "$profile/notebook.json"
           "$exe" --migrate-storage
           test -s "$profile/notebook.msgpack.zst"
           "$exe" --export-legacy-wordbook "$HOME/export.json"
           grep -q 'sample' "$HOME/export.json"
+          grep -q 'é' "$HOME/export.json"
+          echo "Testing startup"
           "$exe" > startup.log 2>&1 &
           pid=$!
           sleep 8
