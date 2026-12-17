@@ -46,7 +46,7 @@ Offline US pronunciations use [CMUdict](https://github.com/cmusphinx/cmudict/tre
 
 ### Sentence practice and saved examples
 
-Open **Practice → Sentence Writing** to practise a Wordbook word from memory. Reveal a meaning or saved example when you need a hint. Check your sentence with your configured AI provider, try individual corrections and revisit attempts in History. Practice history stays on this device and does not count toward Gold.
+Open **Practice → Sentence Writing** to practise a Wordbook word from memory. Reveal a meaning or saved example when you need a hint. Check your sentence with your configured AI provider, see an outlined green check or orange exclamation mark, try concrete revisions and revisit attempts in History. Practice history stays on this device and does not count toward Gold.
 
 Each definition now has its own collapsible **My sentences** section. The first opens by default. Use **+** beside a heading to add another example. Word cards show rarity in a thin strip above the word, and Appearance offers seven softer accent presets plus System.
 

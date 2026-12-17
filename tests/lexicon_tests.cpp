@@ -1055,6 +1055,12 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         first.syncWithGitHub();
         QTRY_COMPARE(first.githubSyncStatus(), synced);
         QCOMPARE(byWord(second), byWord(first));
+        // Applying a merge must not trigger a second automatic sync.
+        QSignalSpy firstChanges(&first, &Backend::githubSyncChanged);
+        QSignalSpy secondChanges(&second, &Backend::githubSyncChanged);
+        QTest::qWait(1800);
+        QCOMPARE(firstChanges.count(), 0);
+        QCOMPARE(secondChanges.count(), 0);
         QCOMPARE(QProcess::execute(git, {"--git-dir=" + server, "cat-file", "-e", "HEAD:README.md"}), 0);
         QVERIFY(!QFile::exists(cloud.filePath("put-request")));
     }

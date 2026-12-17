@@ -1014,6 +1014,9 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
     QString conflict;
     QJsonValue conflictLocal;
     QJsonValue conflictRemote;
+    // Applying the fetched records emits savedRecordsChanged synchronously.
+    // Keep any timer for a real edit made while the network request ran.
+    const bool pendingEdit = m_syncAfterEdit.isActive();
     const bool applied = updateNotebook([&](QVariantList &entries) {
         const QJsonArray localEntries = QJsonArray::fromVariantList(entries);
         const auto local = indexNotebook(localEntries);
@@ -1077,6 +1080,8 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
         entries = merged.toVariantList();
         return true;
     }, Backup::BeforeChange);
+    if (!pendingEdit)
+        m_syncAfterEdit.stop();
     m_syncConflict = conflict;
     m_conflictLocal = conflictLocal;
     m_conflictRemote = conflictRemote;
