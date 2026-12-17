@@ -5,6 +5,8 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
+#include <QJsonObject>
+#include <algorithm>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QUuid>
@@ -106,10 +108,48 @@ bool NotebookBackup::write(const QString &path, const QByteArray &json)
         && file.write(bytes) == bytes.size() && file.commit() && read(path) == json;
 }
 
+NotebookBackup::Loss NotebookBackup::loss(const QJsonArray &before, const QJsonArray &after)
+{
+    // Count losses per headword so unrelated additions cannot mask removals.
+    const auto counts = [](const QJsonObject &entry) {
+        int examples = 0;
+        for (const auto &sense : entry.value("senses").toArray())
+            examples += sense.toObject().value("sentences").toArray().size();
+        return examples;
+    };
+    const auto key = [](const QJsonObject &entry) {
+        return entry.value("word").toString().simplified().toCaseFolded();
+    };
+    QHash<QString, int> remaining;
+    for (const auto &value : after) {
+        const auto entry = value.toObject();
+        remaining.insert(key(entry), counts(entry));
+    }
+    Loss removed;
+    int sentences = 0;
+    for (const auto &value : before) {
+        const auto entry = value.toObject();
+        const auto found = remaining.constFind(key(entry));
+        if (found == remaining.cend())
+            ++removed.words;
+        const auto n = counts(entry);
+        sentences += n;
+        removed.sentences += qMax(0, n - (found == remaining.cend() ? 0 : *found));
+    }
+    const auto large = [](int lost, int total) {
+        return lost >= 50 || (lost >= 5 && lost * 10 >= total);
+    };
+    removed.suspicious = (!before.isEmpty() && after.isEmpty())
+        || (sentences && removed.sentences == sentences && !remaining.isEmpty()
+            && std::all_of(remaining.cbegin(), remaining.cend(), [](int n) { return !n; }))
+        || large(removed.words, before.size()) || large(removed.sentences, sentences);
+    return removed;
+}
+
 QStringList NotebookBackup::files(const QString &state)
 {
     static const QRegularExpression names(
-        R"(^(daily-\d{4}-\d{2}-\d{2}|before-\d{8}-\d{9}-[a-f0-9]{32})\.json\.br$)");
+        R"(^(protected-[a-f0-9]{64}|daily-\d{4}-\d{2}-\d{2}|before-\d{8}-\d{9}-[a-f0-9]{32})\.json\.br$)");
     return QDir(state + "/backups").entryList({"*.json.br"}, QDir::Files | QDir::NoSymLinks, QDir::Time)
         .filter(names);
 }
@@ -120,8 +160,18 @@ bool NotebookBackup::snapshot(const QString &state, const QByteArray &json, bool
     if (!dir.mkpath("."))
         return false;
     const auto previous = files(state).filter(beforeChange ? "before-" : "daily-");
-    if (!previous.isEmpty() && read(dir.filePath(previous.first())) == json)
-        return true;
+    if (!previous.isEmpty()) {
+        const auto latest = read(dir.filePath(previous.first()));
+        if (latest == json)
+            return true;
+        if (!beforeChange && !latest.isEmpty() && loss(QJsonDocument::fromJson(latest).array(),
+                                                      QJsonDocument::fromJson(json).array()).suspicious) {
+            // Never rotate the last good snapshot out after a sudden drop.
+            const auto pinned = dir.filePath("protected-" + QString::fromLatin1(digest(latest)) + ".json.br");
+            if (read(pinned) != latest && !write(pinned, latest))
+                return false;
+        }
+    }
 
     const auto name = beforeChange
         ? "before-" + QDateTime::currentDateTimeUtc().toString("yyyyMMdd-hhmmsszzz")

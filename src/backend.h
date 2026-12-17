@@ -51,6 +51,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList dictionarySenses READ dictionarySenses NOTIFY dictionarySensesChanged)
     Q_PROPERTY(QString savedContextDefinition READ savedContextDefinition NOTIFY dictionarySensesChanged)
     Q_PROPERTY(int wordPronunciationRevision READ wordPronunciationRevision NOTIFY wordPronunciationRevisionChanged)
+    Q_PROPERTY(bool storageUpgraded MEMBER m_storageUpgraded CONSTANT)
     Q_PROPERTY(QString backupWarning READ backupWarning NOTIFY backupWarningChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
@@ -66,6 +67,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool githubSyncEnabled READ githubSyncEnabled NOTIFY githubSyncChanged)
     Q_PROPERTY(bool githubSyncBusy READ githubSyncBusy NOTIFY githubSyncChanged)
     Q_PROPERTY(QString githubSyncStatus READ githubSyncStatus NOTIFY githubSyncChanged)
+    Q_PROPERTY(QString pendingLoss READ pendingLoss NOTIFY githubSyncChanged)
     Q_PROPERTY(QString githubSyncConflict READ githubSyncConflict NOTIFY githubSyncChanged)
     Q_PROPERTY(bool githubLoginActive READ githubLoginActive NOTIFY githubSyncChanged)
     Q_PROPERTY(QString githubLoginCode READ githubLoginCode NOTIFY githubSyncChanged)
@@ -75,6 +77,8 @@ public:
     // stateDirectory is injectable so tests never touch the real state file.
     explicit Backend(const QString &stateDirectory = {}, QObject *parent = nullptr);
     ~Backend() override;
+    static bool prepareStorage();
+    static bool exportLegacyWordbook(const QString &destination);
 
     QString word() const { return m_word; }
     QString correctedFrom() const { return m_correctedFrom; }
@@ -119,6 +123,8 @@ public:
     bool githubSyncEnabled() const { return m_syncState.value("enabled").toBool(); }
     bool githubSyncBusy() const { return bool(m_syncLock); }
     QString githubSyncStatus() const { return m_syncStatus; }
+    QString pendingLoss() const { return m_pendingLoss; }
+    Q_INVOKABLE void confirmSyncLoss(const QString &token);
     QString githubSyncConflict() const { return m_syncConflict; }
     bool githubLoginActive() const { return m_loginActive; }
     QString githubLoginCode() const { return m_loginCode; }
@@ -310,7 +316,6 @@ private:
     bool updateNotebook(const std::function<bool(QVariantList &)> &change, Backup backup = Backup::Scheduled);
     void snapshotNotebook();
     void setBackupWarning(const QString &warning);
-    bool notebookMissing() const;
     QString pronunciationKey(const QString &word) const;
     void storeWordPronunciations(const QString &word, const QVariantList &entries);
     void fetchWordPronunciation(const QString &word, QStringList sources);
@@ -377,6 +382,8 @@ private:
     bool m_loginActive = false;
     QString m_loginCode;
     QString m_loginUrl;
+    QString m_pendingLoss;
+    QByteArray m_approvedLoss;
     QString m_syncConflict;
     QJsonValue m_conflictLocal;
     QJsonValue m_conflictRemote;
@@ -408,6 +415,8 @@ private:
     QStringList m_phraseMatches;
     QVariantList m_notebook;
     QTimer m_backupTimer;
+    QTimer m_backupDeadline;
+    bool m_storageUpgraded = false;
     QString m_backupWarning;
     QVariantList m_savedRecords;
 

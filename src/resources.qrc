@@ -7,6 +7,7 @@
         <file alias="Main.qml">Main.qml</file>
         <file>Mobile.qml</file>
         <file>RestoreNotebookDialog.qml</file>
+        <file>StorageNotice.qml</file>
         <file>HoverTip.qml</file>
         <file>SidebarTooltip.qml</file>
         <file>WordLinkPreview.qml</file>

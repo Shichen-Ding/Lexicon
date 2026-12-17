@@ -562,6 +562,14 @@ Column {
 
                         Button {
                             ClickCursor {}
+                            text: qsTr("Review removals…")
+                            visible: !!backend.pendingLoss
+                            enabled: !backend.githubSyncBusy
+                            onClicked: lossDialog.open()
+                        }
+
+                        Button {
+                            ClickCursor {}
                             text: qsTr("Keep this device’s version")
                             visible: backend.githubSyncConflict.length > 0
                             enabled: !backend.githubSyncBusy
@@ -857,6 +865,34 @@ Column {
             }
 
         }
+    }
+
+    Dialog {
+        id: lossDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(440, parent.width - 24)
+        title: qsTr("Review removals")
+        modal: true
+        property string token
+        onAboutToShow: {
+            token = backend.pendingLoss
+            details.text = backend.githubSyncStatus
+        }
+        contentItem: Label {
+            id: details
+            wrapMode: Text.Wrap
+        }
+        footer: DialogButtonBox {
+            standardButtons: DialogButtonBox.Cancel
+            Button {
+                text: qsTr("Allow removals")
+                enabled: !!lossDialog.token && lossDialog.token === backend.pendingLoss && !backend.githubSyncBusy
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                ClickCursor {}
+            }
+        }
+        onAccepted: backend.confirmSyncLoss(token)
     }
 
     Dialog {

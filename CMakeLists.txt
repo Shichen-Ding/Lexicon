@@ -11,6 +11,7 @@ qt_add_executable(Lexicon MANUAL_FINALIZATION
     src/main.cpp
     src/backend.cpp
     src/notebookbackup.cpp
+    src/notebookstore.cpp
     src/backend.h
     src/dictionary.cpp
     src/pronunciation.cpp
@@ -27,13 +28,8 @@ target_compile_definitions(Lexicon PRIVATE LEXICON_MOBILE LEXICON_VERSION="${PRO
 
 if(ANDROID)
     include(FetchContent)
-    set(BUILD_SHARED_LIBS OFF)
-    set(BROTLI_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(brotli
-        URL https://github.com/google/brotli/archive/v1.2.1.tar.gz
-        URL_HASH SHA256=98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f)
-    FetchContent_MakeAvailable(brotli)
-    target_include_directories(Lexicon PRIVATE "${brotli_SOURCE_DIR}/c/include")
+    add_subdirectory(cmake/storage)
+    target_link_libraries(Lexicon PRIVATE libzstd_static)
     FetchContent_Declare(android_openssl
         URL https://github.com/KDAB/android_openssl/archive/b71f1470962019bd89534a2919f5925f93bc5779.tar.gz
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
@@ -57,7 +53,9 @@ if(ANDROID)
         QT_ANDROID_SDK_BUILD_TOOLS_REVISION 35.0.0
         QT_QML_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/src"
     )
+else()
+    target_link_libraries(Lexicon PRIVATE zstd)
 endif()
 
-target_link_libraries(Lexicon PRIVATE brotlienc brotlidec brotlicommon)
+target_link_libraries(Lexicon PRIVATE brotlienc brotlidec brotlicommon msgpack-c)
 qt_finalize_target(Lexicon)

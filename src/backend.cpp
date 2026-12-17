@@ -1,5 +1,6 @@
 #include "backend.h"
 #include "notebookbackup.h"
+#include "notebookstore.h"
 
 #include "dictionary.h"
 #include "pronunciation.h"
@@ -261,11 +262,8 @@ QByteArray notebookData(const QString &path, bool allowBackup = false)
     return bytes;
 }
 
-bool readNotebook(const QString &path, QVariantList &entries, bool importing = false)
+bool loadRecords(const QJsonDocument &document, QVariantList &entries)
 {
-    if (!importing && !QFile::exists(path))
-        return true;
-    const auto document = QJsonDocument::fromJson(notebookData(path, importing));
     if (!document.isArray())
         return false;
     entries = document.array().toVariantList();
@@ -421,6 +419,37 @@ bool matchesSavedSense(const QVariantList &entries, const QVariantList &savedSen
 
 }
 
+bool Backend::prepareStorage()
+{
+    const auto state = defaultStateDirectory();
+    if (!NotebookStore::prepare(state, validNotebook))
+        return false;
+    const auto doc = NotebookStore::read(state);
+    return doc.isArray() && validNotebook(doc.array().toVariantList());
+}
+
+bool Backend::exportLegacyWordbook(const QString &destination)
+{
+    const auto state = defaultStateDirectory();
+    QLockFile lock(NotebookStore::lockPath(state));
+    if (destination.isEmpty() || !lock.tryLock())
+        return false;
+    const auto doc = NotebookStore::read(state);
+    if (!doc.isArray() || !validNotebook(doc.array().toVariantList()))
+        return false;
+    const auto bytes = doc.toJson(QJsonDocument::Compact);
+    QFile output(destination);
+    if (!output.open(QIODevice::WriteOnly | QIODevice::NewOnly,
+                     QFileDevice::ReadOwner | QFileDevice::WriteOwner))
+        return false;
+    const bool written = output.write(bytes) == bytes.size() && output.flush();
+    output.close();
+    if (written && notebookData(destination) == bytes)
+        return true;
+    output.remove();
+    return false;
+}
+
 Backend::Backend(const QString &stateDirectory, QObject *parent)
     : QObject(parent),
       m_stateDirectory(stateDirectory.isEmpty() ? defaultStateDirectory() : stateDirectory),
@@ -431,6 +460,9 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
       m_appearanceSettings(m_stateDirectory + "/appearance.ini", QSettings::IniFormat),
       m_network(this)
 {
+    const bool legacy = QFile::exists(m_stateDirectory + "/notebook.json") && !NotebookStore::active(m_stateDirectory);
+    const bool ready = NotebookStore::prepare(m_stateDirectory, validNotebook);
+    m_storageUpgraded = ready && legacy;
     for (const auto &source : Dictionary::sources())
         m_sources << QVariantMap{{"id", source.id}, {"name", source.name}};
     loadState();
@@ -448,7 +480,7 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
     loadWhatsNew();
     loadShortcuts();
     QVariantList records;
-    if (readNotebook(m_stateDirectory + "/notebook.json", records))
+    if (ready && loadRecords(NotebookStore::read(m_stateDirectory), records) && validNotebook(records))
         setSavedRecords(records);
     connect(this, &Backend::resultChanged, this, &Backend::dictionarySensesChanged);
     initGitHubSync();
@@ -459,7 +491,14 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
         if (m_backupTimer.isActive())
             snapshotNotebook();
     });
-    snapshotNotebook();
+    m_backupDeadline.setSingleShot(true);
+    m_backupDeadline.setTimerType(Qt::PreciseTimer);
+    m_backupDeadline.setInterval(300000);
+    connect(&m_backupDeadline, &QTimer::timeout, this, &Backend::snapshotNotebook);
+    if (ready)
+        snapshotNotebook();
+    else
+        setBackupWarning(tr("Storage upgrade paused. Close all Lexicon windows and reopen. Keep both notebook files."));
 
     // Moving through Wordbook words shouldn't start a request for every row.
     m_pronunciationTimer.setSingleShot(true);
@@ -2902,12 +2941,17 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
 
 bool Backend::validNotebook(const QVariantList &entries)
 {
+    QSet<QString> words;
     for (const auto &entryValue : entries) {
         const auto entry = entryValue.toMap();
         if (entry.value("word").typeId() != QMetaType::QString
             || entry.value("word").toString().simplified().isEmpty()
             || (entry.contains("senses") && entry.value("senses").typeId() != QMetaType::QVariantList))
             return false;
+        const auto key = entry.value("word").toString().simplified().toCaseFolded();
+        if (words.contains(key))
+            return false;
+        words.insert(key);
         if (entry.contains("families")) {
             const auto families = entry.value("families");
             if (families.typeId() != QMetaType::QVariantList && families.typeId() != QMetaType::QStringList)
@@ -2945,33 +2989,22 @@ void Backend::setBackupWarning(const QString &warning)
     emit backupWarningChanged();
 }
 
-bool Backend::notebookMissing() const
-{
-    // An absent local notebook with known history must never become a set
-    // of deletions in the three-way merge.
-    return !QFile::exists(m_stateDirectory + "/notebook.json")
-        && (!m_savedRecords.isEmpty() || !m_syncState.value("base").toArray().isEmpty()
-            || !NotebookBackup::files(m_stateDirectory).isEmpty());
-}
-
 void Backend::snapshotNotebook()
 {
-    const auto path = m_stateDirectory + "/notebook.json";
-    if (!QFile::exists(path) && !notebookMissing())
-        return;
-    QLockFile lock(path + ".lock");
+    m_backupDeadline.stop();
+    m_backupTimer.stop();
+    QLockFile lock(NotebookStore::lockPath(m_stateDirectory));
     if (!lock.tryLock()) {
         m_backupTimer.start();
         return;
     }
     // Another window may have saved since this window scheduled the backup.
-    const auto bytes = notebookData(path);
-    const auto document = QJsonDocument::fromJson(bytes);
+    const auto document = NotebookStore::read(m_stateDirectory);
     if (!document.isArray() || !validNotebook(document.array().toVariantList())) {
         setBackupWarning(tr("Wordbook missing or damaged. Restore a backup to resume saving and sync."));
         return;
     }
-    if (!document.array().isEmpty() && !NotebookBackup::snapshot(m_stateDirectory, bytes, false)) {
+    if (!document.array().isEmpty() && !NotebookBackup::snapshot(m_stateDirectory, document.toJson(QJsonDocument::Compact), false)) {
         setBackupWarning(tr("Could not verify the automatic Wordbook backup."));
         return;
     }
@@ -2984,14 +3017,15 @@ QVariantList Backend::notebookBackups() const
     for (const auto &name : NotebookBackup::files(m_stateDirectory)) {
         const QFileInfo info(m_stateDirectory + "/backups/" + name);
         result.append(QVariantMap{{"url", QUrl::fromLocalFile(info.absoluteFilePath())},
-                                  {"time", info.lastModified()}, {"daily", name.startsWith("daily-")}});
+                                  {"time", info.lastModified()}, {"daily", name.startsWith("daily-")},
+                                  {"pinned", name.startsWith("protected-")}});
     }
     return result;
 }
 
 QString Backend::notebookRevision() const
 {
-    const auto path = m_stateDirectory + "/notebook.json";
+    const auto path = NotebookStore::path(m_stateDirectory);
     if (!QFile::exists(path))
         return "missing";
     QFile file(path);
@@ -3003,7 +3037,7 @@ QString Backend::notebookRevision() const
 
 QString Backend::restoreNotebook(const QUrl &source, const QString &expectedRevision)
 {
-    const auto path = m_stateDirectory + "/notebook.json";
+    const auto path = NotebookStore::path(m_stateDirectory);
     const auto input = source.scheme() == "content" ? source.toString() : source.toLocalFile();
     const auto bytes = notebookData(input, true);
     const auto doc = QJsonDocument::fromJson(bytes);
@@ -3014,19 +3048,19 @@ QString Backend::restoreNotebook(const QUrl &source, const QString &expectedRevi
     // Follow the same lock order as sync. Reject a stale confirmation.
     QLockFile sync(m_stateDirectory + "/github-sync.lock");
     sync.setStaleLockTime(0);
-    QLockFile lock(path + ".lock");
+    QLockFile lock(NotebookStore::lockPath(m_stateDirectory));
     if (!QDir().mkpath(m_stateDirectory) || githubSyncBusy() || !sync.tryLock() || !lock.tryLock())
         return tr("Wordbook busy. Try again after saving or syncing.");
-    if (expectedRevision.isEmpty() || notebookRevision() != expectedRevision)
+    if (!NotebookStore::active(m_stateDirectory) || expectedRevision.isEmpty() || notebookRevision() != expectedRevision)
         return tr("Wordbook changed. Review the latest version before restoring.");
 
     if (QFile::exists(path)) {
         const auto old = notebookData(path);
         if (QCryptographicHash::hash(old, QCryptographicHash::Sha256).toHex() != expectedRevision.toLatin1())
             return tr("Could not read the existing Wordbook.");
-        const auto current = QJsonDocument::fromJson(old);
+        const auto current = NotebookStore::decode(old);
         if (current.isArray() && validNotebook(current.array().toVariantList())) {
-            if (!NotebookBackup::snapshot(m_stateDirectory, old, true))
+            if (!NotebookBackup::snapshot(m_stateDirectory, current.toJson(QJsonDocument::Compact), true))
                 return tr("Could not protect the current Wordbook. Restore cancelled.");
         } else {
             const auto damaged = path + ".damaged-" + QUuid::createUuid().toString(QUuid::Id128);
@@ -3047,15 +3081,16 @@ QString Backend::restoreNotebook(const QUrl &source, const QString &expectedRevi
             return tr("Could not pause sync. Restore cancelled.");
         m_syncTimer.stop();
         m_syncAfterEdit.stop();
+        m_pendingLoss.clear();
         m_syncConflict.clear();
         m_syncResolutions.clear();
         finishGitHubSync(tr("Sync paused after restore. Reconnect to merge with GitHub."));
     }
 
-    QSaveFile output(path);
-    if (!output.open(QIODevice::WriteOnly) || output.write(bytes) != bytes.size() || !output.commit())
+    if (!NotebookStore::save(m_stateDirectory, doc))
         return tr("Could not replace the Wordbook.");
     m_backupTimer.stop();
+    m_backupDeadline.stop();
     lock.unlock();
     sync.unlock();
     setSavedRecords(records);
@@ -3067,7 +3102,7 @@ bool Backend::importNotebook(const QUrl &source)
 {
     const QString path = source.scheme() == "content" ? source.toString() : source.toLocalFile();
     QVariantList incoming;
-    if (path.isEmpty() || !readNotebook(path, incoming, true))
+    if (path.isEmpty() || !loadRecords(QJsonDocument::fromJson(notebookData(path, true)), incoming))
         return false;
 
     if (!validNotebook(incoming))
@@ -3151,6 +3186,9 @@ bool Backend::importNotebook(const QUrl &source)
 
 bool Backend::exportNotebook(const QUrl &destination, const QVariantList &entries) const
 {
+    const auto path = QFileInfo(destination.toLocalFile()).absoluteFilePath();
+    if (path == m_stateDirectory + "/notebook.json" || path == NotebookStore::path(m_stateDirectory))
+        return false;
     return writeNotebook(destination.toLocalFile(), entries);
 }
 
@@ -3308,12 +3346,13 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     if (!QDir().mkpath(m_stateDirectory))
         return false;
     const QString path = m_stateDirectory + "/notebook.json";
-    QLockFile lock(path + ".lock");
+    QLockFile lock(NotebookStore::lockPath(m_stateDirectory));
     if (!lock.tryLock())
         return false;
 
     QVariantList updated;
-    if (notebookMissing() || !readNotebook(path, updated) || !validNotebook(updated))
+    const auto current = NotebookStore::read(m_stateDirectory);
+    if (!loadRecords(current, updated) || !validNotebook(updated))
         return false;
 
     const QVariantList previous = updated;
@@ -3322,13 +3361,15 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
 
     if (updated != previous) {
         if (backup == Backup::BeforeChange && !previous.isEmpty()
-            && !NotebookBackup::snapshot(m_stateDirectory, notebookData(path), true)) {
+            && !NotebookBackup::snapshot(m_stateDirectory, current.toJson(QJsonDocument::Compact), true)) {
             setBackupWarning(tr("Could not create a safety backup. The Wordbook was not changed."));
             return false;
         }
-        if (!writeNotebook(path, updated))
+        if (!NotebookStore::save(m_stateDirectory, QJsonDocument::fromVariant(updated)))
             return false;
         m_backupTimer.start();
+        if (!m_backupDeadline.isActive())
+            m_backupDeadline.start();
     }
 
     lock.unlock();

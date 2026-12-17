@@ -3,7 +3,7 @@ name: Android package
 on:
   push:
     branches: [main]
-    paths: [src/**, android/**, CMakeLists.txt, .github/workflows/android.yml]
+    paths: [src/**, android/**, cmake/**, CMakeLists.txt, .github/workflows/android.yml]
   workflow_dispatch:
 
 permissions:

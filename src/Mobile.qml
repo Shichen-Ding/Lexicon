@@ -37,6 +37,11 @@ ApplicationWindow {
         onActivated: navigation.currentIndex = 0
     }
 
+    StorageNotice {
+        id: storageNotice
+        Component.onCompleted: if (backend.storageUpgraded || backend.backupWarning) Qt.callLater(() => storageNotice.open())
+    }
+
     RestoreNotebookDialog {
         id: restoreDialog
         onCompleted: message => mobile.importStatus = message

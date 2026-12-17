@@ -30,6 +30,7 @@ Dialog {
             visible: count > 0
             model: restore.snapshots.map(item => {
                 const time = item.time.toLocaleString(Qt.locale(), Locale.ShortFormat)
+                if (item.pinned) return qsTr("%1 · Protected").arg(time)
                 return item.daily ? qsTr("%1 · Daily").arg(time) : qsTr("%1 · Before change").arg(time)
             })
             onActivated: restore.externalFile = ""

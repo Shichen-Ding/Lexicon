@@ -41,6 +41,10 @@ int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName("lexicon");
+    if (app.arguments().value(1) == "--export-legacy-wordbook")
+        return Backend::exportLegacyWordbook(app.arguments().value(2)) ? 0 : 1;
+    if (app.arguments().value(1) == "--migrate-storage")
+        return Backend::prepareStorage() ? 0 : 1;
     app.setApplicationDisplayName("Lexicon");
     app.setApplicationVersion(LEXICON_VERSION);
 

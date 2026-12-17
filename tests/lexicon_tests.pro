@@ -15,4 +15,4 @@ win32 {
     msvc: QMAKE_CXXFLAGS += /utf-8
 }
 
-include(../brotli.pri)
+include(../storage.pri)

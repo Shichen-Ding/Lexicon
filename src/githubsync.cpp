@@ -1,4 +1,6 @@
 #include "backend.h"
+#include "notebookbackup.h"
+#include "notebookstore.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -548,6 +550,14 @@ bool Backend::saveGitHubState(const QJsonObject &state)
     return true;
 }
 
+void Backend::confirmSyncLoss(const QString &token)
+{
+    if (githubSyncBusy() || token.isEmpty() || token != m_pendingLoss)
+        return;
+    m_approvedLoss = token.toLatin1();
+    startGitHubSync(true);
+}
+
 void Backend::syncWithGitHub()
 {
     if (githubSyncBusy())
@@ -588,6 +598,7 @@ void Backend::disconnectGitHub()
     }
     m_syncTimer.stop();
     m_syncAfterEdit.stop();
+    m_pendingLoss.clear();
     m_syncConflict.clear();
     m_syncResolutions.clear();
     finishGitHubSync(tr("GitHub sync disconnected."));
@@ -597,8 +608,9 @@ void Backend::startGitHubSync(bool allowLogin)
 {
     if (githubSyncBusy() || (!allowLogin && !githubSyncEnabled()))
         return;
-    if (!QDir().mkpath(m_stateDirectory)) {
-        finishGitHubSync(tr("Could not open the notebook folder."));
+    m_pendingLoss.clear();
+    if (!NotebookStore::active(m_stateDirectory)) {
+        finishGitHubSync(tr("Sync paused until the storage upgrade is complete."));
         return;
     }
     auto lock = std::make_unique<QLockFile>(m_stateDirectory + "/github-sync.lock");
@@ -988,6 +1000,8 @@ void Backend::downloadGitHubNotebook(const QString &endpoint, const QString &his
 void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remote, const QString &sha,
                                  const QString &historyError)
 {
+    QString warning;
+    const auto approval = std::exchange(m_approvedLoss, QByteArray{});
     const auto previous = indexNotebook(m_syncState.value("base").toArray());
     const auto cloud = indexNotebook(remote);
     QJsonArray merged;
@@ -1035,6 +1049,25 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
         }
         if (!conflict.isEmpty())
             return false;
+        const auto incoming = NotebookBackup::loss(localEntries, merged);
+        const auto outgoing = NotebookBackup::loss(remote, merged);
+        if (incoming.suspicious || outgoing.suspicious) {
+            // A confirmation is valid only for the exact local, remote and
+            // resolved result seen by the user. Re-fetch before applying it.
+            const auto data = QJsonDocument(QJsonArray{localEntries, remote, merged})
+                .toJson(QJsonDocument::Compact);
+            const auto token = QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+            if (approval != token) {
+                m_pendingLoss = QString::fromLatin1(token);
+                warning = tr("Sync paused. This change would remove %1 words and %2 sentences here, "
+                             "and %3 words and %4 sentences on GitHub.")
+                    .arg(incoming.words).arg(incoming.sentences).arg(outgoing.words).arg(outgoing.sentences);
+                return false;
+            }
+            if (outgoing.suspicious && !NotebookBackup::snapshot(m_stateDirectory,
+                    QJsonDocument(remote).toJson(QJsonDocument::Compact), true))
+                return false;
+        }
         entries = merged.toVariantList();
         return true;
     }, Backup::BeforeChange);
@@ -1042,7 +1075,7 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
     m_conflictLocal = conflictLocal;
     m_conflictRemote = conflictRemote;
     if (!applied) {
-        finishGitHubSync(conflict.isEmpty() ? tr("Could not update the local notebook.")
+        finishGitHubSync(!warning.isEmpty() ? warning : conflict.isEmpty() ? tr("Could not update the local notebook.")
             : tr("“%1” changed on both devices. Choose which version to keep.").arg(conflict));
         return;
     }
@@ -1140,6 +1173,7 @@ void Backend::syncGitHubHistory(const QString &endpoint, std::function<void(cons
 
 void Backend::finishGitHubSync(const QString &status)
 {
+    m_approvedLoss.clear();
     m_gitHubTimeout.stop();
     m_notebookGit = {};
     m_syncLock.reset();

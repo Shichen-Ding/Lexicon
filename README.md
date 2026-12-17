@@ -1,5 +1,7 @@
 # Lexicon
 
+> **Storage upgrade in the development build.** Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Earlier releases cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
+
 Lexicon is an open-source English dictionary and personal wordbook for Windows and Arch Linux, including Omarchy. Look up a word, pick the meaning you encountered, and save the sentence you found it in.
 
 When a plane **takes off** and a career **takes off**, the same phrase means two different things. Lexicon keeps those examples under separate definitions so you can revisit each meaning in context.
@@ -80,7 +82,7 @@ You can also move notebook data manually under **Settings → Data & Sync** usin
 
 Lexicon keeps up to 30 daily snapshots and 10 safety copies on this device.
 It checks the Wordbook at startup and refreshes the daily snapshot after 15 seconds
-without edits or on a normal exit with pending changes. It skips unchanged data.
+without edits, after five minutes of continuous editing or on a normal exit with pending changes. It skips unchanged data.
 It also saves a safety copy before replacing an existing Wordbook, importing changes,
 deleting words, revising or deleting sentences, and applying changes from GitHub.
 
@@ -115,7 +117,7 @@ the definition card follows.
 
 ## Build
 
-On Arch Linux or Omarchy, use `qmake6`, `make`, a C++ compiler, Brotli (`brotli`) and Qt 6 with Qt Quick Controls. From the repository root, run the following commands.
+On Arch Linux or Omarchy, use `qmake6`, `make`, a C++ compiler, Brotli (`brotli`), MessagePack C (`msgpack-c`), Zstandard (`zstd`) and Qt 6 with Qt Quick Controls. From the repository root, run the following commands.
 
 ```sh
 bin/build     # build/lexicon

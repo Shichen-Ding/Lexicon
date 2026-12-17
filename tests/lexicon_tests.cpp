@@ -17,6 +17,7 @@
 
 #include "backend.h"
 #include "notebookbackup.h"
+#include "notebookstore.h"
 #include <QSaveFile>
 #include <brotli/encode.h>
 #include "dictionary.h"
@@ -479,6 +480,74 @@ private slots:
         QCOMPARE(NotebookBackup::read(path), json);
     }
 
+    void storageUpgradeIsOfflineLockedAndRestartable()
+    {
+        QTemporaryDir dir;
+        const auto legacy = dir.filePath("notebook.json");
+        const QByteArray raw = R"([{"word":"unsynced","extra":[null,false,-7,3.25,9007199254740993,"字"]}])";
+        write(legacy, raw);
+        write(dir.filePath("writing-notebook.ini"), "[General]\ndraft=private\n");
+        write(dir.filePath("github-sync.json"), R"({"enabled":false,"base":[{"word":"elsewhere"}]})");
+        const auto doc = QJsonDocument::fromJson(raw);
+        const auto frame = NotebookStore::encode(doc);
+        QCOMPARE(NotebookStore::decode(frame), doc);
+        QVERIFY(NotebookStore::decode(frame.chopped(1)).isNull());
+        auto corrupt = frame;
+        corrupt[corrupt.size() - 1] ^= 1;
+        QVERIFY(NotebookStore::decode(corrupt).isNull());
+        for (const auto &name : {"notebook.json.lock", "github-sync.lock"}) {
+            QLockFile lock(dir.filePath(name));
+            QVERIFY(lock.tryLock());
+            Backend blocked(dir.path());
+            QVERIFY(!blocked.backupWarning().isEmpty());
+            QVERIFY(!blocked.saveSentence("new", "noun", "Test", "Test sentence."));
+            QVERIFY(!NotebookStore::active(dir.path()));
+        }
+        // Crash between writing the new file and committing the descriptor.
+        write(NotebookStore::path(dir.path()), frame);
+        Backend migrated(dir.path());
+        QVERIFY(NotebookStore::active(dir.path()));
+        QCOMPARE(NotebookStore::read(dir.path()), doc);
+        const auto folders = QDir(dir.path()).entryList({"legacy-v1-*"}, QDir::Dirs);
+        QCOMPARE(folders.size(), 1);
+        for (const auto &name : {"notebook.json", "writing-notebook.ini", "github-sync.json"}) {
+            QFile copy(dir.filePath(folders.first() + "/" + name));
+            QVERIFY(copy.open(QIODevice::ReadOnly));
+            QFile live(dir.filePath(name));
+            QVERIFY(live.open(QIODevice::ReadOnly));
+            if (QString(name) == "notebook.json") {
+                QCOMPARE(copy.readAll(), raw);
+                QVERIFY(!QJsonDocument::fromJson(live.readAll()).isArray());
+            } else {
+                QCOMPARE(copy.readAll(), live.readAll());
+            }
+        }
+        QVERIFY(migrated.saveSentence("new", "noun", "Test", "Test sentence."));
+        const auto before = migrated.notebookRevision();
+        // A stale program or manual copy has put the old array back.
+        write(legacy, raw);
+        Backend divergent(dir.path());
+        QVERIFY(!divergent.backupWarning().isEmpty());
+        QVERIFY(!divergent.saveSentence("third", "noun", "Another", "Test."));
+        QCOMPARE(divergent.notebookRevision(), before);
+        QVERIFY(!NotebookStore::active(dir.path()));
+    }
+
+    void invalidLegacyDataIsNeverActivated()
+    {
+        for (const auto &invalid : {"[", "{}", R"([{"word":"one"},{"word":"ONE"}])",
+                                    R"([{"word":"one","senses":[{}]}])"}) {
+            QTemporaryDir dir;
+            QFile legacy(dir.filePath("notebook.json"));
+            write(legacy.fileName(), invalid);
+            Backend blocked(dir.path());
+            QVERIFY(!blocked.backupWarning().isEmpty());
+            QVERIFY(!QFile::exists(NotebookStore::path(dir.path())));
+            QVERIFY(legacy.open(QIODevice::ReadOnly));
+            QCOMPARE(legacy.readAll(), QByteArray(invalid));
+        }
+    }
+
     void automaticBackupsRestoreOfflineAndPreserveMetadata()
     {
         QTemporaryDir dir;
@@ -488,7 +557,7 @@ private slots:
         Backend device(dir.path());
         QCOMPARE(device.notebookBackups().size(), 1);
         const auto url = device.notebookBackups().first().toMap()["url"].toUrl();
-        QCOMPARE(NotebookBackup::read(url.toLocalFile()), json);
+        QCOMPARE(QJsonDocument::fromJson(NotebookBackup::read(url.toLocalFile())), QJsonDocument::fromJson(json));
         const auto stale = device.notebookRevision();
         QVERIFY(device.saveSentence("other", "noun", "Another", "The other one."));
         QVERIFY(!device.restoreNotebook(url, stale).isEmpty());
@@ -516,14 +585,14 @@ private slots:
         QCOMPARE(device.notebookRevision(), stale);
         const auto legacy = dir.filePath("export.json");
         write(legacy, json);
-        write(path, "interrupted");
+        write(NotebookStore::path(dir.path()), "interrupted");
         Backend damaged(dir.path());
         QVERIFY(!damaged.backupWarning().isEmpty());
         QVERIFY(!damaged.saveSentence("other", "noun", "Another", "Sentence."));
         QVERIFY(damaged.restoreNotebook(QUrl::fromLocalFile(legacy), damaged.notebookRevision()).isEmpty());
         QCOMPARE(damaged.notebookRevision(), stale);
-        QCOMPARE(QDir(dir.path()).entryList({"notebook.json.damaged-*"}).size(), 1);
-        QVERIFY(QFile::remove(path));
+        QCOMPARE(QDir(dir.path()).entryList({"notebook.msgpack.zst.damaged-*"}).size(), 1);
+        QVERIFY(QFile::remove(NotebookStore::path(dir.path())));
         write(dir.filePath("github-sync.json"), R"({"enabled":false,"hasRemote":true,"base":[{"word":"remote"}]})");
         Backend missing(dir.path());
         QVERIFY(!missing.saveSentence("new", "noun", "New", "New word."));
@@ -587,9 +656,7 @@ private slots:
         QVERIFY(backend.saveSentence("amble", "verb", "Walk slowly", "We ambled home."));
 
         Backend reopened(dir.path());
-        QVERIFY(legacy.open(QIODevice::ReadOnly));
-        QCOMPARE(legacy.readAll(), QJsonDocument::fromVariant(reopened.notebook()).toJson(QJsonDocument::Compact));
-        legacy.close();
+        QCOMPARE(NotebookStore::read(dir.path()), QJsonDocument::fromVariant(reopened.notebook()));
         const auto first = reopened.notebook().at(0).toMap();
         QCOMPARE(first.value("created"), first.value("updated"));
         auto legacyEntry = reopened.notebook().at(1).toMap();
@@ -992,6 +1059,57 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(!QFile::exists(cloud.filePath("put-request")));
     }
 
+    void massRemovalNeedsFreshApprovalOnEachDevice()
+    {
+        QTemporaryDir cloud, a, b;
+        const auto gh = cloud.filePath("gh");
+        QVERIFY(QFile::copy(QFINDTESTDATA("fake-gh.sh"), gh));
+        QVERIFY(QFile::setPermissions(gh, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto originalPath = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", originalPath); });
+        QVERIFY(qputenv("PATH", QFile::encodeName(cloud.path()) + ':' + originalPath));
+        write(cloud.filePath("session"), "");
+        Backend first(a.path()), second(b.path());
+        const QString synced = "Notebook synced with GitHub.";
+        for (int i = 0; i < 10; ++i)
+            QVERIFY(first.saveSentence(QString::number(i), "noun", "Test", "A test."));
+        first.syncWithGitHub();
+        QTRY_COMPARE(first.githubSyncStatus(), synced);
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        const auto baseline = second.notebookRevision();
+        const auto full = NotebookStore::read(a.path());
+        QVERIFY(NotebookBackup::snapshot(a.path(), full.toJson(QJsonDocument::Compact), false));
+        const QJsonDocument one(QJsonArray{full.array().first()});
+        QVERIFY(NotebookStore::save(a.path(), one));
+        first.syncWithGitHub();
+        QTRY_VERIFY(!first.pendingLoss().isEmpty());
+        const auto token = first.pendingLoss();
+        QVERIFY(NotebookStore::save(a.path(), QJsonDocument(QJsonArray{})));
+        first.confirmSyncLoss(token);
+        QTRY_VERIFY(!first.githubSyncBusy());
+        QVERIFY(!first.pendingLoss().isEmpty());
+        QVERIFY(first.pendingLoss() != token);
+        second.syncWithGitHub();
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        QCOMPARE(second.notebookRevision(), baseline);
+        first.confirmSyncLoss(first.pendingLoss());
+        QTRY_COMPARE(first.githubSyncStatus(), synced);
+        second.syncWithGitHub();
+        QTRY_VERIFY(!second.pendingLoss().isEmpty());
+        QCOMPARE(second.notebookRevision(), baseline);
+        second.confirmSyncLoss(second.pendingLoss());
+        QTRY_COMPARE(second.githubSyncStatus(), synced);
+        QVERIFY(second.notebook().isEmpty());
+        QVERIFY(NotebookBackup::snapshot(a.path(), one.toJson(QJsonDocument::Compact), false));
+        const auto pinned = NotebookBackup::files(a.path()).filter("protected-");
+        QCOMPARE(pinned.size(), 1);
+        QCOMPARE(QJsonDocument::fromJson(NotebookBackup::read(a.filePath("backups/" + pinned.first()))), full);
+        auto entry = one.array().first().toObject();
+        entry["senses"] = QJsonArray{};
+        QVERIFY(NotebookBackup::loss(one.array(), QJsonArray{entry}).suspicious);
+    }
+
     void githubSyncHandlesLargeNotebookByBlobId()
     {
         QTemporaryDir cloud, local, other;
@@ -1298,11 +1416,12 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(reopened.deleteSentence("bank", "noun", "A financial institution", "She went to the bank."));
         QVERIFY(reopened.notebook().isEmpty());
 
-        QFile legacy(dir.filePath("notebook.json"));
+        QTemporaryDir oldProfile;
+        QFile legacy(oldProfile.filePath("notebook.json"));
         QVERIFY(legacy.open(QIODevice::WriteOnly | QIODevice::Truncate));
         QVERIFY(legacy.write(R"([{"word":"bank","senses":[{"definition":"A river edge","partOfSpeech":"noun","sentences":[]}]}])") > 0);
         legacy.close();
-        Backend oldData(dir.path());
+        Backend oldData(oldProfile.path());
         QVERIFY(oldData.notebook().isEmpty());
     }
 

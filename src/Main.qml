@@ -1588,10 +1588,17 @@ ApplicationWindow {
 
     }
 
+    StorageNotice {
+        id: storageNotice
+        onClosed: if (backend.whatsNew) whatsNewDialog.open()
+    }
+
     Component.onCompleted: {
         if (!navigation.shown(currentPage))
             currentPage = navigation.visiblePages[0].page
-        if (backend.whatsNew)
+        if (backend.storageUpgraded || backend.backupWarning)
+            Qt.callLater(() => storageNotice.open())
+        else if (backend.whatsNew)
             Qt.callLater(() => whatsNewDialog.open())
         else if (currentPage === "dictionary")
             search.focusField()
