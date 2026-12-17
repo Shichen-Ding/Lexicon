@@ -89,6 +89,14 @@ jobs:
           $package = (Resolve-Path "build/package").Path
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notlike "$env:RUNNER_TEMP*Qt*" }) -join ';'
           $env:QT_FORCE_STDERR_LOGGING = "1"
+          $profileDir = "$env:LOCALAPPDATA/lexicon"
+          New-Item -ItemType Directory -Path $profileDir -ErrorAction Stop | Out-Null
+          Set-Content "$profileDir/notebook.json" '[{"word":"sample","extra":"preserved"}]' -Encoding utf8NoBOM
+          $migration = Start-Process "$package/lexicon.exe" -ArgumentList "--migrate-storage" -Wait -PassThru
+          if ($migration.ExitCode -or !(Test-Path "$profileDir/notebook.msgpack.zst")) { throw "Migration failed." }
+          $export = Start-Process "$package/lexicon.exe" -WorkingDirectory $package -ArgumentList "--export-legacy-wordbook", "fixture.json" -Wait -PassThru
+          if ($export.ExitCode -or (Get-Content "$package/fixture.json" -Raw | ConvertFrom-Json).extra -ne "preserved") { throw "Rollback export failed." }
+          Remove-Item "$package/fixture.json"
           $log = "$env:RUNNER_TEMP/lexicon-startup.log"
           $app = Start-Process -FilePath "$package/lexicon.exe" -WorkingDirectory $package -RedirectStandardError $log -PassThru
           try {

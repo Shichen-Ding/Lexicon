@@ -59,6 +59,9 @@ QString gitHubExecutable([[maybe_unused]] const QProcessEnvironment &env)
     const QString bundled = QCoreApplication::applicationDirPath() + "/tools/github-cli/bin/gh.exe";
     if (QFileInfo(bundled).isFile())
         executable = bundled;
+#elif defined(Q_OS_MACOS)
+    if (executable.isEmpty())
+        executable = QStandardPaths::findExecutable("gh", {"/opt/homebrew/bin", "/usr/local/bin"});
 #elif defined(Q_OS_LINUX)
     if (executable.endsWith("/mise/shims/gh")) {
         auto paths = env.value("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
@@ -620,6 +623,9 @@ void Backend::startGitHubSync(bool allowLogin)
         return;
     }
     m_syncLock = std::move(lock);
+    // This sync includes pending edits. A stale debounce could otherwise
+    // start a redundant fetch and swallow the next manual refresh.
+    m_syncAfterEdit.stop();
     if (!readGitHubState()) {
         finishGitHubSync(tr("Could not open GitHub sync settings."));
         return;

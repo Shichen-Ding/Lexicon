@@ -2,6 +2,14 @@ QT += core gui qml quick quickcontrols2 network
 
 CONFIG += c++17 release
 TARGET = lexicon
+VERSION = 0.2.0
+macx {
+    TARGET = Lexicon
+    QMAKE_TARGET_BUNDLE_PREFIX = io.github.shichen-ding
+    QMAKE_MACOSX_DEPLOYMENT_TARGET = 14.0
+    ICON = $$PWD/src/icons/lexicon.icns
+    LIBS += -framework Security
+}
 TEMPLATE = app
 
 HEADERS += \

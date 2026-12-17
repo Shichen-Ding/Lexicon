@@ -2,7 +2,7 @@
 
 > **Breaking local format change.** Close every older Lexicon window on this device before starting the new build. Do not run an older binary against the upgraded profile. Preserve the whole profile and an independent private copy of your synchronized data first.
 
-## Release notes for the next desktop release
+## Release notes for v0.2.0
 
 - Wordbook now uses a checksummed Zstandard frame containing a standard MessagePack array. All text and metadata travel with each record. Dictionary files and network access are unnecessary for decoding.
 - GitHub still stores compact JSON. The incremental Git transfer, full-file fallback, per-word merge and conflict choices are unchanged. Upgrade every device to get protection against large deletions. Older clients can still change the cloud data.
@@ -13,7 +13,7 @@
 ## Before the first launch
 
 1. Stop editing on every device. Close all older instances normally so writing drafts are flushed. Keep unsynchronized profiles separate. Do not force a sync to resolve discrepancies.
-2. Copy the entire Lexicon state directory to private storage outside the profile. On Linux use `~/.local/state/lexicon`, on Windows use `%LOCALAPPDATA%\lexicon`. On Android the profile is app-private. Keep an independent copy before uninstalling or clearing data. A desktop Wordbook export alone omits dictionary-only records and writing.
+2. Copy the entire Lexicon state directory to private storage outside the profile. On Linux use `~/.local/state/lexicon`, on macOS use `~/Library/Application Support/lexicon`, on Windows use `%LOCALAPPDATA%\lexicon`. On Android the profile is app-private. Keep an independent copy before uninstalling or clearing data. A desktop Wordbook export alone omits dictionary-only records and writing.
 3. For GitHub users, verify the account and private repository. Pin the current default-branch commit with a unique recovery tag in **your private notebook repository**. Download that exact commit's files including `notebook.json` and `recent-lookups.json`. Check the files against the commit and keep a separate copy. Ordinary sync only updates the branch. Tags can be deleted by someone with sufficient access. The app never creates cloud tags automatically.
 4. Keep the previous executable or package. Start v2 on one device first. For an offline migration on desktop use `lexicon --migrate-storage` with other instances closed. It exits successfully only after checking the store. This command does not start sync. For cloud protection while offline, pin the cloud snapshot from a connected device first.
 

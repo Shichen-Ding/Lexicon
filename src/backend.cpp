@@ -33,6 +33,9 @@
 #include <limits>
 #include <utility>
 
+#ifdef Q_OS_MACOS
+#include <Security/Security.h>
+#endif
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -44,7 +47,7 @@
 namespace {
 QString defaultStateDirectory()
 {
-#if defined(Q_OS_WIN) || defined(Q_OS_ANDROID)
+#if defined(Q_OS_WIN) || defined(Q_OS_ANDROID) || defined(Q_OS_MACOS)
     return QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
 #else
     return QDir::homePath() + "/.local/state/lexicon";
@@ -1896,6 +1899,36 @@ void Backend::runWritingKeyring(const QString &endpoint, bool lookup, const QStr
         }
     }
     emit writingKeySaved(endpoint);
+#elif defined(Q_OS_MACOS)
+    constexpr char service[] = "io.github.shichen-ding.Lexicon";
+    SecKeychainItemRef item = nullptr;
+    void *data = nullptr;
+    UInt32 length = 0;
+    auto status = SecKeychainFindGenericPassword(nullptr, sizeof(service) - 1, service,
+        hash.size(), hash.constData(), lookup ? &length : nullptr, lookup ? &data : nullptr, &item);
+    if (lookup) {
+        const auto secret = QString::fromUtf8(static_cast<const char *>(data), length);
+        if (data)
+            SecKeychainItemFreeContent(nullptr, data);
+        if (status == errSecSuccess || status == errSecItemNotFound)
+            emit writingKeyLoaded(endpoint, secret);
+        else
+            failed();
+    } else {
+        const auto bytes = key.toUtf8();
+        if (status == errSecItemNotFound)
+            status = key.isEmpty() ? errSecSuccess : SecKeychainAddGenericPassword(nullptr,
+                sizeof(service) - 1, service, hash.size(), hash.constData(), bytes.size(), bytes.constData(), nullptr);
+        else if (status == errSecSuccess)
+            status = key.isEmpty() ? SecKeychainItemDelete(item)
+                                   : SecKeychainItemModifyContent(item, nullptr, bytes.size(), bytes.constData());
+        if (status == errSecSuccess)
+            emit writingKeySaved(endpoint);
+        else
+            failed();
+    }
+    if (item)
+        CFRelease(item);
 #else
     const QStringList attributes{"application", "lexicon", "writing-endpoint", QString::fromLatin1(hash)};
     QStringList arguments;

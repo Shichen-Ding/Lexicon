@@ -1,25 +1,30 @@
 pkgname=lexicon
-pkgver=0.1.14
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='A small English dictionary with switchable sources'
 arch=('x86_64' 'aarch64')
 license=('MIT')
-depends=('msgpack-c' 'zstd' 'brotli' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland')
 optdepends=('github-cli: GitHub sync and update checks'
             'git: incremental Wordbook sync with GitHub CLI'
             'libsecret: save model API keys in the system keyring')
-makedepends=('gcc' 'make')
+makedepends=('gcc' 'make' 'cmake')
 source=()
 sha256sums=()
 
 build() {
   cd "$startdir/.."
+  export STORAGE_ROOT="$srcdir/storage"
+  cmake -S cmake/storage -B "$srcdir/storage-build" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$STORAGE_ROOT" -DCMAKE_INSTALL_LIBDIR=lib
+  cmake --build "$srcdir/storage-build" --target install --parallel "$(nproc)"
   ./bin/build
 }
 
 package() {
   cd "$startdir/.."
   install -Dm755 build/lexicon "$pkgdir/usr/bin/lexicon"
+  install -Dm644 android/assets/*-LICENSE.txt -t "$pkgdir/usr/share/licenses/$pkgname"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 src/cmudict/LICENSE "$pkgdir/usr/share/licenses/$pkgname/CMUdict-LICENSE"
   install -Dm644 "$startdir/lexicon.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/lexicon.svg"

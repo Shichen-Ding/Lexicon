@@ -1,0 +1,99 @@
+name: macOS package
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      STORAGE_ROOT: ${{ github.workspace }}/storage
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install universal Qt
+        run: |
+          set -euo pipefail
+          feed=https://download.qt.io/online/qtsdkrepository/mac_x64/desktop/qt6_6121/qt6_6121
+          curl -fsSL --retry 3 "$feed/Updates.xml" -o index.xml
+          python3 - <<'PY' > archives
+          import xml.etree.ElementTree as ET
+          pkg = ET.parse('index.xml').find(".//PackageUpdate[Name='qt.qt6.6121.clang_64']")
+          for name in pkg.findtext('DownloadableArchives').split(','):
+              if not name.strip().startswith('qtdoc-'):
+                  print(pkg.findtext('Name') + '/' + pkg.findtext('Version') + name.strip())
+          PY
+          while read -r archive; do
+            curl -fsSL --retry 3 "$feed/$archive" -o qt.7z
+            curl -fsSL --retry 3 "$feed/$archive.sha256" -o hash
+            echo "$(awk 'NR==1 {print $1}' hash)  qt.7z" | shasum -a 256 -c -
+            "$(command -v 7z || command -v 7zz)" x qt.7z "-o$RUNNER_TEMP/Qt" -y -bso0
+          done < archives
+          qtbin=$(dirname "$(find "$RUNNER_TEMP/Qt" -type f -name qmake -print -quit)")
+          printf '[Paths]\nPrefix=..\n' > "$qtbin/qt.conf"
+          echo "$qtbin" >> "$GITHUB_PATH"
+
+      - name: Build pinned storage libraries
+        run: |
+          cmake -S cmake/storage -B storage-build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$STORAGE_ROOT" -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DZSTD_DISABLE_ASM=ON
+          cmake --build storage-build --target install --parallel 4
+
+      - name: Build and deploy universal app
+        run: |
+          mkdir build
+          cd build
+          qmake ../lexicon.pro CONFIG+=release "QMAKE_APPLE_DEVICE_ARCHS=arm64 x86_64"
+          make -j4
+          macdeployqt Lexicon.app -qmldir=../src -always-overwrite -no-strip -codesign=-
+          cp ../LICENSE ../android/assets/*-LICENSE.txt Lexicon.app/Contents/Resources/
+          cp ../src/cmudict/LICENSE Lexicon.app/Contents/Resources/CMUdict-LICENSE.txt
+          codesign --force --deep --sign - --timestamp=none Lexicon.app
+          mkdir image
+          mv Lexicon.app image/
+          ln -s /Applications image/Applications
+          hdiutil create -volname Lexicon -srcfolder image -format UDZO Lexicon-macOS-universal.dmg
+
+      - name: Verify mounted DMG, migration and startup
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/mounted"
+          hdiutil attach build/Lexicon-macOS-universal.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/Lexicon.app"
+          exe="$app/Contents/MacOS/Lexicon"
+          codesign --verify --deep --strict "$app"
+          plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"
+          find "$app/Contents" -type f -print0 | while IFS= read -r -d '' path; do
+            if file -b "$path" | grep -q 'Mach-O'; then
+              lipo "$path" -verify_arch arm64 x86_64
+            fi
+          done
+          export PATH=/usr/bin:/bin HOME="$RUNNER_TEMP/profile" QT_FORCE_STDERR_LOGGING=1
+          export CFFIXED_USER_HOME="$HOME"
+          profile="$HOME/Library/Application Support/lexicon"
+          mkdir -p "$profile"
+          echo '[{"word":"sample","extra":"é"}]' > "$profile/notebook.json"
+          "$exe" --migrate-storage
+          test -s "$profile/notebook.msgpack.zst"
+          "$exe" --export-legacy-wordbook "$HOME/export.json"
+          grep -q 'sample' "$HOME/export.json"
+          "$exe" > startup.log 2>&1 &
+          pid=$!
+          sleep 8
+          cat startup.log
+          kill -0 "$pid"
+          kill "$pid"
+          wait "$pid" || true
+          if grep -E 'failed to load component|is not installed|Cannot load library' startup.log; then exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lexicon-macOS-universal
+          path: build/Lexicon-macOS-universal.dmg
+          if-no-files-found: error

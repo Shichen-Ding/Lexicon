@@ -1,8 +1,8 @@
 # Lexicon
 
-> **Storage upgrade in the development build.** Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Earlier releases cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
+> **Storage upgrade in v0.2.0.** Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Earlier releases cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
 
-Lexicon is an open-source English dictionary and personal wordbook for Windows and Arch Linux, including Omarchy. Look up a word, pick the meaning you encountered, and save the sentence you found it in.
+Lexicon is an open-source English dictionary and personal wordbook for macOS, Windows and Arch Linux, including Omarchy. Look up a word, pick the meaning you encountered, and save the sentence you found it in.
 
 When a plane **takes off** and a career **takes off**, the same phrase means two different things. Lexicon keeps those examples under separate definitions so you can revisit each meaning in context.
 
@@ -17,7 +17,8 @@ When a plane **takes off** and a career **takes off**, the same phrase means two
 | Platform | Download | Install |
 | --- | --- | --- |
 | Windows x64 | [Desktop ZIP](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-Windows-x64.zip) | Extract the entire archive and run `lexicon.exe`. |
-| Arch Linux / Omarchy x86-64 | [v0.1.14 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.14/lexicon-0.1.14-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.1.14-1-x86_64.pkg.tar.zst` in the download directory. |
+| macOS 14+ · Apple silicon and Intel | [Universal DMG](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-macOS-universal.dmg) | Drag Lexicon to Applications. This experimental build is ad hoc signed and has no Apple notarization. Gatekeeper may block first launch. |
+| Arch Linux / Omarchy x86-64 | [v0.2.0 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.0/lexicon-0.2.0-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.0-1-x86_64.pkg.tar.zst` in the download directory. |
 | Android | [Experimental APK from v0.1.10](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Download the APK on your device and open it to install. |
 
 ## What you can do on desktop
