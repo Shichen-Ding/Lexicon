@@ -446,7 +446,9 @@ private slots:
         QTemporaryDir dir;
         QFile legacy(dir.filePath("notebook.json"));
         QVERIFY(legacy.open(QIODevice::WriteOnly));
-        const QByteArray entry = R"([{"word":"willow","updated":"2025-01-01T12:00:00.000Z"}])";
+        const QByteArray entry = R"([
+            {"word": "willow", "updated": "2025-01-01T12:00:00.000Z"}
+        ])";
         QCOMPARE(legacy.write(entry), entry.size());
         legacy.close();
 
@@ -456,6 +458,9 @@ private slots:
         QVERIFY(backend.saveSentence("amble", "verb", "Walk slowly", "We ambled home."));
 
         Backend reopened(dir.path());
+        QVERIFY(legacy.open(QIODevice::ReadOnly));
+        QCOMPARE(legacy.readAll(), QJsonDocument::fromVariant(reopened.notebook()).toJson(QJsonDocument::Compact));
+        legacy.close();
         const auto first = reopened.notebook().at(0).toMap();
         QCOMPARE(first.value("created"), first.value("updated"));
         auto legacyEntry = reopened.notebook().at(1).toMap();
@@ -467,7 +472,7 @@ private slots:
         QFile exported(dir.filePath("export.json"));
         QVERIFY(reopened.exportNotebook(QUrl::fromLocalFile(exported.fileName()), entries));
         QVERIFY(exported.open(QIODevice::ReadOnly));
-        QCOMPARE(QJsonDocument::fromJson(exported.readAll()), QJsonDocument::fromVariant(entries));
+        QCOMPARE(exported.readAll(), QJsonDocument::fromVariant(entries).toJson(QJsonDocument::Compact));
         exported.close();
 
         QTemporaryDir restoredDir;

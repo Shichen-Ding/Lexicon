@@ -265,6 +265,14 @@ bool readNotebook(const QString &path, QVariantList &entries)
     return true;
 }
 
+bool writeNotebook(const QString &path, const QVariantList &entries)
+{
+    QSaveFile file(path);
+    const QByteArray data = QJsonDocument::fromVariant(entries).toJson(QJsonDocument::Compact);
+    return file.open(QIODevice::WriteOnly)
+        && file.write(data) == data.size() && file.commit();
+}
+
 qsizetype notebookWordIndex(const QVariantList &entries, const QString &word)
 {
     for (qsizetype i = 0; i < entries.size(); ++i) {
@@ -2991,10 +2999,7 @@ bool Backend::importNotebook(const QUrl &source)
 
 bool Backend::exportNotebook(const QUrl &destination, const QVariantList &entries) const
 {
-    QSaveFile file(destination.toLocalFile());
-    const QByteArray data = QJsonDocument::fromVariant(entries).toJson();
-    return file.open(QIODevice::WriteOnly)
-        && file.write(data) == data.size() && file.commit();
+    return writeNotebook(destination.toLocalFile(), entries);
 }
 
 bool Backend::renameNotebookWord(const QString &word, const QString &replacement)
@@ -3163,14 +3168,8 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change)
     if (!change(updated))
         return false;
 
-    if (updated != previous) {
-        QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly))
-            return false;
-        const QByteArray data = QJsonDocument::fromVariant(updated).toJson();
-        if (file.write(data) != data.size() || !file.commit())
-            return false;
-    }
+    if (updated != previous && !writeNotebook(path, updated))
+        return false;
 
     lock.unlock();
     setSavedRecords(updated);
