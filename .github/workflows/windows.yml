@@ -40,6 +40,24 @@ jobs:
           "[Paths]`nPrefix=.." | Set-Content "$qtBin/qt.conf"
           "$qtBin" >> $env:GITHUB_PATH
 
+      - name: Build Brotli
+        shell: pwsh
+        run: |
+          $archive = "$env:RUNNER_TEMP/brotli.tar.gz"
+          $root = "$env:RUNNER_TEMP/brotli"
+          Invoke-WebRequest https://github.com/google/brotli/archive/v1.2.1.tar.gz -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne "98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f") {
+            throw "Brotli checksum mismatch"
+          }
+          tar -xf $archive -C $env:RUNNER_TEMP
+          $source = "$env:RUNNER_TEMP/brotli-1.2.1"
+          cmake -S $source -B "$root-build" -A x64 -DBUILD_SHARED_LIBS=OFF -DBROTLI_BUILD_TOOLS=OFF "-DCMAKE_INSTALL_PREFIX=$root"
+          if ($LASTEXITCODE) { throw "Brotli configuration failed" }
+          cmake --build "$root-build" --config Release --target install
+          if ($LASTEXITCODE) { throw "Brotli build failed" }
+          Copy-Item "$source/LICENSE" "$root/LICENSE"
+          "BROTLI_ROOT=$root" >> $env:GITHUB_ENV
+
       - name: Build and deploy Lexicon
         shell: cmd
         run: |
@@ -52,6 +70,7 @@ jobs:
           copy release\lexicon.exe package\lexicon.exe || exit /b 1
           copy ..\LICENSE package\LICENSE || exit /b 1
           copy ..\src\cmudict\LICENSE package\CMUdict-LICENSE.txt || exit /b 1
+          copy "%BROTLI_ROOT%\LICENSE" package\Brotli-LICENSE.txt || exit /b 1
           windeployqt --release --compiler-runtime --qmldir ..\src package\lexicon.exe || exit /b 1
 
       - name: Bundle GitHub sign-in helper

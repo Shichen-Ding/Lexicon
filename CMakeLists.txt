@@ -10,6 +10,7 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Gui Qml Quick QuickControls2 Network S
 qt_add_executable(Lexicon MANUAL_FINALIZATION
     src/main.cpp
     src/backend.cpp
+    src/notebookbackup.cpp
     src/backend.h
     src/dictionary.cpp
     src/pronunciation.cpp
@@ -26,6 +27,13 @@ target_compile_definitions(Lexicon PRIVATE LEXICON_MOBILE LEXICON_VERSION="${PRO
 
 if(ANDROID)
     include(FetchContent)
+    set(BUILD_SHARED_LIBS OFF)
+    set(BROTLI_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(brotli
+        URL https://github.com/google/brotli/archive/v1.2.1.tar.gz
+        URL_HASH SHA256=98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f)
+    FetchContent_MakeAvailable(brotli)
+    target_include_directories(Lexicon PRIVATE "${brotli_SOURCE_DIR}/c/include")
     FetchContent_Declare(android_openssl
         URL https://github.com/KDAB/android_openssl/archive/b71f1470962019bd89534a2919f5925f93bc5779.tar.gz
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
@@ -51,4 +59,5 @@ if(ANDROID)
     )
 endif()
 
+target_link_libraries(Lexicon PRIVATE brotlienc brotlidec brotlicommon)
 qt_finalize_target(Lexicon)

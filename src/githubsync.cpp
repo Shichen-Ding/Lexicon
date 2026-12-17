@@ -1037,7 +1037,7 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
             return false;
         entries = merged.toVariantList();
         return true;
-    });
+    }, Backup::BeforeChange);
     m_syncConflict = conflict;
     m_conflictLocal = conflictLocal;
     m_conflictRemote = conflictRemote;

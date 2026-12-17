@@ -16,6 +16,9 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "notebookbackup.h"
+#include <QSaveFile>
+#include <brotli/encode.h>
 #include "dictionary.h"
 #include "pronunciation.h"
 #include "theme.h"
@@ -439,6 +442,132 @@ private slots:
 
         Backend reopened(dir.path());
         QVERIFY(reopened.history().isEmpty());
+    }
+
+    void compressedNotebookIntegrity()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("snapshot.json.br");
+        const QByteArray json = R"([{"word":"café","extra":{"number":9007199254740993,"list":[null,false]}}])";
+        QVERIFY(NotebookBackup::write(path, json));
+        QCOMPARE(NotebookBackup::read(path), json);
+        auto bytes = NotebookBackup::encode(json);
+        QVERIFY(NotebookBackup::decode(bytes.chopped(1)).isEmpty());
+        QVERIFY(NotebookBackup::decode(bytes + "garbage").isEmpty());
+        bytes[bytes.size()/2] ^= 1;
+        QVERIFY(NotebookBackup::decode(bytes).isEmpty());
+
+        // A valid Brotli stream with the wrong digest or a future version.
+        for (int version : {1, 2}) {
+            const QByteArray payload = "{\"format\":\"lexicon-wordbook\",\"version\":" + QByteArray::number(version)
+                + ",\"sha256\":\"" + (version == 1 ? QByteArray(64, '0')
+                    : QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex())
+                + "\",\"records\":" + json + "}";
+            size_t n = BrotliEncoderMaxCompressedSize(payload.size());
+            QByteArray out(n, Qt::Uninitialized);
+            QVERIFY(BrotliEncoderCompress(5, 22, BROTLI_MODE_TEXT, payload.size(),
+                reinterpret_cast<const uint8_t *>(payload.constData()), &n, reinterpret_cast<uint8_t *>(out.data())));
+            QVERIFY(NotebookBackup::decode(out.left(n)).isEmpty());
+        }
+        QVERIFY(!NotebookBackup::write(path, "{}"));
+        {
+            QSaveFile interrupted(path);
+            QVERIFY(interrupted.open(QIODevice::WriteOnly));
+            QVERIFY(interrupted.write("partial") > 0);
+            interrupted.cancelWriting();
+        }
+        QCOMPARE(NotebookBackup::read(path), json);
+    }
+
+    void automaticBackupsRestoreOfflineAndPreserveMetadata()
+    {
+        QTemporaryDir dir;
+        const auto path = dir.filePath("notebook.json");
+        const QByteArray json = R"([{"word":"test","custom":{"number":9007199254740993,"value":[null,true,"字"]},"senses":[{"definition":"Trial","partOfSpeech":"noun","sentences":["A test."],"future":42}]}])";
+        write(path, json);
+        Backend device(dir.path());
+        QCOMPARE(device.notebookBackups().size(), 1);
+        const auto url = device.notebookBackups().first().toMap()["url"].toUrl();
+        QCOMPARE(NotebookBackup::read(url.toLocalFile()), json);
+        const auto stale = device.notebookRevision();
+        QVERIFY(device.saveSentence("other", "noun", "Another", "The other one."));
+        QVERIFY(!device.restoreNotebook(url, stale).isEmpty());
+        QCOMPARE(device.notebook().size(), 2);
+        const auto latest = device.notebookRevision();
+        {
+            QLockFile busy(path + ".lock");
+            QVERIFY(busy.tryLock());
+            QVERIFY(!device.restoreNotebook(url, latest).isEmpty());
+        }
+        QCOMPARE(device.notebookRevision(), latest);
+        QVERIFY(device.restoreNotebook(url, latest).isEmpty());
+        QCOMPARE(device.notebook().size(), 1);
+        QCOMPARE(device.notebookRevision(), stale);
+        QCOMPARE(device.notebookBackups().size(), 2);
+        QTemporaryDir fresh;
+        Backend other(fresh.path());
+        QVERIFY(other.importNotebook(url));
+        QCOMPARE(other.notebook(), device.notebook());
+
+        const auto broken = dir.filePath("bad.json.br");
+        write(broken, NotebookBackup::encode(json).chopped(4));
+        QVERIFY(!device.importNotebook(QUrl::fromLocalFile(broken)));
+        QVERIFY(!device.restoreNotebook(QUrl::fromLocalFile(broken), stale).isEmpty());
+        QCOMPARE(device.notebookRevision(), stale);
+        const auto legacy = dir.filePath("export.json");
+        write(legacy, json);
+        write(path, "interrupted");
+        Backend damaged(dir.path());
+        QVERIFY(!damaged.backupWarning().isEmpty());
+        QVERIFY(!damaged.saveSentence("other", "noun", "Another", "Sentence."));
+        QVERIFY(damaged.restoreNotebook(QUrl::fromLocalFile(legacy), damaged.notebookRevision()).isEmpty());
+        QCOMPARE(damaged.notebookRevision(), stale);
+        QCOMPARE(QDir(dir.path()).entryList({"notebook.json.damaged-*"}).size(), 1);
+        QVERIFY(QFile::remove(path));
+        write(dir.filePath("github-sync.json"), R"({"enabled":false,"hasRemote":true,"base":[{"word":"remote"}]})");
+        Backend missing(dir.path());
+        QVERIFY(!missing.saveSentence("new", "noun", "New", "New word."));
+        QVERIFY(missing.restoreNotebook(url, missing.notebookRevision()).isEmpty());
+        QCOMPARE(missing.notebookRevision(), stale);
+        QFile settings(dir.filePath("github-sync.json"));
+        QVERIFY(settings.open(QIODevice::ReadOnly));
+        const auto state = QJsonDocument::fromJson(settings.readAll()).object();
+        QVERIFY(!state.contains("base"));
+        QVERIFY(!state.value("enabled").toBool());
+        QVERIFY(state.value("hasRemote").toBool());
+    }
+
+    void backupRotationProtectsUnrelatedFiles()
+    {
+        QTemporaryDir dir;
+        const QDir backups(dir.filePath("backups"));
+        QVERIFY(backups.mkpath("."));
+        write(backups.filePath("before-user.json.br"), "keep");
+        for (int i = 0; i < 12; ++i) {
+            const auto content = "[{\"word\":\"" + QByteArray::number(i) + "\"}]";
+            QVERIFY(NotebookBackup::snapshot(dir.path(), content, true));
+        }
+        QCOMPARE(NotebookBackup::files(dir.path()).size(), 10);
+        QVERIFY(backups.exists("before-user.json.br"));
+        QVERIFY(NotebookBackup::snapshot(dir.path(), "[]", false));
+        QVERIFY(NotebookBackup::snapshot(dir.path(), "[]", false));
+        QCOMPARE(NotebookBackup::files(dir.path()).size(), 11);
+    }
+
+    void safetyBackupFailureDoesNotDeleteWords()
+    {
+        QTemporaryDir dir;
+        Backend device(dir.path());
+        QVERIFY(device.saveSentence("test", "noun", "Trial", "A test."));
+        write(dir.filePath("backups"), "not a directory");
+        QVERIFY(!device.deleteNotebookWord("test"));
+        QCOMPARE(device.notebook().size(), 1);
+        QVERIFY(!device.backupWarning().isEmpty());
+        QVERIFY(QFile::remove(dir.filePath("backups")));
+        QVERIFY(device.deleteNotebookWord("test"));
+        QCOMPARE(device.notebookBackups().size(), 1);
+        QVERIFY(device.importNotebook(device.notebookBackups().first().toMap()["url"].toUrl()));
+        QCOMPARE(device.notebook().size(), 1);
     }
 
     void notebookKeepsEncounterDateForLegacyEntriesAndExportsIt()
@@ -1002,6 +1131,18 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         Backend disconnected(firstDir.path());
         QVERIFY(!disconnected.githubSyncEnabled());
         QCOMPARE(disconnected.notebook(), second.notebook());
+
+        // Restoring an older snapshot must not silently erase a newer cloud edit.
+        const auto local = firstDir.filePath("older.json.br");
+        QVERIFY(NotebookBackup::write(local, R"([{"word":"birch","senses":[{"partOfSpeech":"noun","definition":"A tree","sentences":["Older."]}]}])"));
+        QVERIFY(disconnected.restoreNotebook(QUrl::fromLocalFile(local), disconnected.notebookRevision()).isEmpty());
+        QVERIFY(!disconnected.githubSyncEnabled());
+        disconnected.syncWithGitHub();
+        QTRY_COMPARE(disconnected.githubSyncConflict(), QString("birch"));
+        disconnected.resolveGitHubConflict(false);
+        QTRY_COMPARE(disconnected.githubSyncStatus(), synced);
+        QCOMPARE(disconnected.notebook(), second.notebook());
+        disconnected.disconnectGitHub();
 
         QFile repo(cloud.filePath("repository"));
         QVERIFY(repo.open(QIODevice::WriteOnly | QIODevice::Truncate));

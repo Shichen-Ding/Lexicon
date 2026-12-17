@@ -37,10 +37,15 @@ ApplicationWindow {
         onActivated: navigation.currentIndex = 0
     }
 
+    RestoreNotebookDialog {
+        id: restoreDialog
+        onCompleted: message => mobile.importStatus = message
+    }
+
     FileDialog {
         id: importFile
         title: qsTr("Import Wordbook")
-        nameFilters: [qsTr("Wordbook JSON (*.json)"), qsTr("All files (*)")]
+        nameFilters: [qsTr("Wordbook files (*.json *.json.br)"), qsTr("All files (*)")]
         onAccepted: mobile.importStatus = backend.importNotebook(selectedFile)
             ? qsTr("Wordbook imported.") : qsTr("Could not import this Wordbook file.")
     }
@@ -246,6 +251,17 @@ ApplicationWindow {
                     Accessible.name: qsTr("Import Wordbook")
                     onClicked: importFile.open()
                 }
+                ToolButton {
+                    icon.source: "qrc:/icons/history.svg"
+                    Accessible.name: qsTr("Restore backup")
+                    onClicked: restoreDialog.open()
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: backend.backupWarning
+                wrapMode: Text.Wrap
             }
             Label {
                 Layout.fillWidth: true

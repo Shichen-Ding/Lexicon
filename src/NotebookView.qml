@@ -590,6 +590,20 @@ Column {
                             onClicked: downloadDialog.open()
                         }
 
+                        Button {
+                            ClickCursor {}
+                            text: qsTr("Restore backup…")
+                            enabled: !backend.githubSyncBusy
+                            onClicked: restoreDialog.open()
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: backend.backupWarning
+                            wrapMode: Text.Wrap
+                        }
+
                         Label {
                             Layout.fillWidth: true
                             visible: text.length > 0
@@ -967,10 +981,15 @@ Column {
         }
     }
 
+    RestoreNotebookDialog {
+        id: restoreDialog
+        onCompleted: message => notebook.transferStatus = message
+    }
+
     FileDialog {
         id: importDialog
         title: qsTr("Import wordbook")
-        nameFilters: [qsTr("JSON files (*.json)")]
+        nameFilters: [qsTr("Wordbook files (*.json *.json.br)")]
         onAccepted: notebook.transferStatus = backend.importNotebook(selectedFile)
             ? qsTr("Wordbook imported.") : qsTr("Could not import the wordbook.")
     }

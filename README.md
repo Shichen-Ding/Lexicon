@@ -76,6 +76,26 @@ GitHub retains previous snapshots in the repository's commit history. Version 0.
 
 You can also move notebook data manually under **Settings → Data & Sync** using **Export wordbook** and **Import wordbook**.
 
+### Local Wordbook backups
+
+Lexicon keeps up to 30 daily snapshots and 10 safety copies on this device.
+It checks the Wordbook at startup and refreshes the daily snapshot after 15 seconds
+without edits or on a normal exit with pending changes. It skips unchanged data.
+It also saves a safety copy before replacing an existing Wordbook, importing changes,
+deleting words, revising or deleting sentences, and applying changes from GitHub.
+
+Open **Settings → Data & Sync → Restore backup** to choose a snapshot or an older
+JSON export. On mobile, use the history icon in Wordbook. Recovery works offline.
+Restoring replaces the entire Wordbook, preserves the previous file and pauses
+GitHub sync. Reconnect to merge with the cloud and review conflicting words.
+Use **Import wordbook** instead to combine entries with your current Wordbook.
+
+Snapshots contain all fields in the local notebook, including dictionary-only
+records. They do not include Notepad, Practice, credentials or settings. On Linux,
+the folder is `~/.local/state/lexicon/backups/`. The `.json.br` files contain
+Brotli-compressed JSON with a format version and a SHA-256 checksum. They are
+unencrypted. Keep a copy on another device to protect against disk failure.
+
 ## Shortcuts
 
 Open **Settings → Shortcuts** to change a binding or restore the defaults below.
@@ -95,7 +115,7 @@ the definition card follows.
 
 ## Build
 
-On Arch Linux or Omarchy, use `qmake6`, `make`, a C++ compiler and Qt 6 with Qt Quick Controls. From the repository root, run the following commands.
+On Arch Linux or Omarchy, use `qmake6`, `make`, a C++ compiler, Brotli (`brotli`) and Qt 6 with Qt Quick Controls. From the repository root, run the following commands.
 
 ```sh
 bin/build     # build/lexicon

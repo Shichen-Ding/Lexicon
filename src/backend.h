@@ -51,6 +51,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList dictionarySenses READ dictionarySenses NOTIFY dictionarySensesChanged)
     Q_PROPERTY(QString savedContextDefinition READ savedContextDefinition NOTIFY dictionarySensesChanged)
     Q_PROPERTY(int wordPronunciationRevision READ wordPronunciationRevision NOTIFY wordPronunciationRevisionChanged)
+    Q_PROPERTY(QString backupWarning READ backupWarning NOTIFY backupWarningChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
     Q_PROPERTY(bool installingUpdate READ installingUpdate NOTIFY updateCheckChanged)
@@ -221,6 +222,10 @@ public:
     Q_INVOKABLE bool deleteSentence(const QString &word, const QString &partOfSpeech,
                                     const QString &definition, const QString &sentence);
 
+    QString backupWarning() const { return m_backupWarning; }
+    Q_INVOKABLE QVariantList notebookBackups() const;
+    Q_INVOKABLE QString notebookRevision() const;
+    Q_INVOKABLE QString restoreNotebook(const QUrl &source, const QString &expectedRevision);
     Q_INVOKABLE bool importNotebook(const QUrl &source);
     Q_INVOKABLE bool exportNotebook(const QUrl &destination, const QVariantList &entries) const;
     Q_INVOKABLE bool renameNotebookWord(const QString &word, const QString &replacement);
@@ -243,6 +248,7 @@ signals:
     void historyChanged();
     void shortcutsChanged();
     void notebookChanged();
+    void backupWarningChanged();
     void dictionarySensesChanged();
     void savedRecordsChanged();
     void wordPronunciationRevisionChanged();
@@ -300,7 +306,11 @@ private:
     void mergeHistory(const QJsonObject &remote);
     void rebuildHistory();
     void setSavedRecords(const QVariantList &records);
-    bool updateNotebook(const std::function<bool(QVariantList &)> &change);
+    enum class Backup { Scheduled, BeforeChange };
+    bool updateNotebook(const std::function<bool(QVariantList &)> &change, Backup backup = Backup::Scheduled);
+    void snapshotNotebook();
+    void setBackupWarning(const QString &warning);
+    bool notebookMissing() const;
     QString pronunciationKey(const QString &word) const;
     void storeWordPronunciations(const QString &word, const QVariantList &entries);
     void fetchWordPronunciation(const QString &word, QStringList sources);
@@ -397,6 +407,8 @@ private:
     QVariantMap m_shortcuts;
     QStringList m_phraseMatches;
     QVariantList m_notebook;
+    QTimer m_backupTimer;
+    QString m_backupWarning;
     QVariantList m_savedRecords;
 
     QString frequencyKey(const QString &term) const;
