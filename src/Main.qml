@@ -323,6 +323,10 @@ ApplicationWindow {
         const provider = notebook.modelSettings
         if (!provider.modelReady())
             return
+        if (requestedSentence !== submittedSentence) {
+            sentenceTerms = []
+            hasSentenceAnalysis = false
+        }
         analyzingSentence = true
         sentenceError = ""
         scroll.contentItem.contentY = 0
@@ -980,8 +984,8 @@ ApplicationWindow {
                         Button {
                             ClickCursor {}
                             text: qsTr("Regenerate")
-                            visible: win.hasSentenceAnalysis
-                            enabled: !win.analyzingSentence && !notebook.modelSettings.busy
+                            visible: win.hasSentenceAnalysis && !win.analyzingSentence
+                            enabled: !notebook.modelSettings.busy
                                 && sentenceInput.text === win.submittedSentence
                             flat: true
                             onClicked: win.analyzeSentence(true)
@@ -1062,7 +1066,7 @@ ApplicationWindow {
                            : win.currentPage === "practice" ? exercises.height
                            : win.currentPage === "calendar" ? activityCalendar.height
                            : win.currentPage === "wordmap" ? wordMap.height
-                           : win.sentenceMode ? analysisResults.height : contentColumn.height)
+                           : win.sentenceMode ? (win.analyzingSentence ? 0 : analysisResults.height) : contentColumn.height)
                           + 8
 
                     NotebookView {
@@ -1135,7 +1139,7 @@ ApplicationWindow {
                         x: (page.width - width) / 2
                         y: 8
                         spacing: 8
-                        visible: win.currentPage === "dictionary" && win.sentenceMode
+                        visible: win.currentPage === "dictionary" && win.sentenceMode && !win.analyzingSentence
 
                         Label {
                             width: parent.width
