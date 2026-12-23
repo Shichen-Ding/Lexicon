@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Controls.Material
 import QtQuick.Dialogs
 import QtQuick.Effects
@@ -375,6 +376,72 @@ Column {
         }
     }
 
+    component OptionLabel: Label {
+        leftPadding: parent.mirrored ? 0 : parent.indicator.width + parent.spacing
+        rightPadding: parent.mirrored ? parent.indicator.width + parent.spacing : 0
+        text: parent.text
+        font: parent.font
+        color: parent.Material.foreground
+        wrapMode: Text.Wrap
+        verticalAlignment: Text.AlignVCenter
+    }
+
+    component SettingsDivider: Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        Layout.topMargin: 7
+        Layout.bottomMargin: 7
+        color: Window.window.lineColor
+    }
+
+    component RadioPreference: ColumnLayout {
+        id: preference
+        required property string title
+        required property var options
+        required property var value
+        signal selected(var choice)
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        spacing: 1
+
+        Label {
+            Layout.fillWidth: true
+            text: preference.title
+            wrapMode: Text.Wrap
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: 4
+
+            Repeater {
+                model: preference.options
+                RadioButton {
+                    required property var modelData
+                    text: modelData.label
+                    checked: preference.value === modelData.value
+                    readonly property int columnWidth: Typography.scaled(112, backend.fontSizePercent, Window.window)
+                    width: Math.min(parent.width, parent.width >= 3 * columnWidth + 8
+                                    ? Math.max(implicitWidth, columnWidth) : implicitWidth)
+                    contentItem: OptionLabel {}
+                    verticalPadding: 6
+                    Material.foreground: checked ? theme.accent : Window.window.textPrimary
+                    Accessible.description: preference.title
+                    onClicked: if (checked) preference.selected(modelData.value)
+                    ClickCursor {}
+                }
+            }
+        }
+    }
+
+    component SettingsNote: Label {
+        Layout.fillWidth: true
+        color: Window.window.textSecondary
+        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+        wrapMode: Text.Wrap
+    }
+
     Dialog {
         id: settingsDialog
         objectName: "settingsDialog"
@@ -633,43 +700,82 @@ Column {
 
                         SettingsCheckBox {
                             id: backgroundUpdates
+                            contentItem: OptionLabel {}
+                            verticalPadding: 6
                             Layout.fillWidth: true
                             text: qsTr("Auto update in the background")
                             checked: backend.automaticUpdates
                             onToggled: backend.automaticUpdates = checked
                         }
 
-                        Label {
-                            text: qsTr("Update download source")
-                        }
-
-                        Dropdown {
-                            Layout.fillWidth: true
-                            Accessible.name: qsTr("Update download source")
-                            model: [qsTr("GitHub"), qsTr("GH-Proxy mirror")]
-                            currentIndex: backend.preferUpdateMirror ? 1 : 0
-                            onActivated: (index) => backend.preferUpdateMirror = index === 1
-                        }
-
-                        Label {
-                            Layout.fillWidth: true
+                        SettingsNote {
                             visible: Qt.platform.os === "linux" && backgroundUpdates.checked
                             text: qsTr("System-managed installations still need authorization.")
+                        }
+
+                        RadioPreference {
+                            Layout.topMargin: 6
+                            title: qsTr("Update download source")
+                            options: [
+                                { label: qsTr("GitHub"), value: false },
+                                { label: qsTr("GH-Proxy mirror"), value: true }
+                            ]
+                            value: backend.preferUpdateMirror
+                            onSelected: choice => backend.preferUpdateMirror = choice
+                        }
+
+                        SettingsDivider {}
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Current version: %1").arg(Qt.application.version)
                             wrapMode: Text.Wrap
                         }
 
                         Button {
                             ClickCursor {}
+                            id: checkUpdates
+                            Layout.maximumWidth: settingsPage.availableWidth
                             text: qsTr("Check for updates")
+                            leftPadding: 14
+                            rightPadding: 14
+                            background: Rectangle {
+                                implicitHeight: 36
+                                radius: height / 2
+                                color: checkUpdates.down || checkUpdates.hovered || checkUpdates.visualFocus
+                                    ? Qt.alpha(theme.accent, 0.12) : Qt.alpha(Window.window.textPrimary, 0.06)
+                                border.color: checkUpdates.visualFocus ? theme.accent : Window.window.lineColor
+                            }
+                            contentItem: Label {
+                                text: checkUpdates.text
+                                font: checkUpdates.font
+                                color: checkUpdates.enabled ? Window.window.textPrimary : Window.window.textSecondary
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                wrapMode: Text.Wrap
+                            }
                             enabled: !backend.checkingForUpdates && !backend.installingUpdate && !backend.updatePending
                             onClicked: backend.checkForUpdates(true)
                         }
 
-                        Label {
+                        RowLayout {
                             Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: backend.updateStatus
-                            wrapMode: Text.Wrap
+                            visible: !!backend.updateStatus
+                            spacing: 6
+
+                            ControlsImpl.IconImage {
+                                visible: backend.upToDate
+                                source: "qrc:/icons/natural.svg"
+                                sourceSize: Qt.size(updateMessage.font.pixelSize, updateMessage.font.pixelSize)
+                                color: "#81C995"
+                                Accessible.ignored: true
+                            }
+                            Label {
+                                id: updateMessage
+                                Layout.fillWidth: true
+                                text: backend.updateStatus
+                                wrapMode: Text.Wrap
+                            }
                         }
 
                         UpdateProgress {
@@ -688,62 +794,45 @@ Column {
                             SettingsCheckBox {
                                 required property var modelData
                                 Layout.fillWidth: true
+                                verticalPadding: 6
+                                contentItem: OptionLabel {}
                                 text: modelData.name
                                 checked: backend.enabledSources.some(source => source.id === modelData.id)
                                 onToggled: backend.setDictionaryEnabled(modelData.id, checked)
                             }
                         }
 
-                        GridLayout {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 8
-                            columns: width >= Typography.scaled(340, backend.fontSizePercent, Window.window) ? 2 : 1
-                            columnSpacing: 12
-                            uniformCellWidths: true
+                        SettingsDivider {}
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 2
-                                Label {
-                                    text: qsTr("Pronunciation")
-                                }
+                        RadioPreference {
+                            title: qsTr("Pronunciation")
+                            options: [
+                                { label: qsTr("IPA"), value: 0 },
+                                { label: qsTr("Simplified"), value: 1 },
+                                { label: qsTr("Both"), value: 2 }
+                            ]
+                            value: backend.pronunciationFormat
+                            onSelected: choice => backend.pronunciationFormat = choice
+                        }
 
-                                Dropdown {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    Accessible.name: qsTr("Pronunciation")
-                                    model: [qsTr("IPA"), qsTr("Simplified"), qsTr("Both")]
-                                    currentIndex: backend.pronunciationFormat
-                                    onActivated: backend.pronunciationFormat = currentIndex
-                                }
-                            }
+                        RadioPreference {
+                            Layout.topMargin: 6
+                            title: qsTr("AI clarification")
+                            options: [
+                                { label: qsTr("Precise"), value: "precise" },
+                                { label: qsTr("Accessible"), value: "accessible" },
+                                { label: qsTr("Simple"), value: "simple" }
+                            ]
+                            value: backend.definitionClarity
+                            onSelected: choice => backend.definitionClarity = choice
+                        }
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 2
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: qsTr("Clarify with AI")
-                                    wrapMode: Text.Wrap
-                                }
-
-                                Dropdown {
-                                    Layout.fillWidth: true
-                                    Layout.minimumWidth: 0
-                                    Accessible.name: qsTr("Clarify with AI")
-                                    textRole: "label"
-                                    valueRole: "level"
-                                    model: [
-                                        { label: qsTr("Precise"), level: "precise" },
-                                        { label: qsTr("Accessible"), level: "accessible" },
-                                        { label: qsTr("Simple"), level: "simple" }
-                                    ]
-                                    currentValue: backend.definitionClarity
-                                    onActivated: backend.definitionClarity = currentValue
-                                }
-                            }
+                        SettingsNote {
+                            text: backend.definitionClarity === "precise"
+                                ? qsTr("Uses more advanced words when they make the meaning clearer.")
+                                : backend.definitionClarity === "simple"
+                                ? qsTr("Uses basic words and short sentences.")
+                                : qsTr("Uses familiar, everyday words and avoids jargon.")
                         }
                     }
 

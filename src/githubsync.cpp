@@ -180,6 +180,7 @@ void Backend::checkForUpdates(bool manual)
         args->flags |= CREATE_NO_WINDOW;
     });
 #endif
+    m_upToDate = false;
     m_updateStatus = tr("Checking for updates…");
     emit updateCheckChanged();
 
@@ -199,6 +200,7 @@ void Backend::checkForUpdates(bool manual)
                    || release.value("draft").toBool() || release.value("prerelease").toBool()) {
             m_updateStatus = tr("No stable update information was available.");
         } else if (available <= installed) {
+            m_upToDate = true;
             m_updateStatus = tr("Lexicon is up to date.");
         } else {
             QString assetName;

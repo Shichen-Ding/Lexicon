@@ -929,8 +929,16 @@ esac
         Backend backend(dir.filePath("state"));
         QStringList stages;
         connect(&backend, &Backend::updateCheckChanged, this, [&] { stages.append(backend.updateStatus()); });
+        QVERIFY(!backend.upToDate());
+        QCoreApplication::setApplicationVersion("99.0.0");
         backend.checkForUpdates(true);
+        QTRY_VERIFY(backend.upToDate());
+        QVERIFY(!backend.canInstallUpdate());
+        QCoreApplication::setApplicationVersion("0.1.8");
+        backend.checkForUpdates(true);
+        QVERIFY(!backend.upToDate());
         QTRY_VERIFY(backend.canInstallUpdate());
+        QVERIFY(!backend.upToDate());
         backend.installUpdate(false, useMirror);
         QCOMPARE(backend.updateProgress(), 0.0);
         QTRY_COMPARE(backend.updateProgress(), 0.5);

@@ -62,6 +62,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool automaticUpdates READ automaticUpdates WRITE setAutomaticUpdates NOTIFY automaticUpdatesChanged)
     Q_PROPERTY(bool preferUpdateMirror READ preferUpdateMirror WRITE setPreferUpdateMirror NOTIFY preferUpdateMirrorChanged)
     Q_PROPERTY(QString whatsNew READ whatsNew CONSTANT)
+    Q_PROPERTY(bool upToDate READ upToDate NOTIFY updateCheckChanged)
     Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged)
     Q_PROPERTY(double updateProgress READ updateProgress NOTIFY updateCheckChanged)
     Q_PROPERTY(QString updateDetail READ updateDetail NOTIFY updateCheckChanged)
@@ -107,6 +108,7 @@ public:
     Q_INVOKABLE bool rememberContextDefinition(const QString &word, const QString &definition);
 
     bool checkingForUpdates() const { return m_releaseCheck != nullptr; }
+    bool upToDate() const { return m_upToDate; }
     QString updateStatus() const { return m_updateStatus; }
     double updateProgress() const;
     QString updateDetail() const;
@@ -375,6 +377,7 @@ private:
     void finishBackgroundUpdate(const QString &version);
     void loadWhatsNew();
     void saveUpdateNotes();
+    bool m_upToDate = false;
     QString m_updateStatus;
     QString m_updateDetail;
     qint64 m_updateBytes = 0;
