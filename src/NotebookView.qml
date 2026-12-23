@@ -82,8 +82,8 @@ Column {
     }
 
     property int frequencyRevision: 0
-    property var pendingWords: []
-    property string pendingWord: ""
+    readonly property bool fetchingRarity: rarityLookup.nextIndex < savedEntries.length
+        || rarityLookup.pendingWord.length > 0
     property string transferStatus: ""
     property bool searchWords: true
     property bool searchDefinitions: true
@@ -254,9 +254,8 @@ Column {
         || null
 
     function queueFrequencies() {
-        pendingWords = savedEntries.map(item => item.word)
-        if (!pendingWord.length && pendingWords.length)
-            rarityLookup.restart()
+        rarityLookup.nextIndex = 0
+        rarityLookup.schedule()
     }
 
     Component.onCompleted: queueFrequencies()
@@ -276,26 +275,39 @@ Column {
         function onWordFrequencyChanged(word) {
             if (notebook.sortByRarity)
                 notebook.frequencyRevision++
-            if (word === notebook.pendingWord) {
-                notebook.pendingWord = ""
-                if (notebook.pendingWords.length)
-                    rarityLookup.restart()
+            if (word === rarityLookup.pendingWord) {
+                rarityLookup.pendingWord = ""
+                rarityLookup.schedule()
             }
         }
     }
 
     Timer {
         id: rarityLookup
-        interval: 350
+        property int nextIndex: 0
+        property string pendingWord: ""
+
+        function schedule(delay = 350) {
+            if (pendingWord.length || nextIndex >= notebook.savedEntries.length)
+                return
+            interval = delay
+            restart()
+        }
+
         onTriggered: {
-            while (notebook.pendingWords.length) {
-                const word = notebook.pendingWords[0]
-                notebook.pendingWords = notebook.pendingWords.slice(1)
+            // Walk the existing array in bounded batches so cache hits yield to scrolling.
+            const entries = notebook.savedEntries
+            const end = Math.min(nextIndex + 128, entries.length)
+            let i = nextIndex
+            while (i < end) {
+                const word = entries[i++].word
                 if (backend.requestWordFrequency(word)) {
-                    notebook.pendingWord = word.trim().replace(/\s+/g, " ").toLowerCase()
-                    return
+                    pendingWord = word.trim().replace(/\s+/g, " ").toLowerCase()
+                    break
                 }
             }
+            nextIndex = i
+            schedule(16)
         }
     }
 
@@ -664,7 +676,7 @@ Column {
                         Button {
                             ClickCursor {}
                             text: qsTr("Export wordbook")
-                            enabled: notebook.entry !== null && !notebook.pendingWords.length && !notebook.pendingWord.length
+                            enabled: notebook.entry !== null && !notebook.fetchingRarity
                             onClicked: downloadDialog.open()
                         }
 
@@ -685,7 +697,7 @@ Column {
                         Label {
                             Layout.fillWidth: true
                             visible: text.length > 0
-                            text: notebook.pendingWords.length || notebook.pendingWord.length
+                            text: notebook.fetchingRarity
                                 ? qsTr("Fetching word rarity…") : notebook.transferStatus
                             wrapMode: Text.Wrap
                         }
@@ -1479,6 +1491,7 @@ Column {
                 readonly property int resultHeight: notebook.searchPattern ? 96 : (notebook.compact ? 38 : 42)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                reuseItems: true
                 model: notebook.listRows
                 reveal.topInset: notebook.sortByRarity && !currentItem?.modelData.sectionStart ? notebook.rarityHeadingHeight : 0
 
