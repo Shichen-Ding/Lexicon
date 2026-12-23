@@ -38,7 +38,8 @@ Column {
         return linkedText(quoted, Array.from(wordsBySentence?.get(sentence) || []), "sentence")
     }
 
-    function linkedDefinition(text) {
+    function linkedDefinition(definitionText) {
+        const text = Typography.definitionText(definitionText)
         // A leading usage label can also be an inflection of a saved word.
         const labels = text.match(/^(?:\s*\([^()]+\)\s*)+/)
         const usage = /\b(slang|informal|formal|colloquial|vulgar|archaic|obsolete|dated|rare|figurative|figuratively|idiomatic|regional|dialectal|derogatory|offensive|humorous)\b/i

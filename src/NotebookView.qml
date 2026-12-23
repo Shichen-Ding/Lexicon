@@ -172,9 +172,11 @@ Column {
             return ""
         const senses = entry.senses || []
         if (searchDefinitions) {
-            const definition = senses.find(sense => searchPattern.test(sense.definition))
-            if (definition)
-                return definition.definition
+            for (const sense of senses) {
+                const definition = Typography.definitionText(sense.definition)
+                if (searchPattern.test(definition))
+                    return definition
+            }
         }
         if (searchSentences) {
             for (const sense of senses) {

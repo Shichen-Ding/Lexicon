@@ -3,6 +3,12 @@
 var sectionLabelSize = 16
 var minimumWindowScale = 0.8
 
+// Imported definitions can contain indented blank lines between inline words.
+// Keep ordinary line breaks and the underlying text used for editing intact.
+function definitionText(text) {
+    return (text ?? "").replace(/[ \t]*\r?\n(?:[ \t]+\r?\n)+[ \t]+/g, " ")
+}
+
 function windowFontScale(width, height) {
     const widthScale = 1 - 0.2 * Math.max(0, 820 - width) / (820 - 340)
     const heightScale = 1 - 0.1 * Math.max(0, 480 - height) / (480 - 300)

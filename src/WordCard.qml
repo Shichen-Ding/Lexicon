@@ -279,7 +279,7 @@ Rectangle {
                     }
                     Label {
                         width: parent.width
-                        text: parent.modelData.definition
+                        text: Typography.definitionText(parent.modelData.definition)
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)

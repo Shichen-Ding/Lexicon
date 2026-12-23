@@ -702,6 +702,29 @@ private slots:
         QCOMPARE(backend.status(), QString("idle"));
     }
 
+    void definitionDisplayJoinsIndentedWhitespaceOnly()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import "Typography.js" as Typography
+            QtObject {
+                property string source
+                readonly property string displayed: Typography.definitionText(source)
+            }
+        )", QUrl::fromLocalFile(QFINDTESTDATA("../src/WordCard.qml")));
+        QScopedPointer<QObject> view(component.create());
+        QVERIFY2(view, qPrintable(component.errorString()));
+        const auto display = [&](const QString &source) {
+            view->setProperty("source", source);
+            return view->property("displayed").toString();
+        };
+        QCOMPARE(display("first \n        \n         second"), QString("first second"));
+        QCOMPARE(display("first\r\n\t\r\n  second"), QString("first second"));
+        QCOMPARE(display("line\nbreak\n\nparagraph"), QString("line\nbreak\n\nparagraph"));
+    }
+
     void sidebarModelMergesUpdatesAndKeepsAnEntryVisible()
     {
         QTemporaryDir dir;
