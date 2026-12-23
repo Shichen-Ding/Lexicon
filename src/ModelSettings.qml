@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Typography.js" as Typography
 
 ColumnLayout {
     id: settings
@@ -95,6 +96,8 @@ ColumnLayout {
 
         Label {
             Layout.fillWidth: true
+            font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+            color: Window.window.textSecondary
             text: providerType.currentIndex === 0
                 ? qsTr("Enter your DeepSeek API key. Lexicon saves it in the system keyring.")
                 : qsTr("Enter the Chat Completions URL and model from your provider. Lexicon saves API keys in the system keyring.")

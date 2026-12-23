@@ -390,7 +390,8 @@ Column {
         Layout.fillWidth: true
         Layout.preferredHeight: 1
         Layout.topMargin: 7
-        Layout.bottomMargin: 7
+        // Allow for the layout spacing and the heading’s top bearing.
+        Layout.bottomMargin: Math.max(0, 4 - parent.spacing)
         color: Window.window.lineColor
     }
 
@@ -575,6 +576,8 @@ Column {
 
             ScrollView {
                 id: settingsPage
+                font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
+                font.weight: Font.Normal
                 clip: true
                 Layout.fillWidth: true
                 Layout.fillHeight: true
