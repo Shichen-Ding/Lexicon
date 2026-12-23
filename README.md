@@ -1,6 +1,6 @@
 # Lexicon
 
-> **Storage upgrade in v0.2.0.** Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Earlier releases cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
+> **Upgrading from v0.1.x?** Version 0.2.0 introduced a new local storage format. Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Versions before 0.2.0 cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
 
 Lexicon is an open-source English dictionary and personal wordbook for macOS, Windows and Arch Linux, including Omarchy. Look up a word, pick the meaning you encountered, and save the sentence you found it in.
 
@@ -18,12 +18,15 @@ When a plane **takes off** and a career **takes off**, the same phrase means two
 | --- | --- | --- |
 | Windows x64 | [Desktop ZIP](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-Windows-x64.zip) | Extract the entire archive and run `lexicon.exe`. |
 | macOS 14+ · Apple silicon and Intel | [Universal DMG](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-macOS-universal.dmg) | Drag Lexicon to Applications. This experimental build is ad hoc signed and has no Apple notarization. Gatekeeper may block first launch. |
-| Arch Linux / Omarchy x86-64 | [v0.2.0 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.0/lexicon-0.2.0-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.0-1-x86_64.pkg.tar.zst` in the download directory. |
+| Arch Linux / Omarchy x86-64 | [v0.2.1 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.1/lexicon-0.2.1-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.1-1-x86_64.pkg.tar.zst` in the download directory. |
 | Android | [Experimental APK from v0.1.10](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Download the APK on your device and open it to install. |
+
+[Desktop v0.2.1 release notes](https://github.com/Shichen-Ding/lexicon/releases/tag/v0.2.1) · Check your installed version under **Settings → Updates**.
 
 ## What you can do on desktop
 
 - **Compare definitions.** Switch between Wiktionary, Free Dictionary, WordNet and Cambridge without retyping your search. Explore pronunciation, examples, forms, synonyms and antonyms where available.
+- **Clarify a definition.** Hover over a dictionary definition and select the wand. Choose Precise, Accessible or Simple under **Settings → Dictionaries**. Use Undo to restore the original definition.
 - **Build your Wordbook.** Save sentences by meaning, follow links to words you already know and search your notes by word, definition, sentence or tag. The headword and actions stay in view as you scroll.
 - **Find words you keep meeting.** Sort by rarity or sentence count. A word turns Gold after five saved sentences. Click **Gold** to see just those words.
 - **Review your activity.** The Activity Calendar shows words added or updated over the last 53 weeks.
@@ -46,7 +49,7 @@ Offline US pronunciations use [CMUdict](https://github.com/cmusphinx/cmudict/tre
 
 ### Sentence practice and saved examples
 
-Open **Practice → Sentence Writing** to practise a Wordbook word from memory. Reveal a meaning or saved example when you need a hint. Check your sentence with your configured AI provider, see an outlined green check or orange exclamation mark, try concrete revisions and revisit attempts in History. Practice history stays on this device and does not count toward Gold.
+Open **Practice → Sentence Writing** to practise a Wordbook word from memory. Switch between Hint, Meaning and Examples without moving the editor or losing your draft. Check your sentence with your configured AI provider, see an outlined green check or orange exclamation mark, try concrete revisions and revisit attempts in History. Practice history stays on this device and does not count toward Gold.
 
 Each definition now has its own collapsible **My sentences** section. The first opens by default. Use **+** beside a heading to add another example. Word cards show rarity in a thin strip above the word, and Appearance offers seven softer accent presets plus System.
 
