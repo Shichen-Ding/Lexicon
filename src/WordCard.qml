@@ -19,6 +19,7 @@ Rectangle {
     signal familyRequested(string family)
     signal startFamilyRequested(string word)
     property bool pronunciationActive: true
+    property bool previewOnly: false
     property real stripRadius: 3
     readonly property var families: entry?.families ?? []
     required property ModelSettings modelSettings
@@ -259,8 +260,36 @@ Rectangle {
             x: card.contentInset
             spacing: 6
 
+            // Keep the actual definitions readable while repeated navigation skips
+            // the interactive sentence editors, linked text and their layout work.
             Repeater {
-                model: card.entry ? card.entry.senses : []
+                model: card.previewOnly && card.entry ? card.entry.senses : []
+                delegate: Column {
+                    required property var modelData
+                    width: entryContent.width
+                    spacing: 6
+
+                    Label {
+                        width: parent.width
+                        visible: text.length > 0
+                        text: parent.modelData.contextualDefinition ? qsTr("AI definition in context")
+                            : parent.modelData.partOfSpeech
+                        textFormat: Text.PlainText
+                        color: theme.accent
+                    }
+                    Label {
+                        width: parent.width
+                        text: parent.modelData.definition
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+                        color: "#e9e9ec"
+                    }
+                }
+            }
+
+            Repeater {
+                model: !card.previewOnly && card.entry ? card.entry.senses : []
                 delegate: ColumnLayout {
                     id: meaning
                     required property var modelData

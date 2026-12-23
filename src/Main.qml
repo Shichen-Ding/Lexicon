@@ -371,7 +371,12 @@ ApplicationWindow {
         navigationTooltip.suppress()
     }
 
+    function finishWordNavigation() {
+        notebook.finishNavigation()
+    }
+
     onActiveChanged: if (!active) {
+        finishWordNavigation()
         dismissNavigationTooltip()
         navigationRail.cancel()
     }

@@ -5,6 +5,7 @@
 #include <QFontDatabase>
 #include <QIcon>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -61,6 +62,11 @@ protected:
             if (press->button() == Qt::LeftButton)
                 QMetaObject::invokeMethod(window, "dismissToolbarFocus",
                                           Q_ARG(QVariant, QVariant(press->position())));
+        } else if (event->type() == QEvent::KeyRelease) {
+            // Shortcut handles presses. Ignore synthetic releases between key repeats.
+            if (!static_cast<QKeyEvent *>(event)->isAutoRepeat()
+                && window->metaObject()->indexOfMethod("finishWordNavigation()") >= 0)
+                QMetaObject::invokeMethod(window, "finishWordNavigation");
         } else if (event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) {
             if (window->metaObject()->indexOfMethod("dismissNavigationTooltip()") >= 0)
                 QMetaObject::invokeMethod(window, "dismissNavigationTooltip");

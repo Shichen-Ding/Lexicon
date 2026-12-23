@@ -40,7 +40,22 @@ Column {
             order.focus = false
     }
 
+    property bool rapidNavigation: false
+
+    function finishNavigation() {
+        repeatWindow.stop()
+        rapidNavigation = false
+    }
+
+    // Also settle if focus changes or the platform misses the release.
+    Timer {
+        id: repeatWindow
+        interval: 140
+        onTriggered: notebook.rapidNavigation = false
+    }
+
     function openWord(word) {
+        finishNavigation()
         if (goldOnly && !(sentenceCounts.get(word) >= goldThreshold))
             goldOnly = false
         if (!matchingEntries.some(entry => entry.word === word))
@@ -50,11 +65,19 @@ Column {
     }
 
     function stepWord(delta) {
-        const rows = sortByRarity ? listRows.filter(row => !foldedRarity[row.tier]) : listRows
-        const index = rows.findIndex(row => row.word === entry?.word)
-        const next = index < 0 ? (delta > 0 ? 0 : rows.length - 1) : index + delta
-        if (next >= 0 && next < rows.length)
-            openWord(rows[next].word)
+        let next = wordList.selectionIndex
+        if (next < 0 || (sortByRarity && foldedRarity[listRows[next].tier]))
+            next = delta > 0 ? -1 : listRows.length
+        do {
+            next += delta
+            if (next < 0 || next >= listRows.length)
+                return
+        } while (sortByRarity && foldedRarity[listRows[next].tier])
+
+        rapidNavigation = repeatWindow.running
+        repeatWindow.restart()
+        selectedWord = listRows[next].word
+        Qt.callLater(wordList.reveal.showItem)
     }
 
     function openSettings(section) {
@@ -192,9 +215,10 @@ Column {
         return result + escape(text.slice(offset))
     }
 
-    function searchPreview(word) {
-        const entry = matchingEntries.find(item => item.word === word)
-        const text = entry && matchingText(entry)
+    function searchPreview(row) {
+        if (!searchPattern)
+            return ""
+        const text = matchingText(row.sourceEntry ?? row)
         if (!text)
             return ""
         const start = Math.max(0, text.search(searchPattern) - 12)
@@ -231,12 +255,13 @@ Column {
                 const share = backend.wordFrequency(entry.word)
                 const tier = Frequency.tier(entry.word, share)
                 tierCounts[tier] = (tierCounts[tier] || 0) + 1
-                return { word: entry.word, share: share, tier: tier }
+                return { word: entry.word, sourceEntry: entry, share: share, tier: tier }
             })
             ranked.sort((a, b) => a.tier - b.tier || a.share - b.share
                 || a.word.toLowerCase().localeCompare(b.word.toLowerCase()))
             return ranked.map((item, i) => ({
                 word: item.word,
+                sourceEntry: item.sourceEntry,
                 tier: item.tier,
                 tierCount: tierCounts[item.tier],
                 sectionStart: i === 0 || ranked[i - 1].tier !== item.tier
@@ -262,6 +287,8 @@ Column {
     onVisibleChanged: {
         if (visible)
             queueFrequencies()
+        else
+            finishNavigation()
     }
     onSavedEntriesChanged: queueFrequencies()
 
@@ -1493,6 +1520,7 @@ Column {
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
                 model: notebook.listRows
+                reveal.continuous: notebook.rapidNavigation
                 reveal.topInset: notebook.sortByRarity && !currentItem?.modelData.sectionStart ? notebook.rarityHeadingHeight : 0
 
                 // The inline heading takes over as its group reaches the top.
@@ -1524,7 +1552,10 @@ Column {
                 }
 
                 onSelectionIndexChanged: syncSelection()
-                onModelChanged: Qt.callLater(syncSelection)
+                onModelChanged: {
+                    reveal.cancel()
+                    Qt.callLater(syncSelection)
+                }
                 onCurrentItemChanged: Qt.callLater(wordList.reveal.showItem)
                 onVisibleChanged: if (visible) Qt.callLater(wordList.reveal.showItem)
 
@@ -1542,7 +1573,7 @@ Column {
 
                     Behavior on y {
                         enabled: wordList.reveal.motionEnabled && wordList.visible
-                        NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+                        SmoothedAnimation { duration: 120; velocity: -1; reversingMode: SmoothedAnimation.Immediate }
                     }
                 }
 
@@ -1608,7 +1639,7 @@ Column {
                                 Label {
                                     width: parent.width
                                     visible: text.length > 0
-                                    text: notebook.searchPreview(listRow.modelData.word)
+                                    text: notebook.searchPreview(listRow.modelData)
                                     textFormat: Text.StyledText
                                     font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                                     color: "#b8b8c4"
@@ -1620,6 +1651,7 @@ Column {
                         }
                         highlighted: notebook.entry !== null && notebook.entry.word === listRow.modelData.word
                         onClicked: {
+                            notebook.finishNavigation()
                             notebook.selectedWord = listRow.modelData.word
                             wordList.forceActiveFocus(Qt.MouseFocusReason)
                         }
@@ -1731,6 +1763,7 @@ Column {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignTop
+            previewOnly: notebook.rapidNavigation
             entry: notebook.entry ?? null
             wordsBySentence: notebook.wordsBySentence
             linkTargets: notebook.linkTargets
