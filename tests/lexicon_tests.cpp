@@ -931,8 +931,21 @@ esac
         connect(&backend, &Backend::updateCheckChanged, this, [&] { stages.append(backend.updateStatus()); });
         QVERIFY(!backend.upToDate());
         QCoreApplication::setApplicationVersion("99.0.0");
+        QVERIFY(!backend.showUpdateStatus());
+        backend.checkForUpdates(false);
+        QTRY_VERIFY(backend.upToDate());
+        QVERIFY(!backend.showUpdateStatus());
+
+        backend.checkForUpdates(true);
+        backend.setPreferUpdateMirror(true);
+        QTRY_VERIFY(backend.upToDate());
+        QVERIFY(!backend.showUpdateStatus());
+
         backend.checkForUpdates(true);
         QTRY_VERIFY(backend.upToDate());
+        QVERIFY(backend.showUpdateStatus());
+        backend.setPreferUpdateMirror(false);
+        QVERIFY(!backend.showUpdateStatus());
         QVERIFY(!backend.canInstallUpdate());
         QCoreApplication::setApplicationVersion("0.1.8");
         backend.checkForUpdates(true);

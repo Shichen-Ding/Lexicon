@@ -133,6 +133,11 @@ void Backend::setPreferUpdateMirror(bool enabled)
         return;
     settings.setValue("preferMirror", enabled);
     settings.sync();
+    // A pending check may still finish, but its result belongs to the old selection.
+    if (m_showUpdateStatus && !installingUpdate() && !updatePending()) {
+        m_showUpdateStatus = false;
+        emit updateCheckChanged();
+    }
     emit preferUpdateMirrorChanged();
 }
 
@@ -180,6 +185,7 @@ void Backend::checkForUpdates(bool manual)
         args->flags |= CREATE_NO_WINDOW;
     });
 #endif
+    m_showUpdateStatus = manual;
     m_upToDate = false;
     m_updateStatus = tr("Checking for updates…");
     emit updateCheckChanged();
@@ -349,6 +355,7 @@ void Backend::installUpdate(bool background, bool useMirror)
     if (!canInstallUpdate() || checkingForUpdates() || installingUpdate())
         return;
 
+    m_showUpdateStatus = true;
     const auto asset = m_updateAsset;
     QString program;
     QStringList arguments;

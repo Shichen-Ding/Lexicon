@@ -736,38 +736,51 @@ Column {
                         }
 
                         Button {
-                            ClickCursor {}
                             id: checkUpdates
                             Layout.maximumWidth: settingsPage.availableWidth
+                            Layout.alignment: Qt.AlignLeft
+                            flat: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            verticalPadding: 6
+                            topInset: 0
+                            bottomInset: 0
                             text: qsTr("Check for updates")
-                            leftPadding: 14
-                            rightPadding: 14
-                            background: Rectangle {
-                                implicitHeight: 36
-                                radius: height / 2
-                                color: checkUpdates.down || checkUpdates.hovered || checkUpdates.visualFocus
-                                    ? Qt.alpha(theme.accent, 0.12) : Qt.alpha(Window.window.textPrimary, 0.06)
-                                border.color: checkUpdates.visualFocus ? theme.accent : Window.window.lineColor
-                            }
-                            contentItem: Label {
-                                text: checkUpdates.text
-                                font: checkUpdates.font
-                                color: checkUpdates.enabled ? Window.window.textPrimary : Window.window.textSecondary
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                wrapMode: Text.Wrap
-                            }
                             enabled: !backend.checkingForUpdates && !backend.installingUpdate && !backend.updatePending
                             onClicked: backend.checkForUpdates(true)
+                            ClickCursor {}
+
+                            background: null
+                            contentItem: RowLayout {
+                                spacing: 7
+                                ControlsImpl.IconImage {
+                                    source: "qrc:/icons/update.svg"
+                                    sourceSize: Qt.size(18, 18)
+                                    color: checkLabel.color
+                                }
+                                Label {
+                                    id: checkLabel
+                                    Layout.fillWidth: true
+                                    text: checkUpdates.text
+                                    color: checkUpdates.enabled ? theme.accent : checkUpdates.Material.hintTextColor
+                                    font.underline: checkUpdates.hovered || checkUpdates.visualFocus
+                                    wrapMode: Text.Wrap
+                                }
+                            }
                         }
 
                         RowLayout {
                             Layout.fillWidth: true
-                            visible: !!backend.updateStatus
                             spacing: 6
 
+                            FontMetrics {
+                                id: statusMetrics
+                                font: updateMessage.font
+                            }
                             ControlsImpl.IconImage {
-                                visible: backend.upToDate
+                                Layout.alignment: Qt.AlignTop
+                                Layout.topMargin: Math.max(0, (statusMetrics.height - implicitHeight) / 2)
+                                visible: backend.showUpdateStatus && backend.upToDate
                                 source: "qrc:/icons/natural.svg"
                                 sourceSize: Qt.size(updateMessage.font.pixelSize, updateMessage.font.pixelSize)
                                 color: "#81C995"
@@ -776,12 +789,16 @@ Column {
                             Label {
                                 id: updateMessage
                                 Layout.fillWidth: true
-                                text: backend.updateStatus
+                                // Reserve a second line for wrapped status text in narrow settings windows.
+                                Layout.minimumHeight: Math.ceil(statusMetrics.height) * 2
+                                verticalAlignment: Text.AlignTop
+                                text: backend.showUpdateStatus ? backend.updateStatus : ""
                                 wrapMode: Text.Wrap
                             }
                         }
 
                         UpdateProgress {
+                            visible: backend.installingUpdate
                             Layout.fillWidth: true
                         }
                     }
