@@ -9,6 +9,10 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QUrl>
+#ifdef Q_OS_WIN
+#include <QTimer>
+#include <windows.h>
+#endif
 
 #include "backend.h"
 #include "theme.h"
@@ -20,9 +24,38 @@
 
 namespace {
 class WindowInputObserver final : public QObject {
+#ifdef Q_OS_WIN
+    using BoostClock = HRESULT (WINAPI *)(BOOL);
+    BoostClock boost = nullptr;
+    QTimer interaction;
+
+public:
+    WindowInputObserver()
+    {
+        if (const auto dcomp = LoadLibraryExW(L"dcomp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32))
+            boost = reinterpret_cast<BoostClock>(GetProcAddress(dcomp, "DCompositionBoostCompositorClock"));
+        interaction.setSingleShot(true);
+        // Keep a single balanced request through a burst of scroll events.
+        connect(&interaction, &QTimer::timeout, this, [this] { boost(FALSE); });
+    }
+
+    ~WindowInputObserver() override
+    {
+        if (interaction.isActive())
+            boost(FALSE);
+    }
+#endif
+
 protected:
     bool eventFilter(QObject *window, QEvent *event) override
     {
+#ifdef Q_OS_WIN
+        if (boost && (event->type() == QEvent::Wheel || event->type() == QEvent::TouchUpdate
+                      || event->type() == QEvent::Scroll || event->type() == QEvent::NativeGesture)) {
+            if (interaction.isActive() || SUCCEEDED(boost(TRUE)))
+                interaction.start(350);
+        }
+#endif
         if (event->type() == QEvent::MouseButtonPress) {
             const auto *press = static_cast<QMouseEvent *>(event);
             if (press->button() == Qt::LeftButton)
@@ -39,6 +72,17 @@ protected:
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+    // Before Qt creates a swap chain, let Windows report the actual DRR
+    // cadence to this process. Older systems lack this optional DXGI API.
+    if (const auto dxgi = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        using DisableVirtualization = HRESULT (WINAPI *)();
+        const auto disable = reinterpret_cast<DisableVirtualization>(
+            GetProcAddress(dxgi, "DXGIDisableVBlankVirtualization"));
+        if (disable && FAILED(disable()))
+            qWarning("DXGI could not disable virtual refresh timing");
+    }
+#endif
     QGuiApplication app(argc, argv);
     app.setApplicationName("lexicon");
     if (app.arguments().value(1) == "--export-legacy-wordbook")

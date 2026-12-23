@@ -46,6 +46,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool lookingForPhraseMatches READ lookingForPhraseMatches NOTIFY resultChanged)
     Q_PROPERTY(QVariantMap shortcuts READ shortcuts NOTIFY shortcutsChanged)
     Q_PROPERTY(QStringList history READ history NOTIFY historyChanged)
+    Q_PROPERTY(QVariantList lookupHistory READ lookupHistory NOTIFY historyChanged)
     Q_PROPERTY(int frequencyYear READ frequencyYear CONSTANT)
     Q_PROPERTY(bool scanningWordForms READ scanningWordForms NOTIFY scanningWordFormsChanged)
     Q_PROPERTY(QVariantList dictionarySenses READ dictionarySenses NOTIFY dictionarySensesChanged)
@@ -100,6 +101,7 @@ public:
     Q_INVOKABLE QString setShortcut(const QString &action, const QString &key);
     Q_INVOKABLE QString resetShortcuts();
     QStringList history() const { return m_history; }
+    QVariantList lookupHistory() const;
     QVariantList notebook() const { return m_notebook; }
     QVariantList dictionarySenses() const;
     QString savedContextDefinition() const;

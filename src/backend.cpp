@@ -1334,6 +1334,21 @@ void Backend::addToHistory(const QStringList &words)
     emit historyChanged();
 }
 
+QVariantList Backend::lookupHistory() const
+{
+    const auto lookups = m_historyState.value("lookups").toObject();
+    QVariantList rows;
+    for (const auto &word : m_history) {
+        const auto at = lookups.value(word.toCaseFolded()).toObject().value("at").toInteger();
+        QVariantMap row{{"word", word}};
+        // Legacy lists used small ordinal values instead of Unix timestamps.
+        if (at >= 86400000)
+            row.insert("lastLookup", QDateTime::fromMSecsSinceEpoch(at));
+        rows.append(row);
+    }
+    return rows;
+}
+
 void Backend::rebuildHistory()
 {
     auto lookups = m_historyState.value("lookups").toObject();

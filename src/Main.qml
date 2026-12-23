@@ -1098,30 +1098,38 @@ ApplicationWindow {
                         }
                     }
 
-                    WritingNotebook {
+                    Loader {
                         id: writingNotebook
-                        modelSettings: notebook.modelSettings
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "notepad"
-                        onScrollRequested: (position) => {
-                            const flick = scroll.contentItem
-                            flick.contentY = Math.min(writingNotebook.y + position, Math.max(0, page.height - flick.height))
+                        active: false
+                        onVisibleChanged: if (visible) active = true
+                        sourceComponent: WritingNotebook {
+                            modelSettings: notebook.modelSettings
+                            onScrollRequested: (position) => {
+                                const flick = scroll.contentItem
+                                flick.contentY = Math.min(writingNotebook.y + position, Math.max(0, page.height - flick.height))
+                            }
                         }
                     }
 
-                    Practice {
+                    Loader {
                         id: exercises
-                        modelSettings: notebook.modelSettings
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "practice"
-                        onLookupRequested: (term) => win.lookup(term)
-                        onScrollRequested: (position) => {
-                            const flick = scroll.contentItem
-                            flick.contentY = Math.min(exercises.y + position, Math.max(0, page.height - flick.height))
+                        active: false
+                        onVisibleChanged: if (visible) active = true
+                        sourceComponent: Practice {
+                            modelSettings: notebook.modelSettings
+                            onLookupRequested: (term) => win.lookup(term)
+                            onScrollRequested: (position) => {
+                                const flick = scroll.contentItem
+                                flick.contentY = Math.min(exercises.y + position, Math.max(0, page.height - flick.height))
+                            }
                         }
                     }
 
@@ -1221,40 +1229,77 @@ ApplicationWindow {
                                 spacing: 10
                                 visible: backend.history.length > 0
 
-                                Item {
+                                RowLayout {
                                     width: parent.width
-                                    height: 20
+                                    spacing: 8
 
-                                    Text {
-                                        anchors.left: parent.left
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: qsTr("Recent")
-                                        color: win.accentColor
-                                        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
-                                        font.weight: Font.Medium
+                                    TabBar {
+                                        id: lookupTabs
+                                        Layout.preferredWidth: Math.min(parent.width - clearLookups.implicitWidth - 8,
+                                                                        recentTab.implicitWidth + historyTab.implicitWidth)
+                                        background: Item {}
+                                        TabButton {
+                                            id: recentTab
+                                            text: qsTr("Recent")
+                                            ClickCursor {}
+                                        }
+                                        TabButton {
+                                            id: historyTab
+                                            text: qsTr("History")
+                                            ClickCursor {}
+                                        }
                                     }
 
-                                    Text {
-                                        anchors.right: parent.right
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: qsTr("Clear")
-                                        color: clearMouse.containsMouse ? Qt.lighter(win.textSecondary, 1.15)
-                                            : win.textSecondary
-                                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                                    Item { Layout.fillWidth: true }
 
-                                        MouseArea {
-                                            id: clearMouse
-                                            anchors.fill: parent
-                                            anchors.margins: -4
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: backend.clearHistory()
+                                    Button {
+                                        id: clearLookups
+                                        flat: true
+                                        text: qsTr("Clear")
+                                        Accessible.name: qsTr("Clear lookup history")
+                                        onClicked: backend.clearHistory()
+                                        ClickCursor {}
+                                    }
+                                }
+
+                                ListView {
+                                    id: lookupHistory
+                                    visible: lookupTabs.currentIndex === 1
+                                    width: parent.width
+                                    height: Math.max(0, page.height - contentColumn.y - y - 10)
+                                    clip: true
+                                    model: visible ? backend.lookupHistory : []
+                                    ScrollBar.vertical: ScrollBar {}
+                                    delegate: ItemDelegate {
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        Accessible.name: modelData.word + " " + lookupTime.text
+                                        onClicked: win.lookup(modelData.word)
+                                        ClickCursor {}
+                                        contentItem: Column {
+                                            spacing: 2
+                                            Label {
+                                                width: parent.width
+                                                text: modelData.word
+                                                textFormat: Text.PlainText
+                                                elide: Text.ElideRight
+                                            }
+                                            Label {
+                                                id: lookupTime
+                                                width: parent.width
+                                                text: modelData.lastLookup ? Qt.formatDateTime(modelData.lastLookup, Qt.locale(), Locale.ShortFormat)
+                                                                           : qsTr("Date unavailable")
+                                                font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                                                color: win.textSecondary
+                                                wrapMode: Text.Wrap
+                                            }
                                         }
                                     }
                                 }
 
                                 ScrollView {
                                     id: recentLookups
+                                    visible: lookupTabs.currentIndex === 0
                                     width: parent.width
                                     height: Math.max(0, page.height - contentColumn.y - y - 10)
                                     contentWidth: availableWidth
@@ -1269,7 +1314,7 @@ ApplicationWindow {
                                         spacing: 8
 
                                         Repeater {
-                                            model: backend.history
+                                            model: recentLookups.visible ? backend.history : []
 
                                             delegate: Rectangle {
                                                 width: Math.min(parent.width, wordText.implicitWidth + 20)
