@@ -445,24 +445,6 @@ private slots:
         QVERIFY(reopened.history().isEmpty());
     }
 
-    void lookupHistoryUsesLatestTimestampAndSkipsLegacyOrdinals()
-    {
-        QTemporaryDir dir;
-        write(dir.filePath("state.json"), R"({"recentLookups":{"cleared":0,"lookups":{
-            "older":{"word":"Older","at":1},"new":{"word":"New","at":1700000000000}
-        }}})");
-        Backend backend(dir.path());
-        const auto rows = backend.lookupHistory();
-        QCOMPARE(rows.size(), 2);
-        QCOMPARE(rows.first().toMap().value("word").toString(), QString("New"));
-        QCOMPARE(rows.first().toMap().value("lastLookup").toDateTime().toMSecsSinceEpoch(), 1700000000000LL);
-        QVERIFY(!rows.last().toMap().contains("lastLookup"));
-        backend.clearHistory();
-        QVERIFY(backend.lookupHistory().isEmpty());
-        Backend reopened(dir.path());
-        QVERIFY(reopened.lookupHistory().isEmpty());
-    }
-
     void compressedNotebookIntegrity()
     {
         QTemporaryDir dir;

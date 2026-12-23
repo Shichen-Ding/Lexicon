@@ -1229,77 +1229,40 @@ ApplicationWindow {
                                 spacing: 10
                                 visible: backend.history.length > 0
 
-                                RowLayout {
+                                Item {
                                     width: parent.width
-                                    spacing: 8
+                                    height: 20
 
-                                    TabBar {
-                                        id: lookupTabs
-                                        Layout.preferredWidth: Math.min(parent.width - clearLookups.implicitWidth - 8,
-                                                                        recentTab.implicitWidth + historyTab.implicitWidth)
-                                        background: Item {}
-                                        TabButton {
-                                            id: recentTab
-                                            text: qsTr("Recent")
-                                            ClickCursor {}
-                                        }
-                                        TabButton {
-                                            id: historyTab
-                                            text: qsTr("History")
-                                            ClickCursor {}
-                                        }
+                                    Text {
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: qsTr("Recent")
+                                        color: win.accentColor
+                                        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+                                        font.weight: Font.Medium
                                     }
 
-                                    Item { Layout.fillWidth: true }
-
-                                    Button {
-                                        id: clearLookups
-                                        flat: true
+                                    Text {
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
                                         text: qsTr("Clear")
-                                        Accessible.name: qsTr("Clear lookup history")
-                                        onClicked: backend.clearHistory()
-                                        ClickCursor {}
-                                    }
-                                }
+                                        color: clearMouse.containsMouse ? Qt.lighter(win.textSecondary, 1.15)
+                                            : win.textSecondary
+                                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
 
-                                ListView {
-                                    id: lookupHistory
-                                    visible: lookupTabs.currentIndex === 1
-                                    width: parent.width
-                                    height: Math.max(0, page.height - contentColumn.y - y - 10)
-                                    clip: true
-                                    model: visible ? backend.lookupHistory : []
-                                    ScrollBar.vertical: ScrollBar {}
-                                    delegate: ItemDelegate {
-                                        required property var modelData
-                                        width: ListView.view.width
-                                        Accessible.name: modelData.word + " " + lookupTime.text
-                                        onClicked: win.lookup(modelData.word)
-                                        ClickCursor {}
-                                        contentItem: Column {
-                                            spacing: 2
-                                            Label {
-                                                width: parent.width
-                                                text: modelData.word
-                                                textFormat: Text.PlainText
-                                                elide: Text.ElideRight
-                                            }
-                                            Label {
-                                                id: lookupTime
-                                                width: parent.width
-                                                text: modelData.lastLookup ? Qt.formatDateTime(modelData.lastLookup, Qt.locale(), Locale.ShortFormat)
-                                                                           : qsTr("Date unavailable")
-                                                font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-                                                color: win.textSecondary
-                                                wrapMode: Text.Wrap
-                                            }
+                                        MouseArea {
+                                            id: clearMouse
+                                            anchors.fill: parent
+                                            anchors.margins: -4
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.clearHistory()
                                         }
                                     }
                                 }
 
                                 ScrollView {
                                     id: recentLookups
-                                    visible: lookupTabs.currentIndex === 0
                                     width: parent.width
                                     height: Math.max(0, page.height - contentColumn.y - y - 10)
                                     contentWidth: availableWidth
@@ -1314,7 +1277,7 @@ ApplicationWindow {
                                         spacing: 8
 
                                         Repeater {
-                                            model: recentLookups.visible ? backend.history : []
+                                            model: backend.history
 
                                             delegate: Rectangle {
                                                 width: Math.min(parent.width, wordText.implicitWidth + 20)
