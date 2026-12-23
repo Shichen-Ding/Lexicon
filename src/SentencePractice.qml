@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "Typography.js" as Typography
 
@@ -12,6 +13,7 @@ Column {
     property string word: ""
     property var visited: []
     property var history: []
+    property string assistance: "hint"
     property bool hinted: false
     property bool challenge: false
     property bool loading: false
@@ -50,8 +52,8 @@ Column {
             hinted = false
             draft.clear()
         }
-        meaning.checked = false
-        sentences.checked = false
+        assistance = "hint"
+        assistanceScroll.contentItem.contentY = 0
         past.checked = false
         picker.checked = false
         error = ""
@@ -88,7 +90,12 @@ Column {
     }
 
     Component.onCompleted: resume()
-    onVisibleChanged: Qt.callLater(resume)
+    onVisibleChanged: {
+        if (visible) {
+            assistance = "hint"
+            Qt.callLater(resume)
+        }
+    }
     Connections {
         target: backend
         function onNotebookChanged() { Qt.callLater(practice.resume) }
@@ -274,35 +281,59 @@ Column {
         text: qsTr("Save a word in Wordbook to start practising here.")
     }
 
-    component HintButton: Button {
-        flat: true
-        checkable: true
-        onClicked: {
-            if (checked) {
-                practice.hinted = true
-                practice.save()
-            }
-        }
-        ClickCursor {}
-    }
-
-    GridLayout {
+    Item {
         width: parent.width
         visible: practice.available
-        columns: width >= hints.implicitWidth + 220 + choices.implicitWidth ? 2 : 1
-        rowSpacing: 0
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 4
-            Label {
-                Layout.maximumWidth: Math.max(1, parent.width - lookup.width - choices.width - 2 * parent.spacing)
-                text: practice.word
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.pixelSize: Typography.scaled(24, backend.fontSizePercent, Window.window)
+        height: Math.max(52, Typography.scaled(58, backend.fontSizePercent, Window.window))
+
+        FontMetrics {
+            id: wordMetrics
+            font.family: target.font.family
+            font.pixelSize: Typography.scaled(32, backend.fontSizePercent, Window.window)
+        }
+
+        // Reserve the same space on both sides so the word stays on the editor axis.
+        Label {
+            id: target
+            anchors.centerIn: parent
+            width: Math.max(1, parent.width - 2 * (choices.width + 4))
+            height: parent.height
+            text: practice.word
+            textFormat: Text.PlainText
+            color: theme.accent
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            // Shrink long phrases to fit two lines before resorting to elision.
+            readonly property real naturalWidth: wordMetrics.advanceWidth(text)
+            font.pixelSize: {
+                const lines = naturalWidth > width && /\s/.test(text) ? 2 : 1
+                const scale = Math.min(1, (lines === 2 ? 1.8 : 1) * width / Math.max(1, naturalWidth),
+                                       height / (lines * wordMetrics.height))
+                return Math.max(Typography.scaled(15, backend.fontSizePercent, Window.window),
+                                Math.floor(wordMetrics.font.pixelSize * scale))
             }
+            font.weight: Font.Normal
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            HoverHandler { id: wordHover }
+            TapHandler { onTapped: if (target.truncated) fullWord.show(practice.word, 4000) }
+            HoverTip {
+                id: fullWord
+                visible: target.truncated && wordHover.hovered
+                text: practice.word
+                width: Math.min(implicitWidth, practice.width)
+            }
+        }
+
+        Row {
+            id: choices
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            readonly property int size: practice.width < 340 ? 26 : 36
             ActionIcon {
-                id: lookup
+                width: choices.size
+                padding: 4
                 glyph: "search"
                 text: qsTr("Look up in Dictionary")
                 onClicked: {
@@ -312,44 +343,29 @@ Column {
                     practice.lookupRequested(practice.word)
                 }
             }
-            Row {
-                id: choices
-                spacing: 4
-                ActionIcon {
-                    glyph: "shuffle"
-                    text: qsTr("Random word")
-                    tooltipOnFocus: false
-                    visible: backend.notebook.length > 1
-                    enabled: !practice.pending
-                    onClicked: practice.next()
-                }
-                ActionIcon {
-                    id: picker
-                    tooltipOnFocus: false
-                    glyph: "list"
-                    text: qsTr("Choose word")
-                    enabled: !practice.pending
-                    checkable: true
-                    onClicked: {
-                        query.clear()
-                        if (checked)
-                            query.forceActiveFocus()
-                    }
-                }
+            ActionIcon {
+                width: choices.size
+                padding: 4
+                glyph: "shuffle"
+                text: qsTr("Random word")
+                tooltipOnFocus: false
+                enabled: !practice.pending && backend.notebook.length > 1
+                onClicked: practice.next()
             }
-            Item { Layout.fillWidth: true }
-        }
-        RowLayout {
-            id: hints
-            spacing: 4
-            HintButton {
-                id: meaning
-                text: checked ? qsTr("Hide meaning") : qsTr("Show meaning")
-            }
-            HintButton {
-                id: sentences
-                visible: practice.examples.length > 0
-                text: checked ? qsTr("Hide sentences") : qsTr("Show sentences")
+            ActionIcon {
+                id: picker
+                width: choices.size
+                padding: 4
+                tooltipOnFocus: false
+                glyph: "list"
+                text: qsTr("Choose word")
+                enabled: !practice.pending
+                checkable: true
+                onClicked: {
+                    query.clear()
+                    if (checked)
+                        query.forceActiveFocus()
+                }
             }
         }
     }
@@ -388,39 +404,143 @@ Column {
         Note { visible: !matches.count; text: qsTr("No matching words.") }
     }
 
-    Note {
-        visible: meaning.checked
-        text: practice.entry?.senses.map(s => [s.partOfSpeech, s.definition].filter(Boolean).join(" · ")).join("\n") ?? ""
-    }
-    Repeater {
-        model: sentences.checked ? practice.examples : []
-        delegate: Note {
-            required property string modelData
-            text: qsTr("“%1”").arg(modelData)
-            font.italic: true
-        }
-    }
-    Note {
-        visible: practice.challenge && !!practice.latest
-        text: practice.latest?.challenge ?? ""
-    }
-
-    WritingEditor {
-        id: draft
+    // Keep the slot in the column even when the panel is dismissed.
+    Item {
         width: parent.width
         visible: practice.available
-        minimumHeight: 104
-        prompt: qsTr("Write a sentence using “%1”…").arg(practice.word)
-        Accessible.name: prompt
-        readOnly: practice.pending
-        onTextChanged: {
-            practice.error = ""
-            practice.save()
+        height: Math.max(48, assistanceText.font.pixelSize * 3 + 6)
+
+        Rectangle {
+            anchors.fill: parent
+            visible: !!practice.assistance
+            color: Window.window.surfaceColor
+            radius: Window.window.searchRadius
+
+            ScrollView {
+                id: assistanceScroll
+                anchors.fill: parent
+                anchors.margins: 6
+                anchors.leftMargin: 14
+                anchors.rightMargin: dismiss.width
+                clip: true
+                contentWidth: availableWidth
+                contentHeight: Math.max(availableHeight, assistanceText.implicitHeight)
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical.policy: ScrollBar.AsNeeded
+
+                Note {
+                    id: assistanceText
+                    width: Math.max(1, assistanceScroll.availableWidth - 10)
+                    y: Math.max(0, (assistanceScroll.availableHeight - implicitHeight) / 2)
+                    font.italic: practice.assistance === "examples"
+                    text: {
+                        switch (practice.assistance) {
+                        case "meaning":
+                            return (practice.entry?.senses ?? []).map(s =>
+                                [s.partOfSpeech, s.definition].filter(Boolean).join(" · ")).join("\n")
+                        case "examples":
+                            return practice.examples.map(s => qsTr("“%1”").arg(s)).join("\n")
+                        case "hint":
+                            return (practice.challenge && practice.latest?.challenge)
+                                || qsTr("Write a sentence using “%1”…").arg(practice.word)
+                        default:
+                            return ""
+                        }
+                    }
+                    onTextChanged: assistanceScroll.contentItem.contentY = 0
+                }
+            }
+
+            ActionIcon {
+                id: dismiss
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "clear"
+                text: qsTr("Hide assistance")
+                ink: practice.muted
+                focusPolicy: Qt.TabFocus
+                onClicked: practice.assistance = ""
+            }
         }
-        Keys.onPressed: event => {
-            if (event.key === Qt.Key_Return && event.modifiers & Qt.ControlModifier) {
-                practice.check()
-                event.accepted = true
+    }
+
+    component AssistanceButton: Button {
+        required property string category
+        flat: true
+        focusPolicy: Qt.TabFocus
+        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+        font.weight: Font.Normal
+        leftPadding: practice.width < 330 ? 4 : 9
+        rightPadding: leftPadding
+        verticalPadding: 4
+        implicitWidth: implicitContentWidth + leftPadding + rightPadding
+        implicitHeight: Math.max(34, implicitContentHeight + 10)
+        topInset: 0
+        bottomInset: 0
+        Material.foreground: practice.assistance === category ? theme.accent : practice.muted
+        Accessible.checkable: true
+        Accessible.checked: practice.assistance === category
+        onClicked: {
+            practice.assistance = practice.assistance === category ? "" : category
+            if (practice.assistance && category !== "hint" && !practice.hinted) {
+                practice.hinted = true
+                practice.save()
+            }
+        }
+        ClickCursor {}
+    }
+
+    Rectangle {
+        id: writingBox
+        width: parent.width
+        visible: practice.available
+        height: draft.height + toolbar.height + 6
+        color: Window.window.surfaceColor
+        radius: Window.window.searchRadius + 2
+        border.color: draft.activeFocus ? Qt.alpha(Window.window.textSecondary, 0.48) : Window.window.lineColor
+
+        WritingEditor {
+            id: draft
+            width: parent.width
+            minimumHeight: Math.max(88, font.pixelSize * 6)
+            prompt: qsTr("Write your sentence…")
+            embedded: true
+            placeholderTextColor: practice.muted
+            Accessible.name: prompt
+            readOnly: practice.pending
+            onTextChanged: {
+                practice.error = ""
+                practice.save()
+            }
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Return && event.modifiers & Qt.ControlModifier) {
+                    practice.check()
+                    event.accepted = true
+                }
+            }
+        }
+
+        Flow {
+            id: toolbar
+            x: 8
+            y: draft.height
+            width: parent.width - 16
+            AssistanceButton {
+                category: "hint"
+                text: qsTr("Hint")
+                icon.source: "qrc:/icons/lightbulb.svg"
+                icon.width: 16
+                icon.height: 16
+                spacing: 4
+            }
+            AssistanceButton {
+                category: "meaning"
+                text: qsTr("Meaning")
+            }
+            AssistanceButton {
+                category: "examples"
+                text: qsTr("Examples")
+                enabled: practice.examples.length > 0
             }
         }
     }
@@ -428,47 +548,58 @@ Column {
     component PracticeAction: Button {
         icon.width: 17
         icon.height: 17
-        horizontalPadding: 12
+        leftPadding: practice.width < 330 ? 6 : 12
+        rightPadding: leftPadding
         spacing: 6
         ClickCursor {}
     }
 
-    Flow {
+    RowLayout {
         width: parent.width
         visible: practice.available
-        spacing: 8
+        spacing: 4
+        PracticeAction {
+            id: past
+            enabled: practice.history.length > 0
+            flat: true
+            checkable: true
+            Material.foreground: checked ? theme.accent : practice.muted
+            icon.source: "qrc:/icons/history.svg"
+            text: qsTr("History (%1)").arg(practice.history.length)
+        }
+        Item { Layout.fillWidth: true }
         PracticeAction {
             id: submit
             icon.source: "qrc:/icons/spell-check.svg"
-            highlighted: enabled
+            Material.foreground: theme.accentForeground
+            background: Rectangle {
+                implicitHeight: 38
+                radius: height / 2
+                color: !submit.enabled ? Qt.alpha(Window.window.textPrimary, 0.12)
+                     : submit.down ? Qt.darker(theme.accent, 1.1)
+                     : submit.hovered || submit.visualFocus ? Qt.lighter(theme.accent, 1.1) : theme.accent
+            }
             text: practice.pending ? qsTr("Checking…") : practice.error ? qsTr("Retry") : qsTr("Check")
             enabled: !practice.pending && !practice.modelSettings.busy
                 && (!practice.reviewed || practice.canRecheck)
                 && draft.text.trim().length > 0 && draft.text.trim().length <= 3000
             onClicked: practice.check()
         }
-        PracticeAction {
-            visible: practice.reviewed
-            enabled: !practice.pending
-            icon.source: "qrc:/icons/edit.svg"
-            text: qsTr("Try another context")
-            onClicked: {
-                meaning.checked = false
-                sentences.checked = false
-                past.checked = false
-                practice.hinted = false
-                practice.challenge = true
-                draft.clear()
-                draft.forceActiveFocus()
-            }
-        }
-        PracticeAction {
-            id: past
-            visible: practice.history.length > 0
-            flat: true
-            checkable: true
-            icon.source: "qrc:/icons/history.svg"
-            text: qsTr("History (%1)").arg(practice.history.length)
+    }
+
+    PracticeAction {
+        anchors.right: parent.right
+        visible: practice.available && practice.reviewed
+        enabled: !practice.pending
+        icon.source: "qrc:/icons/edit.svg"
+        text: qsTr("Try another context")
+        onClicked: {
+            practice.assistance = "hint"
+            past.checked = false
+            practice.hinted = false
+            practice.challenge = true
+            draft.clear()
+            draft.forceActiveFocus()
         }
     }
 

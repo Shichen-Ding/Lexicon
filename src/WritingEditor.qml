@@ -6,6 +6,7 @@ TextArea {
     id: editor
     required property string prompt
     required property int minimumHeight
+    property bool embedded: false
 
     implicitHeight: Math.max(minimumHeight, contentHeight + topPadding + bottomPadding)
     topInset: 0
@@ -15,12 +16,14 @@ TextArea {
     rightPadding: 16
     font.family: lexiconTextFamily
     font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
+    placeholderTextColor: "#aaaab6"
     textFormat: TextEdit.PlainText
     wrapMode: TextEdit.Wrap
     selectByMouse: true
 
     background: Rectangle {
-        color: "#17171b"
+        color: editor.embedded ? "transparent" : "#17171b"
+        border.width: editor.embedded ? 0 : 1
         radius: Math.min(10, theme.radius)
         border.color: editor.activeFocus ? theme.accent : "#363640"
 
@@ -31,7 +34,7 @@ TextArea {
             visible: !editor.length && !editor.preeditText.length
             text: editor.prompt
             font: editor.font
-            color: "#aaaab6"
+            color: editor.placeholderTextColor
             wrapMode: Text.Wrap
         }
     }

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
 import "Typography.js" as Typography
@@ -21,6 +22,7 @@ Column {
 
     PageHeading {
         width: parent.width
+        visible: workspace.section !== "sentence"
         page: "practice"
         title: qsTr("Practice")
     }
@@ -74,7 +76,7 @@ Column {
 
     RowLayout {
         width: parent.width
-        visible: !!workspace.section
+        visible: !!workspace.section && workspace.section !== "sentence"
         spacing: 6
         ActionIcon {
             glyph: "arrow-left"
@@ -88,9 +90,48 @@ Column {
             font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
             wrapMode: Text.Wrap
         }
+    }
+
+    RowLayout {
+        width: parent.width
+        visible: workspace.section === "sentence"
+        spacing: 4
+
         Button {
-            visible: workspace.section === "sentence"
+            id: goBack
+            readonly property bool compact: workspace.width < font.pixelSize * 21
+            display: compact ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+            implicitWidth: implicitContentWidth + leftPadding + rightPadding
+            Accessible.name: qsTr("Back to Practice")
             flat: true
+            leftPadding: 4
+            rightPadding: 4
+            icon.source: "qrc:/icons/arrow-left.svg"
+            icon.width: 17
+            icon.height: 17
+            text: qsTr("Practice")
+            font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
+            Material.foreground: Window.window.textSecondary
+            onClicked: workspace.section = ""
+            ClickCursor {}
+        }
+        Label {
+            visible: !goBack.compact
+            text: "/"
+            color: Window.window.textSecondary
+            font: goBack.font
+        }
+        Label {
+            Layout.fillWidth: true
+            text: goBack.compact ? qsTr("Practice") + " / " + qsTr("Sentence Writing") : qsTr("Sentence Writing")
+            font: goBack.font
+            wrapMode: Text.Wrap
+        }
+        Button {
+            flat: true
+            font: goBack.font
+            leftPadding: 4
+            rightPadding: 4
             text: qsTr("My usage")
             onClicked: workspace.section = "usage"
             ClickCursor {}
