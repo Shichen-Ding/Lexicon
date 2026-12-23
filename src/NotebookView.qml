@@ -694,18 +694,56 @@ Column {
                             }
                         }
 
-                        Label {
-                            Layout.topMargin: 8
-                            text: qsTr("Pronunciation")
-                        }
-
-                        Dropdown {
+                        GridLayout {
                             Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            Accessible.name: qsTr("Pronunciation")
-                            model: [qsTr("IPA"), qsTr("Simplified"), qsTr("Both")]
-                            currentIndex: backend.pronunciationFormat
-                            onActivated: backend.pronunciationFormat = currentIndex
+                            Layout.topMargin: 8
+                            columns: width >= Typography.scaled(340, backend.fontSizePercent, Window.window) ? 2 : 1
+                            columnSpacing: 12
+                            uniformCellWidths: true
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 2
+                                Label {
+                                    text: qsTr("Pronunciation")
+                                }
+
+                                Dropdown {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Accessible.name: qsTr("Pronunciation")
+                                    model: [qsTr("IPA"), qsTr("Simplified"), qsTr("Both")]
+                                    currentIndex: backend.pronunciationFormat
+                                    onActivated: backend.pronunciationFormat = currentIndex
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: 2
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Clarify with AI")
+                                    wrapMode: Text.Wrap
+                                }
+
+                                Dropdown {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Accessible.name: qsTr("Clarify with AI")
+                                    textRole: "label"
+                                    valueRole: "level"
+                                    model: [
+                                        { label: qsTr("Precise"), level: "precise" },
+                                        { label: qsTr("Accessible"), level: "accessible" },
+                                        { label: qsTr("Simple"), level: "simple" }
+                                    ]
+                                    currentValue: backend.definitionClarity
+                                    onActivated: backend.definitionClarity = currentValue
+                                }
+                            }
                         }
                     }
 

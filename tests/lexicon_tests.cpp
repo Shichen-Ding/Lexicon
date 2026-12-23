@@ -1431,6 +1431,54 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(oldData.notebook().isEmpty());
     }
 
+    void definitionClarityPersistsAndGuidesOnlyNewRequests()
+    {
+        QTemporaryDir dir;
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        const QString endpoint = QStringLiteral("http://127.0.0.1:%1/v1/chat/completions").arg(server.serverPort());
+        Backend backend(dir.path());
+        QCOMPARE(backend.definitionClarity(), QString("accessible"));
+        backend.setDefinitionClarity("invalid");
+        QCOMPARE(backend.definitionClarity(), QString("accessible"));
+        QVERIFY(backend.saveSentence("brief", "adjective", "Of short duration", "A brief call."));
+        const auto original = backend.notebook();
+        const QMap<QString, QByteArray> levels{
+            {"accessible", "familiar everyday words"}, {"precise", "moderately advanced words"},
+            {"simple", "very common, basic words"}
+        };
+        QSignalSpy finished(&backend, &Backend::definitionRefined);
+        for (auto it = levels.cbegin(); it != levels.cend(); ++it) {
+            backend.setDefinitionClarity(it.key());
+            Backend reopened(dir.path());
+            QCOMPARE(reopened.definitionClarity(), it.key());
+            QVERIFY(!server.hasPendingConnections());
+            backend.refineDefinition(1, "brief", "adjective", "Of short duration", "Of short duration",
+                                     "wiktionary", endpoint, "fixture", {});
+            QTRY_VERIFY(server.hasPendingConnections());
+            auto *socket = server.nextPendingConnection();
+            QByteArray request;
+            QTRY_VERIFY((request += socket->readAll()).contains("Of short duration"));
+            QVERIFY(request.contains(it.value()));
+            QVERIFY(!request.contains("A brief call."));
+            const QJsonObject message{{"content", R"({"definition":"Lasting a short time"})"}};
+            const auto reply = QJsonDocument(QJsonObject{
+                {"choices", QJsonArray{QJsonObject{{"message", message}}}}
+            }).toJson(QJsonDocument::Compact);
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(reply.size()) + "\r\n\r\n" + reply);
+            socket->disconnectFromHost();
+            QTRY_COMPARE(finished.size(), 1);
+            QVERIFY(finished.takeFirst().last().toString().isEmpty());
+            const auto saved = backend.notebook();
+            backend.setDefinitionClarity(it.key() == "simple" ? "precise" : "simple");
+            QCOMPARE(backend.notebook(), saved);
+            QVERIFY(backend.restoreDefinition("brief", "adjective", "Of short duration"));
+            QCOMPARE(QJsonValue::fromVariant(backend.notebook().first().toMap().value("senses")),
+                     QJsonValue::fromVariant(original.first().toMap().value("senses")));
+        }
+    }
+
     void writingRefinementSendsOnlyDraftAndHeadwords()
     {
         QTemporaryDir dir;

@@ -33,6 +33,7 @@ class Backend : public QObject {
     Q_PROPERTY(int wordbookSortOrder READ wordbookSortOrder WRITE setWordbookSortOrder NOTIFY wordbookSortOrderChanged)
     Q_PROPERTY(int fontSizePercent READ fontSizePercent WRITE setFontSizePercent NOTIFY fontSizePercentChanged)
     Q_PROPERTY(QVariantMap sidebarPreferences READ sidebarPreferences WRITE setSidebarPreferences NOTIFY sidebarPreferencesChanged)
+    Q_PROPERTY(QString definitionClarity READ definitionClarity WRITE setDefinitionClarity NOTIFY definitionClarityChanged)
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
@@ -164,6 +165,8 @@ public:
     Q_INVOKABLE QStringList savedWordForms(const QString &word) const;
     QVariantMap sidebarPreferences() const { return m_sidebarPreferences; }
     void setSidebarPreferences(const QVariantMap &preferences);
+    QString definitionClarity() const { return m_definitionClarity; }
+    void setDefinitionClarity(const QString &level);
     int pronunciationFormat() const { return m_pronunciationFormat; }
     void setPronunciationFormat(int format);
     Q_INVOKABLE QStringList displayPronunciations(const QString &word, const QStringList &preferred);
@@ -245,6 +248,7 @@ signals:
     void enabledSourcesChanged();
     void fontSizePercentChanged();
     void sidebarPreferencesChanged();
+    void definitionClarityChanged();
     void pronunciationFormatChanged();
     void pronunciationEstimateFailed(const QString &word, const QString &error);
     void animationsEnabledChanged();
@@ -451,6 +455,7 @@ private:
     QNetworkReply *m_pronunciationReply = nullptr;
     QString m_pronunciationRequestedWord;
     QVariantMap m_sidebarPreferences;
+    QString m_definitionClarity = QStringLiteral("accessible");
     int m_pronunciationFormat = 0;
     QSet<QString> m_pronunciationMisses;
     int m_pronunciationRevision = 0;

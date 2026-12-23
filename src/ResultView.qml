@@ -168,6 +168,8 @@ Column {
 
                         definitionActionAlwaysVisible: !!savedSense?.originalDefinition
                         definitionAction: ToolButton {
+                            id: clarifyButton
+                            hoverEnabled: true
                             flat: true
                             padding: 6
                             icon.source: dictionarySenseNotes.definitionActionAlwaysVisible
@@ -176,12 +178,12 @@ Column {
                             icon.height: 20
                             icon.color: hovered ? root.foreground : root.hint
                             Accessible.name: dictionarySenseNotes.definitionActionAlwaysVisible
-                                ? qsTr("Restore original definition") : qsTr("Clarify this definition")
+                                ? qsTr("Restore original definition") : qsTr("Clarify with AI")
                             enabled: dictionarySenseNotes.definitionActionAlwaysVisible || !root.modelSettings.busy
                             ClickCursor {}
                             HoverTip {
-                                text: parent.Accessible.name
-                                visible: parent.hovered
+                                text: clarifyButton.Accessible.name
+                                visible: clarifyButton.hovered || clarifyButton.visualFocus
                             }
 
                             onClicked: {
