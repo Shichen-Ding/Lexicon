@@ -95,7 +95,11 @@ int main(int argc, char *argv[])
         return Backend::exportLegacyWordbook(app.arguments().value(2)) ? 0 : 1;
     if (app.arguments().value(1) == "--migrate-storage")
         return Backend::prepareStorage() ? 0 : 1;
+    // Qt on Windows appends an explicit display name to the workspace title
+    // already branded by Main.qml. Keep the application ID and data path intact.
+#ifndef Q_OS_WIN
     app.setApplicationDisplayName("Lexicon");
+#endif
     app.setApplicationVersion(LEXICON_VERSION);
 
     // Matches the window to lexicon.desktop, so the compositor (Wayland app_id)

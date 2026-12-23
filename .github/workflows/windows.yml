@@ -105,6 +105,12 @@ jobs:
               Get-Content $log
               throw "Lexicon exited during startup with code $($app.ExitCode)"
             }
+            $app.Refresh()
+            $title = $app.MainWindowTitle
+            Write-Host "Window title: $title"
+            if ($title -notmatch '^Lexicon — .+' -or $title -match ' - Lexicon$') {
+              throw "Unexpected Windows workspace title: $title"
+            }
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
