@@ -702,18 +702,12 @@ Column {
                         visible: settingsDialog.section === 4
 
                         SettingsCheckBox {
-                            id: backgroundUpdates
                             contentItem: OptionLabel {}
                             verticalPadding: 6
                             Layout.fillWidth: true
                             text: qsTr("Auto update in the background")
                             checked: backend.automaticUpdates
                             onToggled: backend.automaticUpdates = checked
-                        }
-
-                        SettingsNote {
-                            visible: Qt.platform.os === "linux" && backgroundUpdates.checked
-                            text: qsTr("System-managed installations still need authorization.")
                         }
 
                         RadioPreference {
@@ -728,12 +722,6 @@ Column {
                         }
 
                         SettingsDivider {}
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Current version: %1").arg(Qt.application.version)
-                            wrapMode: Text.Wrap
-                        }
 
                         Button {
                             id: checkUpdates
@@ -767,6 +755,12 @@ Column {
                                     wrapMode: Text.Wrap
                                 }
                             }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Current version: %1").arg(Qt.application.version)
+                            wrapMode: Text.Wrap
                         }
 
                         RowLayout {
