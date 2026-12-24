@@ -84,6 +84,8 @@
         <file>ShortcutSettings.qml</file>
         <file>WritingNotebook.qml</file>
         <file>Practice.qml</file>
+        <file>MeaningMatch.qml</file>
+        <file>MeaningMatch.js</file>
         <file>NavigationModel.qml</file>
         <file>icons/practice.svg</file>
         <file>icons/practice-filled.svg</file>

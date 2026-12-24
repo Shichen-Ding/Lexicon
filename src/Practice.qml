@@ -12,6 +12,8 @@ Column {
     signal scrollRequested(real position)
     property string section: ""
     readonly property var exercises: [
+        { id: "match", title: qsTr("Meaning Match"), icon: "list",
+          description: qsTr("Match a definition to a Wordbook word using your saved sentences.") },
         { id: "sentence", title: qsTr("Sentence Writing"), icon: "spell-check",
           description: qsTr("Use a Wordbook word in context and get feedback.") },
         { id: "essay", title: qsTr("Essay Writing"), icon: "edit",
@@ -135,6 +137,15 @@ Column {
             text: qsTr("My usage")
             onClicked: workspace.section = "usage"
             ClickCursor {}
+        }
+    }
+
+    Loader {
+        width: parent.width
+        active: workspace.section === "match"
+        visible: active
+        sourceComponent: MeaningMatch {
+            onAdvanced: workspace.scrollRequested(0)
         }
     }
 

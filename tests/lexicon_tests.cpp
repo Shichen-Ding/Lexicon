@@ -1731,6 +1731,84 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(backend.writingDraft(), draft);
     }
 
+    void meaningMatchUsesSavedSensesAndReviewsMistakes()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        QVERIFY(backend.saveSentence("bank", "noun", "River edge", "By the water."));
+        QVERIFY(backend.saveSentence("bank", "noun", "Financial institution", "Deposit money."));
+        QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
+        QVERIFY(backend.saveSentence("shoe", "noun", "Foot covering", "A shoe."));
+        QVERIFY(backend.saveSentence("run", "verb", "Move fast", "I run."));
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            ApplicationWindow {
+                width: 400
+                height: 650
+                property color surfaceColor: "black"
+                property color textSecondary: "gray"
+                property int searchRadius: 8
+                MeaningMatch { objectName: "game"; width: parent.width }
+            }
+        )", QUrl::fromLocalFile(QFINDTESTDATA("../src/Practice.qml")));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        auto *game = root->findChild<QQuickItem *>("game");
+        QVERIFY(game);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const auto question = [&] { return game->property("question").value<QJSValue>(); };
+        QVERIFY(game->property("question").isNull());
+        QVERIFY(backend.saveSentence("lamp", "noun", "Light source", "A lamp."));
+        QVERIFY(backend.saveSentence("lamp", "noun", "Light source", "Another lamp."));
+        const auto q = question();
+        QCOMPARE(q.property("cards").property("length").toInt(), 4);
+        const int correct = q.property("correct").toInt();
+        const int wrong = (correct + 1) % 4;
+        const auto card = [&](int index) -> QQuickItem * {
+            for (auto *item : game->childItems())
+                if (item->property("index").toInt() == index && item->property("revealed").isValid())
+                    return item;
+            return nullptr;
+        };
+        QTRY_VERIFY(card(3) && card(3)->y() > card(2)->y());
+        const auto click = [&](int index, int x) {
+            QTest::mouseClick(window, Qt::LeftButton, {}, card(index)->mapToScene(QPointF(x, 21)).toPoint());
+        };
+        click(correct, 40);
+        QCOMPARE(game->property("selected").toInt(), correct);
+        click(wrong, 376);
+        QCOMPARE(game->property("hints").toInt(), 1);
+        QCOMPARE(game->property("selected").toInt(), correct);
+        QTest::qWait(160);
+        click(wrong, 40);
+        QVERIFY(!game->property("submitted").toBool());
+        click(wrong, 40);
+        QVERIFY(game->property("submitted").toBool());
+        click(correct, 376);
+        QCOMPARE(game->property("hints").toInt(), 2);
+        QTest::qWait(900);
+        QVERIFY(game->property("submitted").toBool());
+        auto *next = game->findChild<QQuickItem *>("nextMeaning");
+        QVERIFY(next && next->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, next->mapToScene(next->boundingRect().center()).toPoint());
+        QTRY_VERIFY(card(3) && card(3)->y() > card(2)->y());
+        QCOMPARE(game->property("selected").toInt(), -1);
+        QCOMPARE(card(correct)->property("revealed").toInt(), 0);
+        click(question().property("correct").toInt(), 40);
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(game->property("solved").toBool());
+        QTRY_COMPARE(game->property("selected").toInt(), -1);
+        QCOMPARE(game->property("hints").toInt(), 2);
+    }
+
     void sentencePracticeKeepsAttemptsSeparateAndRetriesInvalidFeedback()
     {
         QTemporaryDir dir;
