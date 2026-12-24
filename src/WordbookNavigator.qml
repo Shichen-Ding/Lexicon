@@ -4,14 +4,14 @@ import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
 import "Typography.js" as Typography
 
-RowLayout {
+Item {
     id: navigator
     required property int position
     required property int total
     required property bool goldOnly
     signal step(int delta)
     signal toggleGold()
-    spacing: 4
+    implicitHeight: previous.implicitHeight
 
     component Arrow: AbstractButton {
         id: arrow
@@ -31,6 +31,8 @@ RowLayout {
     }
 
     Arrow {
+        id: previous
+        anchors.left: parent.left
         direction: -1
         enabled: navigator.position > 0
     }
@@ -39,8 +41,8 @@ RowLayout {
         id: counter
         readonly property color ink: navigator.goldOnly ? "#f7d77b" : "#c9c9d2"
         readonly property string hint: navigator.goldOnly ? qsTr("Show all words") : qsTr("Show Gold words only")
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
+        anchors.centerIn: parent
+        width: Math.min(implicitWidth, Math.max(0, parent.width - previous.width - next.width - 8))
         implicitWidth: 2 * horizontalPadding + 16 + 7 + Math.ceil(widest.advanceWidth)
         implicitHeight: 34
         horizontalPadding: 8
@@ -54,7 +56,7 @@ RowLayout {
         ClickCursor {}
         HoverTip { visible: counter.hovered; text: counter.hint }
 
-        // Reserve enough digits to keep the arrows still as the position changes.
+        // Reserve enough digits to keep the hover area stable as the position changes.
         TextMetrics {
             id: widest
             font: counter.font
@@ -90,6 +92,8 @@ RowLayout {
     }
 
     Arrow {
+        id: next
+        anchors.right: parent.right
         direction: 1
         enabled: navigator.position >= 0 && navigator.position + 1 < navigator.total
     }

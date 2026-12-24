@@ -1527,7 +1527,7 @@ Column {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: browserControls.bottom
                 anchors.topMargin: 6
-                width: Math.min(parent.width, implicitWidth)
+                width: parent.width
                 position: wordList.selectionIndex
                 total: notebook.listRows.length
                 goldOnly: notebook.goldOnly
