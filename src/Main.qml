@@ -32,7 +32,9 @@ ApplicationWindow {
     readonly property bool shortWindow: height < 460
     readonly property int navigationButtonSize: shortWindow ? 44 : 48
     readonly property int navigationIconSize: 22
-    readonly property int pageMargin: compact ? 24 : 36
+    readonly property int compactPageMargin: 24
+    readonly property int desktopPageMargin: 36
+    readonly property int pageMargin: compact ? compactPageMargin : desktopPageMargin
     readonly property int headerMargin: shortWindow ? 14 : 24
     readonly property int footerMargin: shortWindow ? 12 : 18
     readonly property int pageGap: shortWindow ? 9 : 12
@@ -414,8 +416,8 @@ ApplicationWindow {
         model: [
             { action: "focusSearch", run: () => win.focusSearch() },
             { action: "retry", run: () => backend.retry() },
-            { action: "previousSuggestion", wordNavigation: true, run: () => notebook.stepWord(-1) },
-            { action: "nextSuggestion", wordNavigation: true, run: () => notebook.stepWord(1) },
+            { action: "previousSuggestion", compactKey: "Left", run: () => notebook.stepWord(-1) },
+            { action: "nextSuggestion", compactKey: "Right", run: () => notebook.stepWord(1) },
             { action: "shortcuts", run: () => notebook.openSettings(1) },
             { action: "quit", run: () => Qt.quit() },
             { action: "dictionary1", run: () => win.chooseSource(0) },
@@ -429,12 +431,17 @@ ApplicationWindow {
 
             Shortcut {
                 sequences: {
-                    const keys = backend.shortcuts[modelData.action]
+                    const bindings = backend.shortcuts
+                    const keys = bindings[modelData.action]
+                    const arrow = modelData.compactKey
+                    if (arrow && notebook.compactNavigation && !win.typing
+                            && !Object.keys(bindings).some(action => bindings[action].includes(arrow)))
+                        return Array.from(keys).concat(arrow)
                     return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
                 }
                 enabled: !notebook.settingsOpen && !linkedWordDrawer.visible
                     && (modelData.action !== "retry" || backend.status === "error")
-                    && (!modelData.wordNavigation || (win.currentPage === "wordbook" && !win.typing
+                    && (!modelData.compactKey || (win.currentPage === "wordbook" && !win.typing
                         && notebook.wordNavigationAvailable && win.activeFocusItem?.parent !== railItems))
                 onActivated: modelData.run()
             }
@@ -1081,7 +1088,11 @@ ApplicationWindow {
                         sentenceEditors: sharedSentenceEditors
                         headingSearchGap: win.headingSearchGap
                         viewportHeight: Math.max(0, scroll.availableHeight - y)
-                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
+                        // Spend spare margin before folding the list. The rail narrows
+                        // inside this range, so both sides of its breakpoint still fit.
+                        readonly property real contentMargin: Math.max(win.compactPageMargin,
+                            Math.min(win.desktopPageMargin, (page.width - sideBySideWidth) / 2))
+                        width: Math.min(win.pageWidth, page.width - 2 * contentMargin)
                         x: (page.width - width) / 2
                         y: 8
                         visible: win.currentPage === "wordbook"
