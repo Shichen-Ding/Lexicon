@@ -94,6 +94,7 @@ public:
     QString sourcePage() const;
     QVariantList sources() const { return m_sources; }
     QVariantList enabledSources() const;
+    Q_INVOKABLE void moveDictionaryTab(const QString &source, const QString &target);
     Q_INVOKABLE void setDictionaryEnabled(const QString &source, bool enabled);
     QStringList suggestions() const { return m_suggestions; }
     QStringList phraseMatches() const { return m_phraseMatches; }
@@ -415,6 +416,7 @@ private:
     QString m_error;
     QVariantList m_entries;
     QVariantList m_sources;
+    QStringList m_dictionaryOrder;
     QSet<QString> m_disabledSources;
     QString m_contextMeaning;
     QString m_contextSentence;

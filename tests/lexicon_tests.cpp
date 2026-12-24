@@ -338,6 +338,30 @@ private slots:
         QCOMPARE(reopened.source(), QString("wordnet"));
     }
 
+    void dictionaryTabOrderIsIndependentOfLookupAndVisibility()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Backend second(dir.path());
+        const auto selected = backend.source();
+        auto expected = backend.enabledSources();
+        expected.move(3, 0);
+        backend.moveDictionaryTab("cambridge", "wiktionary");
+        QCOMPARE(backend.enabledSources(), expected);
+        QCOMPARE(backend.source(), selected);
+        QTRY_COMPARE(second.enabledSources(), expected);
+
+        backend.setDictionaryEnabled("freedictionary", false);
+        backend.moveDictionaryTab("freedictionary", "wiktionary");
+        backend.moveDictionaryTab("wordnet", "ai");
+        backend.setDictionaryEnabled("freedictionary", true);
+        QCOMPARE(backend.enabledSources(), expected);
+        backend.moveDictionaryTab("cambridge", "wordnet");
+        expected.move(0, 3);
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.enabledSources(), expected);
+    }
+
     void dictionaryChoicesKeepOneSourceAvailable()
     {
         QTemporaryDir dir;

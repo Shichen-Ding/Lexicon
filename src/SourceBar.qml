@@ -1,4 +1,5 @@
 import QtQuick
+import QtQml.Models
 import QtQuick.Controls
 import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
@@ -101,8 +102,18 @@ Item {
             onClicked: root.aiRegenerateRequested()
         }
 
+        move: Transition {
+            enabled: sourceSelection.motionEnabled
+            NumberAnimation { properties: "x,y"; duration: 145; easing.type: Easing.OutCubic }
+        }
+
         Repeater {
             id: sourceChips
+            model: tabs
+        }
+
+        DelegateModel {
+            id: tabs
             model: Array.from(backend.enabledSources).concat(root.aiDefinitionAvailable
                 ? [{ id: "ai", name: qsTr("AI Definition") }] : [])
 
@@ -118,14 +129,15 @@ Item {
                 height: root.tabHeight
                 hoverEnabled: true
                 text: modelData.name
-                ClickCursor {}
+                ClickCursor { enabled: !chip.movable }
 
                 background: Rectangle {
                     radius: 6
-                    color: chip.hovered || chip.visualFocus ? Qt.alpha(root.accent, 0.1) : "transparent"
-                    border.width: chip.visualFocus ? 1 : 0
+                    color: pointer.dragging ? root.Window.window.surfaceColor
+                        : chip.hovered || chip.visualFocus ? Qt.alpha(root.accent, 0.1) : "transparent"
+                    border.width: pointer.dragging || chip.visualFocus ? 1 : 0
                     border.color: root.accent
-                    opacity: 1 - chip.selectionCoverage
+                    opacity: pointer.dragging ? 1 : 1 - chip.selectionCoverage
 
                     Behavior on color {
                         enabled: sourceSelection.motionEnabled
@@ -142,8 +154,76 @@ Item {
                     font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                 }
 
+                readonly property bool movable: root.editing && !ai && backend.enabledSources.length > 1
+                z: pointer.dragging ? 1 : 0
+                transform: Translate {
+                    x: pointer.dragging ? pointer.dragPoint.x - pointer.grab.x - chip.x : 0
+                    y: pointer.dragging ? pointer.dragPoint.y - pointer.grab.y - chip.y : 0
+                }
+
+                MouseArea {
+                    id: pointer
+                    anchors.fill: parent
+                    enabled: chip.movable
+                    preventStealing: true
+                    pressAndHoldInterval: 400
+                    cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    property point grab
+                    property point dragPoint
+                    property int targetIndex: -1
+                    readonly property bool dragging: targetIndex >= 0
+                    property var slots: []
+
+                    onPressed: mouse => {
+                        grab = Qt.point(mouse.x, mouse.y)
+                        // Freeze hit regions so shifting unequal tabs cannot
+                        // reverse a move under a stationary pointer.
+                        slots = []
+                        for (let i = 0; i < backend.enabledSources.length; ++i) {
+                            const tab = sourceChips.itemAt(i)
+                            slots.push(Qt.rect(tab.x, tab.y, tab.width, tab.height))
+                        }
+                    }
+                    function update(mouse) {
+                        dragPoint = mapToItem(sources, mouse.x, mouse.y)
+                        if (!dragging)
+                            targetIndex = chip.index
+                        const next = slots.findIndex(r => dragPoint.x >= r.x && dragPoint.x <= r.x + r.width
+                            && dragPoint.y >= r.y && dragPoint.y <= r.y + r.height)
+                        if (next >= 0 && next !== targetIndex) {
+                            tabs.items.move(targetIndex, next)
+                            targetIndex = next
+                        }
+                    }
+                    onPressAndHold: mouse => { if (!dragging) update(mouse) }
+                    onPositionChanged: mouse => {
+                        if (dragging || (pressed && Math.hypot(mouse.x - grab.x, mouse.y - grab.y) >= 6))
+                            update(mouse)
+                    }
+                    function cancel() {
+                        if (dragging && targetIndex !== chip.index)
+                            tabs.items.move(targetIndex, chip.index)
+                        targetIndex = -1
+                    }
+                    onCanceled: cancel()
+                    onReleased: mouse => {
+                        if (!dragging) {
+                            chip.clicked()
+                            return
+                        }
+                        update(mouse)
+                        if (!sources.contains(dragPoint)) {
+                            cancel()
+                            return
+                        }
+                        const target = backend.enabledSources[targetIndex].id
+                        targetIndex = -1
+                        backend.moveDictionaryTab(chip.modelData.id, target)
+                    }
+                }
+
                 SourceAction {
-                    visible: root.editing && !chip.ai
+                    visible: root.editing && !chip.ai && !pointer.dragging
                     enabled: backend.enabledSources.length > 1
                     width: 20
                     height: 20

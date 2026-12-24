@@ -123,6 +123,10 @@ Column {
             spacing: 8
             z: 1
 
+            FrequencyBadge {
+                word: root.visible ? root.word : ""
+            }
+
             Text {
                 width: parent.width
                 text: root.word
@@ -133,10 +137,6 @@ Column {
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-            }
-
-            FrequencyBadge {
-                word: root.visible ? root.word : ""
             }
 
             PronunciationText {

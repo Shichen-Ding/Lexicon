@@ -585,9 +585,24 @@ QList<DictionarySource> Backend::activeDictionaries() const
 QVariantList Backend::enabledSources() const
 {
     QVariantList enabled;
-    for (const auto &source : activeDictionaries())
-        enabled.append(QVariantMap{{"id", source.id}, {"name", source.name}});
+    for (const auto &id : m_dictionaryOrder) {
+        if (!m_disabledSources.contains(id))
+            enabled.append(QVariantMap{{"id", id}, {"name", Dictionary::sourceName(id)}});
+    }
     return enabled;
+}
+
+void Backend::moveDictionaryTab(const QString &source, const QString &target)
+{
+    auto order = m_dictionaryOrder;
+    const auto from = order.indexOf(source);
+    const auto to = order.indexOf(target);
+    if (from < 0 || to < 0 || from == to || m_disabledSources.contains(source)
+        || m_disabledSources.contains(target))
+        return;
+    order.move(from, to);
+    m_dictionarySettings.setValue("tabOrder", order);
+    reloadDictionarySettings();
 }
 
 void Backend::ensureEnabledSource()
@@ -625,8 +640,24 @@ void Backend::reloadDictionarySettings()
         m_dictionarySettings.setValue("enabled/" + fallback, true);
         m_dictionarySettings.sync();
     }
-    if (disabled == m_disabledSources)
+    // Tab order is presentation only. Keep lookup priority and keyboard
+    // shortcuts stable, and append newly introduced dictionaries.
+    QStringList remaining;
+    for (const auto &source : Dictionary::sources())
+        remaining.append(source.id);
+    QStringList order;
+    for (const auto &id : m_dictionarySettings.value("tabOrder").toStringList()) {
+        if (remaining.removeOne(id))
+            order.append(id);
+    }
+    order.append(remaining);
+    const bool reordered = order != m_dictionaryOrder;
+    m_dictionaryOrder = order;
+    if (disabled == m_disabledSources) {
+        if (reordered)
+            emit enabledSourcesChanged();
         return;
+    }
     m_disabledSources = disabled;
 
     const QString previous = m_source;
