@@ -704,6 +704,44 @@ private slots:
         QCOMPARE(backend.status(), QString("idle"));
     }
 
+    void dictionaryPrioritizesSensesWithSentences()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QFINDTESTDATA("../src/DictionarySenseOrder.qml")));
+        QVariantList senses;
+        for (const auto &name : {"first", "second", "third", "fourth"})
+            senses.append(QVariantMap{{"definition", name}});
+        const QVariantMap third{{"partOfSpeech", "noun"}, {"definition", "clarified"},
+                                {"originalDefinition", "third"}, {"sentences", QStringList{"Example."}}};
+        const QVariantMap fourth{{"partOfSpeech", "noun"}, {"definition", "fourth"},
+                                 {"sentences", QStringList{"Example."}}};
+        const QVariantMap other{{"partOfSpeech", "verb"}, {"definition", "second"},
+                                {"sentences", QStringList{"Example."}}};
+        const QVariantMap empty{{"partOfSpeech", "noun"}, {"definition", "first"},
+                                {"sentences", QStringList{}}};
+        QScopedPointer<QObject> order(component.createWithInitialProperties({
+            {"senses", senses}, {"partOfSpeech", "noun"}, {"savedSenses", QVariantList{fourth, other, empty}}
+        }));
+        QVERIFY2(order, qPrintable(component.errorString()));
+        auto *model = qobject_cast<QAbstractItemModel *>(order.data());
+        QVERIFY(model);
+        const auto indices = [&]() {
+            QList<int> result;
+            const int role = model->roleNames().key("sourceIndex");
+            for (int i = 0; i < model->rowCount(); ++i)
+                result.append(model->index(i, 0).data(role).toInt());
+            return result;
+        };
+        QCOMPARE(indices(), QList<int>({3, 0, 1, 2}));
+        QCOMPARE(order->property("visibleCount").toInt(), 1);
+        order->setProperty("savedSenses", QVariantList{fourth, third, other, empty});
+        QCOMPARE(indices(), QList<int>({2, 3, 0, 1}));
+        QCOMPARE(order->property("visibleCount").toInt(), 2);
+        order->setProperty("savedSenses", QVariantList{empty, other});
+        QCOMPARE(indices(), QList<int>({0, 1, 2, 3}));
+        QCOMPARE(order->property("visibleCount").toInt(), 1);
+    }
+
     void definitionDisplayJoinsIndentedWhitespaceOnly()
     {
         QQmlEngine engine;

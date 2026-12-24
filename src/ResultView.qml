@@ -27,6 +27,7 @@ Column {
     property string contextMeaning: ""
     property string contextSentence: ""
     property bool showAllDefinitions: false
+    readonly property var savedSenses: backend.dictionarySenses
     readonly property int definitionCount: entries.reduce((count, entry) => count + entry.senses.length, 0)
     readonly property bool canFocusDefinition: !!bestEntry?.senses
     readonly property var bestEntry: contextMeaning.length > 0 && definitionCount > 1
@@ -166,7 +167,7 @@ Column {
         delegate: Column {
             id: part
             property bool expanded: false
-            readonly property int extraCount: modelData.senses.length - 1
+            readonly property int extraCount: modelData.senses.length - senseOrder.visibleCount
             readonly property string partOfSpeech: modelData.partOfSpeech || ""
             width: parent.width
             spacing: 12
@@ -202,11 +203,20 @@ Column {
             }
 
             Repeater {
-                model: modelData.senses
+                model: DictionarySenseOrder {
+                    id: senseOrder
+                    senses: modelData.senses
+                    savedSenses: root.savedSenses
+                    partOfSpeech: part.partOfSpeech
+                }
 
                 delegate: Row {
+                    id: senseRow
+                    required property int index
+                    required property int sourceIndex
+                    readonly property var sense: senseOrder.senses[sourceIndex]
                     // Folding must not destroy an unfinished sentence or clarification.
-                    visible: index === 0 || part.expanded || root.showAllDefinitions
+                    visible: index < senseOrder.visibleCount || part.expanded || root.showAllDefinitions
                     width: parent.width
                     spacing: definitionNumber.visible ? 12 : 0
 
@@ -215,7 +225,7 @@ Column {
                         anchors.baseline: dictionarySenseNotes.baseline
                         visible: !root.canFocusDefinition || root.showAllDefinitions
                         width: 24
-                        text: (index + 1) + "."
+                        text: (senseRow.index + 1) + "."
                         color: root.hint
                         font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
                         horizontalAlignment: Text.AlignRight
@@ -236,11 +246,9 @@ Column {
                         word: root.word
                         addBesideDefinition: true
                         source: backend.source
-                        definition: modelData.definition
+                        definition: senseRow.sense.definition
                         partOfSpeech: part.partOfSpeech
-                        readonly property var savedSense: backend.dictionarySenses.find(sense =>
-                            (sense.originalDefinition ?? sense.definition) === definition.trim()
-                            && sense.partOfSpeech === partOfSpeech)
+                        readonly property var savedSense: senseOrder.matches[senseRow.sourceIndex]
                         sentences: savedSense?.sentences ?? []
 
                         definitionActionAlwaysVisible: !!savedSense?.originalDefinition
@@ -324,7 +332,7 @@ Column {
                         afterDefinition: Text {
                             height: text.length > 0 ? implicitHeight : 0
                             text: {
-                                const examples = modelData.examples || []
+                                const examples = senseRow.sense.examples || []
                                 const shown = []
                                 for (let i = 0; i < Math.min(examples.length, 2); ++i) {
                                     let example = examples[i]
