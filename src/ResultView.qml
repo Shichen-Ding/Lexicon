@@ -180,11 +180,12 @@ Column {
 
                 Rectangle {
                     readonly property real topInset: root.viewportTop + root.pinnedHeight - part.y
-                    readonly property real sectionEnd: part.height
-                        + (index + 1 < root.displayedEntries.length ? root.spacing - part.spacing / 2 : 0)
+                    // Let the heading scroll away with the last line of content.
+                    // Never pin it over that line or into the gap before the next part.
+                    readonly property real pinLimit: part.height - 2 * height
                     width: parent.width
                     height: parent.height + part.spacing
-                    y: Math.max(-part.spacing / 2, Math.min(topInset, sectionEnd - height))
+                    y: Math.max(-part.spacing / 2, Math.min(topInset, pinLimit))
                     color: Window.window?.color ?? root.surface
                     MouseArea { anchors.fill: parent }
 
