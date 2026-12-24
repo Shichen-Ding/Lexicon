@@ -1782,6 +1782,16 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         const auto click = [&](int index, int x) {
             QTest::mouseClick(window, Qt::LeftButton, {}, card(index)->mapToScene(QPointF(x, 21)).toPoint());
         };
+        QQuickItem *bulb = nullptr;
+        for (auto *item : card(correct)->childItems())
+            if (item->property("glyph").toString() == "lightbulb")
+                bulb = item;
+        QVERIFY(bulb);
+        for (int percent : {80, 140, 100}) {
+            backend.setFontSizePercent(percent);
+            QTRY_COMPARE(bulb->y() + bulb->height() / 2, card(correct)->height() / 2);
+        }
+        QTest::qWait(50);
         click(correct, 40);
         QCOMPARE(game->property("selected").toInt(), correct);
         click(wrong, 376);

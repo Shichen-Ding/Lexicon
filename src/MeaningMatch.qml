@@ -128,6 +128,7 @@ Column {
                 contentItem: Column {
                     spacing: 6
                     Label {
+                        id: headword
                         width: parent.width - 36
                         text: card.modelData.word
                         textFormat: Text.PlainText
@@ -164,7 +165,7 @@ Column {
                 id: bulb
                 anchors.right: parent.right
                 anchors.rightMargin: 6
-                y: 5
+                y: answer.topPadding + (headword.height - height) / 2
                 glyph: "lightbulb"
                 text: qsTr("Reveal a sentence for %1").arg(card.modelData.word)
                 enabled: card.revealed < card.modelData.sentences.length
