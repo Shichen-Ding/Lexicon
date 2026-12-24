@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Controls.impl as ControlsImpl
 import "Typography.js" as Typography
 
 // The definition card: the word, its pronunciation, then one block per part
@@ -322,9 +323,30 @@ Column {
                         icon.source: part.expanded ? "qrc:/icons/chevron-up.svg" : "qrc:/icons/chevron-down.svg"
                         icon.width: 16
                         icon.height: 16
-                        text: part.expanded ? qsTr("Show less")
-                            : part.extraCount === 1 ? qsTr("1 more meaning") : qsTr("%L1 more meanings").arg(part.extraCount)
+                        icon.color: root.accent
+                        text: part.expanded ? qsTr("Show less") : qsTr("Show more")
+                        Accessible.name: part.expanded ? text : text + " " + extraCountLabel.text
                         Accessible.description: part.partOfSpeech
+                        contentItem: Row {
+                            spacing: 4
+                            ControlsImpl.IconLabel {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: disclosure.spacing
+                                mirrored: disclosure.mirrored
+                                icon: disclosure.icon
+                                text: disclosure.text
+                                font: disclosure.font
+                                color: root.accent
+                            }
+                            Label {
+                                id: extraCountLabel
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: !part.expanded
+                                text: qsTr("(%L1)").arg(part.extraCount)
+                                font.pixelSize: disclosure.font.pixelSize
+                                color: "#9898a2"
+                            }
+                        }
                         onClicked: {
                             part.expanded = !part.expanded
                             if (!part.expanded)
