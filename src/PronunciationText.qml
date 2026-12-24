@@ -38,6 +38,7 @@ Column {
         onClicked: row.formatOverride = row.nextFormat
         ClickCursor {}
         HoverTip {
+            y: pronunciation.height + 6
             visible: pronunciation.hovered
             text: pronunciation.Accessible.description
         }
