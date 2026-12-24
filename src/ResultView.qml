@@ -30,8 +30,30 @@ Column {
     readonly property bool canFocusDefinition: !!bestEntry?.senses
     readonly property var bestEntry: contextMeaning.length > 0 && definitionCount > 1
         ? backend.closestContextEntry(word, entries, contextMeaning, contextSentence) : null
-    readonly property var displayedEntries: canFocusDefinition && !showAllDefinitions ? [bestEntry] : entries
+    readonly property var displayedEntries: {
+        if (canFocusDefinition && !showAllDefinitions)
+            return [bestEntry]
 
+        // Some dictionaries return separate entries for the same part of speech.
+        // Preserve their order and keep the original senses for saving and editing.
+        const groups = new Map()
+        for (const entry of entries) {
+            const part = entry.partOfSpeech || ""
+            if (!groups.has(part))
+                groups.set(part, { partOfSpeech: part, senses: [], synonyms: [], antonyms: [] })
+            const group = groups.get(part)
+            group.senses.push(...entry.senses)
+            for (const field of ["synonyms", "antonyms"]) {
+                for (const term of entry[field] || []) {
+                    if (!group[field].includes(term))
+                        group[field].push(term)
+                }
+            }
+        }
+        return Array.from(groups.values())
+    }
+
+    onEntriesChanged: showAllDefinitions = false
     onWordChanged: showAllDefinitions = false
     onContextMeaningChanged: showAllDefinitions = false
 
@@ -113,6 +135,8 @@ Column {
 
         delegate: Column {
             id: part
+            property bool expanded: false
+            readonly property int extraCount: modelData.senses.length - 1
             readonly property string partOfSpeech: modelData.partOfSpeech || ""
             width: parent.width
             spacing: 12
@@ -131,12 +155,14 @@ Column {
                 model: modelData.senses
 
                 delegate: Row {
+                    // Folding must not destroy an unfinished sentence or clarification.
+                    visible: index === 0 || part.expanded || root.showAllDefinitions
                     width: parent.width
                     spacing: definitionNumber.visible ? 12 : 0
 
                     Text {
                         id: definitionNumber
-                        visible: !root.canFocusDefinition || root.showAllDefinitions
+                        visible: part.expanded || root.showAllDefinitions
                         width: 24
                         text: (index + 1) + "."
                         color: root.hint
@@ -268,6 +294,19 @@ Column {
                         }
                     }
                 }
+            }
+
+            Button {
+                visible: part.extraCount > 0 && !root.canFocusDefinition
+                flat: true
+                icon.source: part.expanded ? "qrc:/icons/chevron-down.svg" : "qrc:/icons/chevron-right.svg"
+                icon.width: 16
+                icon.height: 16
+                text: part.expanded ? qsTr("Show less")
+                    : part.extraCount === 1 ? qsTr("1 more meaning") : qsTr("%L1 more meanings").arg(part.extraCount)
+                Accessible.description: part.partOfSpeech
+                onClicked: part.expanded = !part.expanded
+                ClickCursor {}
             }
 
             Column {
