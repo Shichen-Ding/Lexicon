@@ -90,40 +90,67 @@ Column {
     }
 
     property bool compact: false
-    property real viewportBottom: height
+    property real viewportTop: 0
+    property real viewportHeight: 0
+    readonly property real viewportBottom: viewportTop + viewportHeight
+    // Leave room for definitions and the pinned disclosure in short windows.
+    readonly property real pinnedHeight: heading.height + 16 <= viewportHeight * 0.45
+        ? heading.height + 16 : 0
     signal sectionFolded(real top)
 
     spacing: compact ? 18 : 30
 
-    Column {
+    // Reserve the original space so scrolling the heading never moves the results.
+    Item {
         width: parent.width
-        spacing: 8
+        height: heading.height + (formsLabel.visible ? 8 + formsLabel.height : 0)
+        z: 2
+
+        Rectangle {
+            width: parent.width
+            height: heading.height + 16
+            y: heading.y - 8
+            visible: heading.y > 0
+            color: Window.window?.color ?? root.surface
+            MouseArea { anchors.fill: parent }
+        }
+
+        Column {
+            id: heading
+            width: parent.width
+            y: root.pinnedHeight ? Math.max(0, root.viewportTop + 8) : 0
+            spacing: 8
+            z: 1
+
+            Text {
+                width: parent.width
+                text: root.word
+                color: root.foreground
+                font.pixelSize: Typography.scaled(root.compact ? 28 : 35, backend.fontSizePercent, Window.window)
+                font.weight: Font.DemiBold
+                font.letterSpacing: -0.4
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+
+            FrequencyBadge {
+                word: root.visible ? root.word : ""
+            }
+
+            PronunciationText {
+                width: parent.width
+                word: root.entries.length ? root.word : ""
+                preferred: root.pronunciations
+                ink: root.hint
+                modelSettings: root.modelSettings
+            }
+        }
 
         Text {
-            width: parent.width
-            text: root.word
-            color: root.foreground
-            font.pixelSize: Typography.scaled(root.compact ? 28 : 35, backend.fontSizePercent, Window.window)
-            font.weight: Font.DemiBold
-            font.letterSpacing: -0.4
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-        }
-
-        FrequencyBadge {
-            word: root.visible ? root.word : ""
-        }
-
-        PronunciationText {
-            width: parent.width
-            word: root.entries.length ? root.word : ""
-            preferred: root.pronunciations
-            ink: root.hint
-            modelSettings: root.modelSettings
-        }
-
-        Text {
+            id: formsLabel
+            y: heading.height + 8
+            z: -1
             width: parent.width
             visible: text.length > 0
             text: root.formsText
@@ -165,6 +192,7 @@ Column {
 
                     Text {
                         id: definitionNumber
+                        anchors.baseline: dictionarySenseNotes.baseline
                         visible: !root.canFocusDefinition || root.showAllDefinitions
                         width: 24
                         text: (index + 1) + "."
@@ -247,9 +275,11 @@ Column {
                         }
 
                         definitionContent: Column {
+                            baselineOffset: definitionLabel.y + definitionLabel.baselineOffset
                             spacing: 4
 
                             SelectableDefinition {
+                                id: definitionLabel
                                 width: parent.width
                                 markup: dictionarySenseNotes.linkedDefinition(dictionarySenseNotes.displayedDefinition)
                                 linkColor: root.accent

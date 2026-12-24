@@ -1527,10 +1527,11 @@ ApplicationWindow {
                             ResultView {
                                 id: dictionaryResult
                                 readonly property real pageOffset: contentColumn.y + parent.y + y
-                                viewportBottom: scroll.contentItem.contentY + scroll.availableHeight - pageOffset
+                                viewportTop: scroll.contentItem.contentY - pageOffset
+                                viewportHeight: scroll.availableHeight
                                 onSectionFolded: top => {
                                     const flick = scroll.contentItem
-                                    const start = pageOffset + top
+                                    const start = pageOffset + top - pinnedHeight
                                     if (start < flick.contentY) {
                                         flick.cancelFlick()
                                         flick.contentY = Math.max(0, start - 8)

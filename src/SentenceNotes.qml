@@ -7,6 +7,8 @@ import "Typography.js" as Typography
 
 Column {
     id: notes
+    baselineOffset: definitionBlock.y + definitionRow.y + definitionLoader.y
+        + (definitionLoader.item?.baselineOffset ?? 0)
     required property string word
     required property string definition
     property string partOfSpeech: ""
@@ -119,10 +121,12 @@ Column {
     }
 
     Column {
+        id: definitionBlock
         width: notes.width
         spacing: 4
 
         RowLayout {
+            id: definitionRow
             width: notes.width
             spacing: 6
 
@@ -132,6 +136,7 @@ Column {
             }
 
             Loader {
+                id: definitionLoader
                 Layout.fillWidth: true
                 sourceComponent: notes.definitionContent
             }
