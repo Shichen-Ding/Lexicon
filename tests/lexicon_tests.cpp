@@ -10,6 +10,8 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -777,6 +779,60 @@ private slots:
         Backend reset(dir.path());
         QVERIFY(reset.sidebarPreferences().isEmpty());
         QCOMPARE(reset.pronunciationFormat(), 2);
+    }
+
+    void pronunciationSwitchIsLocalToTheDisplayedWord()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            PronunciationText {
+                width: 260
+                word: "uncanny"
+                modelSettings: null
+            }
+        )", QUrl::fromLocalFile(QFINDTESTDATA("../src/WordCard.qml")));
+        QQuickWindow window;
+        window.resize(260, 100);
+        QScopedPointer<QObject> row(component.create());
+        QVERIFY2(row, qPrintable(component.errorString()));
+        qobject_cast<QQuickItem *>(row.data())->setParentItem(window.contentItem());
+        auto *button = row->findChild<QQuickItem *>("pronunciationSwitch");
+        QVERIFY(button);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto click = [&]() { QTest::mouseClick(&window, Qt::LeftButton, {}, QPoint(5, 5)); };
+        const auto text = [&]() { return button->property("text").toString(); };
+        QCOMPARE(text(), QString("US  /ənˈkæni/"));
+        click();
+        QCOMPARE(text(), QString("US  un-KAN-ee"));
+        QCOMPARE(backend.pronunciationFormat(), 0);
+        button->forceActiveFocus();
+        QTest::keyClick(&window, Qt::Key_Space);
+        QCOMPARE(text(), QString("US  /ənˈkæni/"));
+        backend.setPronunciationFormat(1);
+        QCOMPARE(text(), QString("US  un-KAN-ee"));
+        click();
+        QCOMPARE(text(), QString("US  /ənˈkæni/"));
+        row->setProperty("word", "stark");
+        QCOMPARE(text(), QString("US  STARK"));
+        row->setProperty("preferred", QStringList{"/stɑːk/"});
+        QCOMPARE(text(), QString("STAHK"));
+        backend.setPronunciationFormat(2);
+        QCOMPARE(text(), QString("/stɑːk/  STAHK"));
+        click();
+        QCOMPARE(text(), QString("/stɑːk/"));
+        click();
+        QCOMPARE(text(), QString("STAHK"));
+        click();
+        QCOMPARE(text(), QString("/stɑːk/  STAHK"));
+        QCOMPARE(backend.pronunciationFormat(), 2);
     }
 
     void pronunciationFormatsAreOfflineAndPersistent()

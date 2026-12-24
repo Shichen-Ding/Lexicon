@@ -737,8 +737,10 @@ QStringList Backend::wordPronunciations(const QString &word) const
     return normalizePronunciations(m_savedLinks.value("estimated/" + key).toStringList());
 }
 
-QStringList Backend::displayPronunciations(const QString &word, const QStringList &preferred)
+QStringList Backend::displayPronunciations(const QString &word, const QStringList &preferred, int format)
 {
+    if (format < 0 || format > 2)
+        format = m_pronunciationFormat;
     if (word.trimmed().isEmpty())
         return {};
     const auto key = pronunciationKey(word);
@@ -758,7 +760,7 @@ QStringList Backend::displayPronunciations(const QString &word, const QStringLis
     for (const auto &ipa : forms.mid(0, 3)) {
         const auto region = label.isEmpty() ? regions.value(ipa).toString() : label;
         QString text = ipa;
-        if (m_pronunciationFormat != 0) {
+        if (format != 0) {
             const auto cache = "respelling1/" + QString::fromLatin1(ipa.toUtf8().toHex());
             auto simple = m_savedLinks.value(cache).toString();
             if (simple.isEmpty()) {
@@ -767,7 +769,7 @@ QStringList Backend::displayPronunciations(const QString &word, const QStringLis
                     m_savedLinks.setValue(cache, simple);
             }
             if (!simple.isEmpty())
-                text = m_pronunciationFormat == 1 ? simple : ipa + "  " + simple;
+                text = format == 1 ? simple : ipa + "  " + simple;
         }
         if (!region.isEmpty())
             text.prepend(region + "  ");

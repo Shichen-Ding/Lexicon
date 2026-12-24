@@ -173,7 +173,7 @@ public:
     void setDefinitionClarity(const QString &level);
     int pronunciationFormat() const { return m_pronunciationFormat; }
     void setPronunciationFormat(int format);
-    Q_INVOKABLE QStringList displayPronunciations(const QString &word, const QStringList &preferred);
+    Q_INVOKABLE QStringList displayPronunciations(const QString &word, const QStringList &preferred, int format = -1);
     Q_INVOKABLE bool canEstimatePronunciation(const QString &word) const;
     Q_INVOKABLE void estimatePronunciation(const QString &word, const QString &endpoint,
                                            const QString &model, const QString &apiKey);
