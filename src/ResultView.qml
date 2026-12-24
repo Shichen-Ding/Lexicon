@@ -362,14 +362,17 @@ Column {
                 id: disclosureSlot
                 visible: part.extraCount > 0 && !root.canFocusDefinition
                 width: parent.width
-                height: disclosure.implicitHeight
+                // Show more already has vertical padding. Use the column gap
+                // for its hit area while keeping the pinned Show less unchanged.
+                height: disclosure.implicitHeight - (part.expanded ? 0 : part.spacing)
                 z: 1
 
                 Rectangle {
                     readonly property real sectionBottom: root.viewportBottom - part.y
                     width: parent.width
-                    height: parent.height
-                    y: part.expanded ? Math.min(0, sectionBottom - disclosureSlot.y - height) : 0
+                    height: disclosure.implicitHeight
+                    y: part.expanded ? Math.min(0, sectionBottom - disclosureSlot.y - height)
+                                     : parent.height - height
                     visible: !part.expanded || sectionBottom >= height * 2
                     color: y < 0 ? (Window.window?.color ?? root.surface) : "transparent"
                     // Keep covered links from receiving clicks through the pinned strip.
