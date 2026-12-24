@@ -1031,6 +1031,7 @@ ApplicationWindow {
                 clip: true
                 contentWidth: availableWidth
                 contentHeight: page.height
+                Layout.bottomMargin: versionFooter.visible ? 0 : win.footerMargin
                 Binding {
                     target: scroll.contentItem
                     property: "interactive"
@@ -1589,6 +1590,7 @@ ApplicationWindow {
             Row {
                 id: versionFooter
                 objectName: "versionFooter"
+                visible: win.currentPage !== "wordbook" || win.height >= 400
                 Layout.alignment: Qt.AlignRight
                 Layout.rightMargin: win.pageMargin
                 Layout.topMargin: win.shortWindow ? 26 : 34

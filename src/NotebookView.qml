@@ -66,13 +66,13 @@ Column {
 
     function stepWord(delta) {
         let next = wordList.selectionIndex
-        if (next < 0 || (sortByRarity && foldedRarity[listRows[next].tier]))
+        if (next < 0 || (useRarityFolds && foldedRarity[listRows[next].tier]))
             next = delta > 0 ? -1 : listRows.length
         do {
             next += delta
             if (next < 0 || next >= listRows.length)
                 return
-        } while (sortByRarity && foldedRarity[listRows[next].tier])
+        } while (useRarityFolds && foldedRarity[listRows[next].tier])
 
         rapidNavigation = repeatWindow.running
         repeatWindow.restart()
@@ -93,9 +93,12 @@ Column {
     readonly property int raritySectionGap: 16
     readonly property int raritySectionCount: sortByRarity ? words.filter(item => item.sectionStart).length : 0
     property var foldedRarity: ({})
-    readonly property var listRows: sortByRarity
+    // Section headings are unavailable in compact mode. Keep every matching
+    // word reachable and restore the saved folds when the list returns.
+    readonly property bool useRarityFolds: sortByRarity && !compactNavigation
+    readonly property var listRows: useRarityFolds
         ? words.filter(row => row.sectionStart || !foldedRarity[row.tier]) : words
-    readonly property int visibleWordCount: sortByRarity
+    readonly property int visibleWordCount: useRarityFolds
         ? listRows.filter(row => !foldedRarity[row.tier]).length : listRows.length
 
     function toggleRarity(tier) {
@@ -235,7 +238,10 @@ Column {
             ? candidates.filter(entry => (searchWords && searchPattern.test(entry.word)) || matchingText(entry))
             : candidates
     }
-    readonly property bool sideBySide: !compact
+    // Size against the full layout, independent of which controls are visible.
+    // In the stacked layout the card also needs room below the list.
+    readonly property bool compactNavigation: wordPanels.height < browser.fullHeight
+    readonly property bool sideBySide: !compact && !compactNavigation
     readonly property int wordListGap: 18
     readonly property real wordListWidth: Math.min(186, width * 0.32)
 
@@ -1311,29 +1317,38 @@ Column {
         rowSpacing: 12
 
         Item {
+            id: browser
             readonly property int statusGap: notebook.compact ? 8 : 14
+            readonly property real fullHeight: searchControl.implicitHeight + 8 + order.implicitHeight
+                + wordList.anchors.topMargin + recordedStatus.height + statusGap
+                + 3 * (notebook.compact ? 38 : 42)
+                + (notebook.compact ? Typography.scaled(300, backend.fontSizePercent, Window.window) : 0)
             Layout.fillHeight: notebook.sideBySide
-            Layout.fillWidth: notebook.compact
+            Layout.fillWidth: !notebook.sideBySide
             Layout.preferredWidth: notebook.wordListWidth
             readonly property real reservedHeight: browserControls.height + wordList.anchors.topMargin + recordedStatus.height
-            Layout.preferredHeight: notebook.sideBySide ? wordPanels.height : reservedHeight
+            Layout.preferredHeight: notebook.compactNavigation ? navigator.y + navigator.height
+                : notebook.sideBySide ? wordPanels.height : reservedHeight
                 + Math.min(Math.max(0, wordPanels.height - reservedHeight) * 0.38,
                     Math.max(wordList.contentHeight, notebook.visibleWordCount * wordList.resultHeight
                         + notebook.raritySectionCount * notebook.rarityHeadingHeight
                         + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap) + statusGap)
             Layout.alignment: Qt.AlignTop
 
-            Column {
+            GridLayout {
                 id: browserControls
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: 8
+                columns: notebook.compactNavigation && (width >= 320 || wordPanels.height < 260) ? 2 : 1
+                columnSpacing: 10
+                rowSpacing: 8
 
                 Item {
                     id: searchControl
-                    width: parent.width
-                    height: 35
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: browserControls.width < 300 ? 185 : 160
+                    implicitHeight: 35
                     readonly property int filterWidth: 34
 
                     WordSearchField {
@@ -1440,11 +1455,13 @@ Column {
                 }
 
                 RowLayout {
-                    width: parent.width
-                    height: order.implicitHeight
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 150
+                    Layout.preferredHeight: order.implicitHeight
                     spacing: 8
 
                     Label {
+                        visible: browserControls.columns === 1 || browserControls.width >= 400
                         text: qsTr("Sort by:")
                         color: "#9898a2"
                         font: notebookSearch.font
@@ -1503,6 +1520,26 @@ Column {
                 }
             }
 
+            WordbookNavigator {
+                id: navigator
+                visible: notebook.compactNavigation
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: browserControls.bottom
+                anchors.topMargin: 6
+                width: Math.min(parent.width, implicitWidth)
+                position: wordList.selectionIndex
+                total: notebook.listRows.length
+                goldOnly: notebook.goldOnly
+                onToggleGold: {
+                    const current = notebook.entry?.word
+                    notebook.goldOnly = !notebook.goldOnly
+                    if (notebook.goldOnly && notebook.listRows.length
+                            && !(notebook.sentenceCounts.get(current) >= notebook.goldThreshold))
+                        notebook.selectedWord = notebook.listRows[0].word
+                }
+                onStep: delta => notebook.stepWord(delta)
+            }
+
             Rectangle {
                 anchors.fill: wordList
                 visible: wordList.visible
@@ -1512,6 +1549,7 @@ Column {
 
             NavigableList {
                 id: wordList
+                visible: !notebook.compactNavigation
                 anchors.top: browserControls.bottom
                 anchors.topMargin: 15
                 anchors.left: parent.left
@@ -1663,6 +1701,7 @@ Column {
 
             Rectangle {
                 id: recordedStatus
+                visible: !notebook.compactNavigation
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
