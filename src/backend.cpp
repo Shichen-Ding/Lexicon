@@ -603,7 +603,7 @@ void Backend::setDictionaryEnabled(const QString &source, bool enabled)
     const auto dictionaries = Dictionary::sources();
     const bool known = std::any_of(dictionaries.cbegin(), dictionaries.cend(),
         [&source](const auto &dictionary) { return dictionary.id == source; });
-    if (!known)
+    if (!known || (!enabled && activeDictionaries().size() <= 1))
         return;
     m_dictionarySettings.setValue("enabled/" + source, enabled);
     reloadDictionarySettings();
@@ -617,6 +617,13 @@ void Backend::reloadDictionarySettings()
     for (const auto &source : Dictionary::sources()) {
         if (!m_dictionarySettings.value("enabled/" + source.id, !legacyDisabled.contains(source.id)).toBool())
             disabled.insert(source.id);
+    }
+    // Repair older all-off configurations and conflicting edits from two windows.
+    if (!m_sources.isEmpty() && disabled.size() == m_sources.size()) {
+        const auto fallback = m_sources.first().toMap().value("id").toString();
+        disabled.remove(fallback);
+        m_dictionarySettings.setValue("enabled/" + fallback, true);
+        m_dictionarySettings.sync();
     }
     if (disabled == m_disabledSources)
         return;

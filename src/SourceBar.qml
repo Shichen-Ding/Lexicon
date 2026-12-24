@@ -1,14 +1,18 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
+import QtQuick.Controls.impl as ControlsImpl
+import QtQuick.Layouts
 import "Typography.js" as Typography
 
 // The switchable dictionary sources, drawn as tabs. Switching keeps the word
 // on screen and asks the new source for it.
 Item {
     id: root
-    implicitHeight: sources.implicitHeight
-    implicitWidth: sources.implicitWidth
+    implicitHeight: Math.max(sources.implicitHeight, actions.y + actions.height)
+    implicitWidth: sources.implicitWidth + 6 + actions.width
+    property bool editing: false
+    onVisibleChanged: if (!visible) editing = false
+    onEditingChanged: if (!editing) available.close()
     property color hint: "#9898a2"
     readonly property color accent: theme.accent
     readonly property color selectedText: theme.accent
@@ -138,6 +142,19 @@ Item {
                     font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                 }
 
+                SourceAction {
+                    visible: root.editing && !chip.ai
+                    enabled: backend.enabledSources.length > 1
+                    width: 20
+                    height: 20
+                    x: -width / 2
+                    y: -height / 2
+                    opacity: enabled ? 1 : 0.4
+                    text: enabled ? qsTr("Disable %1").arg(chip.text) : qsTr("Keep at least one dictionary enabled")
+                    onClicked: backend.setDictionaryEnabled(chip.modelData.id, false)
+                    CircleMark { anchors.centerIn: parent; plus: false }
+                }
+
                 Keys.onLeftPressed: sources.focusSource(index, Qt.application.layoutDirection === Qt.RightToLeft ? 1 : -1)
                 Keys.onRightPressed: sources.focusSource(index, Qt.application.layoutDirection === Qt.RightToLeft ? -1 : 1)
                 Keys.onReturnPressed: clicked()
@@ -147,6 +164,134 @@ Item {
                     else
                         root.dictionarySelected(modelData.id)
                 }
+            }
+        }
+    }
+
+    component SourceAction: AbstractButton {
+        id: action
+        implicitWidth: root.tabHeight
+        implicitHeight: root.tabHeight
+        hoverEnabled: true
+        Accessible.name: text
+        ClickCursor {}
+        HoverTip { visible: action.hovered && !available.visible; text: action.text }
+        background: Rectangle {
+            radius: 6
+            color: action.hovered || action.visualFocus ? Qt.alpha(root.accent, 0.1) : "transparent"
+        }
+    }
+
+    component CircleMark: Rectangle {
+        id: mark
+        required property bool plus
+        width: plus ? 20 : 14
+        height: width
+        radius: width / 2
+        color: plus ? "transparent" : Window.window.surfaceColor
+        border.color: plus ? root.accent : "#ff777e"
+        border.width: 1.5
+        antialiasing: true
+        Rectangle {
+            anchors.centerIn: parent
+            width: mark.plus ? 10 : 8
+            height: 2
+            radius: 1
+            color: mark.border.color
+        }
+        Rectangle {
+            visible: mark.plus
+            anchors.centerIn: parent
+            width: 2
+            height: 10
+            radius: 1
+            color: mark.border.color
+        }
+    }
+
+    Row {
+        id: actions
+        readonly property bool wrapped: sources.implicitWidth + 6 + width > root.width
+        x: wrapped ? 0 : sources.implicitWidth + 6
+        y: wrapped ? sources.implicitHeight + 3 : 4
+        spacing: 3
+
+        SourceAction {
+            id: add
+            visible: root.editing
+            text: qsTr("Available dictionaries")
+            onClicked: available.visible ? available.close() : available.open()
+            CircleMark { anchors.centerIn: parent; plus: true }
+
+            Popup {
+                id: available
+                x: parent.width - width
+                y: parent.height + 6
+                margins: 8
+                padding: 8
+                focus: true
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                background: Rectangle {
+                    radius: 8
+                    color: root.Window.window.surfaceColor
+                    border.color: root.Window.window.lineColor
+                }
+                contentItem: ColumnLayout {
+                    spacing: 2
+                    Label {
+                        padding: 6
+                        text: add.text
+                        color: root.hint
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                    }
+                    Label {
+                        visible: disabledSources.count === 0
+                        padding: 6
+                        text: qsTr("All dictionaries enabled")
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                    }
+                    Repeater {
+                        id: disabledSources
+                        model: Array.from(backend.sources).filter(source =>
+                            !backend.enabledSources.some(active => active.id === source.id))
+
+                        SourceAction {
+                            id: choice
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitWidth: contentItem.implicitWidth + 12
+                            horizontalPadding: 6
+                            text: modelData.name
+                            contentItem: RowLayout {
+                                spacing: 16
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: choice.text
+                                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                                }
+                                CircleMark { plus: true }
+                            }
+                            onClicked: {
+                                available.close()
+                                backend.setDictionaryEnabled(modelData.id, true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SourceAction {
+            id: edit
+            text: root.editing ? qsTr("Done") : qsTr("Edit dictionaries")
+            onClicked: root.editing = !root.editing
+            ControlsImpl.IconImage {
+                anchors.centerIn: parent
+                width: root.editing ? 20 : 16
+                height: width
+                source: root.editing ? "qrc:/icons/check.svg" : "qrc:/icons/edit.svg"
+                color: root.editing || edit.hovered ? root.accent : root.hint
             }
         }
     }

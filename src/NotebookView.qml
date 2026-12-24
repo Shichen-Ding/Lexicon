@@ -860,6 +860,7 @@ Column {
                                 contentItem: OptionLabel {}
                                 text: modelData.name
                                 checked: backend.enabledSources.some(source => source.id === modelData.id)
+                                enabled: !checked || backend.enabledSources.length > 1
                                 onToggled: backend.setDictionaryEnabled(modelData.id, checked)
                             }
                         }

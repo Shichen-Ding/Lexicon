@@ -338,6 +338,38 @@ private slots:
         QCOMPARE(reopened.source(), QString("wordnet"));
     }
 
+    void dictionaryChoicesKeepOneSourceAvailable()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        for (const auto &source : backend.sources()) {
+            const auto id = source.toMap().value("id").toString();
+            if (id != "freedictionary")
+                backend.setDictionaryEnabled(id, false);
+        }
+        backend.setDictionaryEnabled("freedictionary", false);
+        QCOMPARE(backend.enabledSources().size(), 1);
+        QCOMPARE(backend.source(), QString("freedictionary"));
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.enabledSources(), backend.enabledSources());
+        reopened.setDictionaryEnabled("wordnet", true);
+        reopened.setDictionaryEnabled("freedictionary", false);
+        QCOMPARE(reopened.source(), QString("wordnet"));
+        QTRY_COMPARE(backend.enabledSources(), reopened.enabledSources());
+    }
+
+    void dictionaryChoicesRecoverFromAllDisabled()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/state.json",
+              R"({"disabledDictionaries":["cambridge","wiktionary","wordnet","freedictionary"]})");
+        Backend backend(dir.path());
+        QCOMPARE(backend.enabledSources().size(), 1);
+        QVERIFY(!backend.source().isEmpty());
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.enabledSources(), backend.enabledSources());
+    }
+
     void dictionaryChoicesSurviveWritesFromOtherWindows()
     {
         QTemporaryDir dir;
