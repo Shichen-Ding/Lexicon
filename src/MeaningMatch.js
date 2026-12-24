@@ -23,7 +23,7 @@ function buildPool(entries, frequency) {
             if (!groups.has(pos)) groups.set(pos, new Map())
             const group = groups.get(pos)
             if (!group.has(key))
-                group.set(key, { key, word: entry.word, meanings: [], choices: [] })
+                group.set(key, { key, word: entry.word, senses: entry.senses, meanings: [], choices: [] })
             const word = group.get(key)
             // Even a meaning without examples can make a distractor ambiguous.
             const meaning = { gloss, terms: keywords(gloss) }
@@ -76,7 +76,7 @@ function draw(pool, previous) {
     if (last >= 0) targets.push(targets.splice(last, 1)[0])
     for (const target of targets) {
         const answer = target.word
-        const cards = [{ word: answer.word, sentences: target.sense.sentences }]
+        const cards = [{ word: answer.word, senses: answer.senses, sentences: target.sense.sentences }]
         // Sample within equal ranks. Phrase and unknown tiers aren't numeric rarities.
         const ranks = []
         for (const other of target.words) {
@@ -90,7 +90,7 @@ function draw(pool, previous) {
         for (const bucket of ranks) {
             if (!bucket) continue
             for (const other of shuffle(bucket)) {
-                cards.push({ word: other.word, sentences: other.choices[0].sentences })
+                cards.push({ word: other.word, senses: other.senses, sentences: other.choices[0].sentences })
                 if (cards.length === 4) break
             }
             if (cards.length === 4) break

@@ -1737,6 +1737,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         Backend backend(dir.path());
         Theme theme(dir.path());
         QVERIFY(backend.saveSentence("bank", "noun", "River edge", "By the water."));
+        QVERIFY(backend.saveSentence("bank", "verb", "Tilt sideways", "The plane banked."));
         QVERIFY(backend.saveSentence("bank", "noun", "Financial institution", "Deposit money."));
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
         QVERIFY(backend.saveSentence("shoe", "noun", "Foot covering", "A shoe."));
@@ -1814,8 +1815,26 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(card(correct)->property("revealed").toInt(), 0);
         click(question().property("correct").toInt(), 40);
         QTest::keyClick(window, Qt::Key_Return);
+        QTest::qWait(900);
         QVERIFY(game->property("solved").toBool());
-        QTRY_COMPARE(game->property("selected").toInt(), -1);
+        QVERIFY(next->isVisible());
+        QStringList meanings;
+        for (int i = 0; i < 4; ++i) {
+            const auto before = meanings.size();
+            const auto collect = [&](auto &&self, QQuickItem *item) -> void {
+                const auto text = item->property("text").toString();
+                if (text.contains("  ·  "))
+                    meanings.append(text);
+                for (auto *child : item->childItems())
+                    self(self, child);
+            };
+            collect(collect, card(i));
+            QVERIFY(meanings.size() > before);
+        }
+        QCOMPARE(meanings.size(), 6);
+        QVERIFY(meanings.contains("verb  ·  Tilt sideways"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, next->mapToScene(next->boundingRect().center()).toPoint());
+        QCOMPARE(game->property("selected").toInt(), -1);
         QCOMPARE(game->property("hints").toInt(), 2);
     }
 

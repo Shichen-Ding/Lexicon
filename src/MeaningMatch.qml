@@ -44,12 +44,6 @@ Column {
     }
     onVisibleChanged: if (visible && !pool) next()
 
-    Timer {
-        interval: 800
-        running: game.visible && game.solved
-        onTriggered: game.next()
-    }
-
     Label {
         width: parent.width
         visible: !game.question
@@ -137,6 +131,18 @@ Column {
                         wrapMode: Text.Wrap
                     }
                     Repeater {
+                        model: game.solved ? card.modelData.senses : []
+                        delegate: Label {
+                            required property var modelData
+                            width: parent.width
+                            text: modelData.partOfSpeech + "  ·  " + Typography.definitionText(modelData.definition)
+                            textFormat: Text.PlainText
+                            font.pixelSize: game.small
+                            color: Window.window.textSecondary
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                    Repeater {
                         model: card.revealed
                         delegate: Label {
                             required property int index
@@ -194,7 +200,7 @@ Column {
             wrapMode: Text.Wrap
         }
         Button {
-            visible: game.submitted && !game.solved
+            visible: game.submitted
             objectName: "nextMeaning"
             text: qsTr("Next")
             Keys.onReturnPressed: click()
