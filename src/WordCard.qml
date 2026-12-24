@@ -134,10 +134,6 @@ Rectangle {
 
                     FrequencyBadge {
                         id: frequencyBadge
-                        font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
-                        font.weight: Font.Medium
-                        horizontalPadding: 6
-                        verticalPadding: 2
                         word: card.visible && card.entry ? card.entry.word : ""
                     }
 
@@ -199,7 +195,7 @@ Rectangle {
                     text: card.entry ? card.entry.word : ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    font.pixelSize: Typography.scaled(33, backend.fontSizePercent, Window.window)
+                    font.pixelSize: Typography.scaled(Typography.headwordSize, backend.fontSizePercent, Window.window)
                     font.weight: Font.DemiBold
                     width: implicitWidth + actions.width + parent.spacing <= parent.width
                         ? parent.width - actions.width - parent.spacing : parent.width

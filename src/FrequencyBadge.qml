@@ -17,10 +17,10 @@ AbstractButton {
 
     visible: phrase || share > 0
     hoverEnabled: true
-    font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-    font.weight: Font.DemiBold
-    horizontalPadding: 8
-    verticalPadding: 4
+    font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+    font.weight: Font.Medium
+    horizontalPadding: 6
+    verticalPadding: 2
     implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
 

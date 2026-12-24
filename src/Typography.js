@@ -1,6 +1,7 @@
 .pragma library
 
 var sectionLabelSize = 16
+var headwordSize = 33
 var minimumWindowScale = 0.8
 
 // Imported definitions can contain indented blank lines between inline words.
