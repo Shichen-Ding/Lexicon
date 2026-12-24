@@ -20,7 +20,7 @@
 #include "translator.h"
 
 #ifndef LEXICON_VERSION
-#define LEXICON_VERSION "0.2.1"
+#define LEXICON_VERSION "0.2.2"
 #endif
 
 namespace {

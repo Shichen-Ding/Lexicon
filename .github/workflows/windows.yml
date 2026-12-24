@@ -101,6 +101,13 @@ jobs:
           $app = Start-Process -FilePath "$package/lexicon.exe" -WorkingDirectory $package -RedirectStandardError $log -PassThru
           try {
             Start-Sleep -Seconds 5
+            # A cold runner may still be loading Qt after the initial startup check.
+            $deadline = [DateTime]::UtcNow.AddSeconds(25)
+            $app.Refresh()
+            while (!$app.HasExited -and !$app.MainWindowTitle -and [DateTime]::UtcNow -lt $deadline) {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+            }
             if ($app.HasExited) {
               Get-Content $log
               throw "Lexicon exited during startup with code $($app.ExitCode)"
@@ -109,6 +116,7 @@ jobs:
             $title = $app.MainWindowTitle
             Write-Host "Window title: $title"
             if ($title -notmatch '^Lexicon — .+' -or $title -match ' - Lexicon$') {
+              Get-Content $log
               throw "Unexpected Windows workspace title: $title"
             }
           } finally {

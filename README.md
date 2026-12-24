@@ -18,17 +18,18 @@ When a plane **takes off** and a career **takes off**, the same phrase means two
 | --- | --- | --- |
 | Windows x64 | [Desktop ZIP](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-Windows-x64.zip) | Extract the entire archive and run `lexicon.exe`. |
 | macOS 14+ · Apple silicon and Intel | [Universal DMG](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-macOS-universal.dmg) | Drag Lexicon to Applications. This experimental build is ad hoc signed and has no Apple notarization. Gatekeeper may block first launch. |
-| Arch Linux / Omarchy x86-64 | [v0.2.1 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.1/lexicon-0.2.1-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.1-1-x86_64.pkg.tar.zst` in the download directory. |
+| Arch Linux / Omarchy x86-64 | [v0.2.2 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.2/lexicon-0.2.2-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.2-1-x86_64.pkg.tar.zst` in the download directory. |
 | Android | [Experimental APK from v0.1.10](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Download the APK on your device and open it to install. |
 
-[Desktop v0.2.1 release notes](https://github.com/Shichen-Ding/lexicon/releases/tag/v0.2.1) · Check your installed version under **Settings → Updates**.
+[Desktop v0.2.2 release notes](https://github.com/Shichen-Ding/lexicon/releases/tag/v0.2.2) · Check your installed version under **Settings → Updates**.
 
 ## What you can do on desktop
 
-- **Compare definitions.** Switch between Wiktionary, Free Dictionary, WordNet and Cambridge without retyping your search. Explore pronunciation, examples, forms, synonyms and antonyms where available.
+- **Compare definitions.** Switch between Wiktionary, Free Dictionary, WordNet and Cambridge without retyping your search. Use the pencil to reorder, hide or restore dictionary tabs. Click a pronunciation to switch formats for the current word.
+- **Browse meanings.** Dictionary shows meanings with saved sentences first for each part of speech. Select **Show more** to see the rest.
 - **Clarify a definition.** Hover over a dictionary definition and select the wand. Choose Precise, Accessible or Simple under **Settings → Dictionaries**. Use Undo to restore the original definition.
 - **Build your Wordbook.** Save sentences by meaning, follow links to words you already know and search your notes by word, definition, sentence or tag. The headword and actions stay in view as you scroll.
-- **Find words you keep meeting.** Sort by rarity or sentence count. A word turns Gold after five saved sentences. Click **Gold** to see just those words.
+- **Find words you keep meeting.** Sort by rarity or sentence count. A word turns Gold after five saved sentences. Click **Gold** to see just those words. In compact view, click the counter to toggle Gold and use Left or Right to browse.
 - **Review your activity.** The Activity Calendar shows words added or updated over the last 53 weeks.
 - **Look up a whole sentence.** Use the sparkle beside the search field to ask your configured AI model to identify expressions and explain what they mean in context. Open a term to compare dictionary entries.
 - **Make it yours.** Adjust font size, animations, accent color and keyboard shortcuts in Settings. On Omarchy, Lexicon can follow the system accent and Hyprland window rounding.
