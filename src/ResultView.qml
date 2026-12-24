@@ -171,14 +171,34 @@ Column {
             width: parent.width
             spacing: 12
 
-            Text {
-                width: parent.width
-                text: (modelData.partOfSpeech || "").toUpperCase()
-                visible: text.length > 0
-                color: root.accent
-                font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
-                font.weight: Font.Medium
-                font.letterSpacing: 1.4
+            // Preserve the heading's space while its label follows the viewport.
+            Item {
+                width: part.width
+                height: partLabel.implicitHeight
+                visible: part.partOfSpeech.length > 0
+                z: 2
+
+                Rectangle {
+                    readonly property real topInset: root.viewportTop + root.pinnedHeight - part.y
+                    readonly property real sectionEnd: part.height
+                        + (index + 1 < root.displayedEntries.length ? root.spacing - part.spacing / 2 : 0)
+                    width: parent.width
+                    height: parent.height + part.spacing
+                    y: Math.max(-part.spacing / 2, Math.min(topInset, sectionEnd - height))
+                    color: Window.window?.color ?? root.surface
+                    MouseArea { anchors.fill: parent }
+
+                    Text {
+                        id: partLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        text: part.partOfSpeech.toUpperCase()
+                        color: root.accent
+                        font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                        font.weight: Font.Medium
+                        font.letterSpacing: 1.4
+                    }
+                }
             }
 
             Repeater {
