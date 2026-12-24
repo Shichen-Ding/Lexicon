@@ -89,6 +89,8 @@ Column {
     }
 
     property bool compact: false
+    property real viewportBottom: height
+    signal sectionFolded(real top)
 
     spacing: compact ? 18 : 30
 
@@ -162,7 +164,7 @@ Column {
 
                     Text {
                         id: definitionNumber
-                        visible: part.expanded || root.showAllDefinitions
+                        visible: !root.canFocusDefinition || root.showAllDefinitions
                         width: 24
                         text: (index + 1) + "."
                         color: root.hint
@@ -296,17 +298,41 @@ Column {
                 }
             }
 
-            Button {
+            // Keep a slot in the column so pinning never changes the scroll range.
+            Item {
+                id: disclosureSlot
                 visible: part.extraCount > 0 && !root.canFocusDefinition
-                flat: true
-                icon.source: part.expanded ? "qrc:/icons/chevron-down.svg" : "qrc:/icons/chevron-right.svg"
-                icon.width: 16
-                icon.height: 16
-                text: part.expanded ? qsTr("Show less")
-                    : part.extraCount === 1 ? qsTr("1 more meaning") : qsTr("%L1 more meanings").arg(part.extraCount)
-                Accessible.description: part.partOfSpeech
-                onClicked: part.expanded = !part.expanded
-                ClickCursor {}
+                width: parent.width
+                height: disclosure.implicitHeight
+                z: 1
+
+                Rectangle {
+                    readonly property real sectionBottom: root.viewportBottom - part.y
+                    width: parent.width
+                    height: parent.height
+                    y: part.expanded ? Math.min(0, sectionBottom - disclosureSlot.y - height) : 0
+                    visible: !part.expanded || sectionBottom >= height * 2
+                    color: y < 0 ? (Window.window?.color ?? root.surface) : "transparent"
+                    // Keep covered links from receiving clicks through the pinned strip.
+                    MouseArea { anchors.fill: parent; enabled: parent.y < 0 }
+
+                    Button {
+                        id: disclosure
+                        flat: true
+                        icon.source: part.expanded ? "qrc:/icons/chevron-up.svg" : "qrc:/icons/chevron-down.svg"
+                        icon.width: 16
+                        icon.height: 16
+                        text: part.expanded ? qsTr("Show less")
+                            : part.extraCount === 1 ? qsTr("1 more meaning") : qsTr("%L1 more meanings").arg(part.extraCount)
+                        Accessible.description: part.partOfSpeech
+                        onClicked: {
+                            part.expanded = !part.expanded
+                            if (!part.expanded)
+                                root.sectionFolded(part.y)
+                        }
+                        ClickCursor {}
+                    }
+                }
             }
 
             Column {

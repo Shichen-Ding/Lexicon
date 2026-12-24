@@ -1526,6 +1526,16 @@ ApplicationWindow {
 
                             ResultView {
                                 id: dictionaryResult
+                                readonly property real pageOffset: contentColumn.y + parent.y + y
+                                viewportBottom: scroll.contentItem.contentY + scroll.availableHeight - pageOffset
+                                onSectionFolded: top => {
+                                    const flick = scroll.contentItem
+                                    const start = pageOffset + top
+                                    if (start < flick.contentY) {
+                                        flick.cancelFlick()
+                                        flick.contentY = Math.max(0, start - 8)
+                                    }
+                                }
                                 sentenceEditors: sharedSentenceEditors
                                 modelSettings: notebook.modelSettings
                                 width: parent.width
