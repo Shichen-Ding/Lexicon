@@ -30,6 +30,9 @@ Column {
     function next() {
         submitted = false
         selected = -1
+        // Identical card lists can reuse the existing delegates across questions.
+        for (let i = 0; i < choices.count; ++i)
+            choices.itemAt(i).revealed = false
         if (!pool)
             pool = Match.buildPool(backend.notebook, word => backend.wordFrequency(word))
         question = Match.draw(pool, question?.target)
