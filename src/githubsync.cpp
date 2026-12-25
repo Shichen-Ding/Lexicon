@@ -1171,16 +1171,22 @@ void Backend::syncGitHubHistory(const QString &endpoint, std::function<void(cons
                 done(tr("The recent lookups file on GitHub is invalid."));
                 return;
             }
+            if (remote.value("calendarUnlocked").toBool())
+                unlockCalendar();
             mergeHistory(remote);
         }
 
         const bool emptyHistory = m_history.isEmpty() && m_historyState.value("cleared").toInteger() == 0;
-        if ((ok && remote == m_historyState) || (!ok && emptyHistory)) {
+        // Carry the permanent achievement alongside account metadata, never in word records.
+        auto payload = m_historyState;
+        if (calendarUnlocked())
+            payload["calendarUnlocked"] = true;
+        if ((ok && remote == payload) || (!ok && emptyHistory && !calendarUnlocked())) {
             done({});
             return;
         }
 
-        const auto data = QJsonDocument(m_historyState).toJson(QJsonDocument::Compact);
+        const auto data = QJsonDocument(payload).toJson(QJsonDocument::Compact);
         QJsonObject input{{"message", "Sync Lexicon recent lookups"}, {"content", QString::fromLatin1(data.toBase64())}};
         if (!sha.isEmpty())
             input["sha"] = sha;

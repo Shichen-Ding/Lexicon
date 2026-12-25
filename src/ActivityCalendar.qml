@@ -14,27 +14,12 @@ Column {
     property date today: new Date()
     property string selectedDay: ""
     readonly property string todayKey: dayKey(today)
-    readonly property var counts: visible ? countDays(backend.notebook) : ({})
+    readonly property var counts: visible ? backend.activityCounts : ({})
     readonly property var days: visible ? buildDays(todayKey, counts) : []
     readonly property int total: days.reduce((sum, day) => sum + day.count, 0)
 
     function dayKey(date) {
         return Qt.formatDate(date, "yyyy-MM-dd")
-    }
-
-    function countDays(records) {
-        const result = {}
-        for (const record of records) {
-            const dates = new Set(record.activityDates || [])
-            for (const stamp of [record.created, record.updated]) {
-                const date = new Date(stamp)
-                if (!isNaN(date.getTime()))
-                    dates.add(dayKey(date))
-            }
-            for (const date of dates)
-                result[date] = (result[date] || 0) + 1
-        }
-        return result
     }
 
     function buildDays(endKey, counts) {

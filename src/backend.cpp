@@ -480,6 +480,8 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
             this, &Backend::reloadDictionarySettings);
     connect(&m_settingsWatcher, &QFileSystemWatcher::directoryChanged,
             this, &Backend::reloadAppearanceSettings);
+    m_calendarUnlocked = m_appearanceSettings.value("calendarUnlocked").toBool();
+    m_calendarSeen = m_appearanceSettings.value("calendarSeen").toBool();
     loadWhatsNew();
     loadShortcuts();
     QVariantList records;
@@ -1650,6 +1652,68 @@ QString practiceKey(const QString &word)
     // Headwords, including phrases with slashes, must occupy exactly one settings group.
     return "sentences/" + QString::fromLatin1(word.toCaseFolded().toUtf8().toHex()) + "/";
 }
+}
+
+// A word contributes at most once per local day, including historical edits.
+QVariantMap Backend::activityCounts() const
+{
+    QVariantMap counts;
+    for (const auto &value : m_notebook) {
+        const auto entry = value.toMap();
+        const auto dates = entry.value("activityDates").toStringList();
+        QSet<QString> days(dates.begin(), dates.end());
+        for (const auto *field : {"created", "updated"}) {
+            const auto stamp = QDateTime::fromString(entry.value(field).toString(), Qt::ISODate);
+            if (stamp.isValid())
+                days.insert(stamp.toLocalTime().date().toString(Qt::ISODate));
+        }
+        for (const auto &day : days) {
+            auto &count = counts[day];
+            count = count.toInt() + 1;
+        }
+    }
+    return counts;
+}
+
+void Backend::checkCalendarStreak()
+{
+    const auto counts = activityCounts();
+    const auto today = QDate::currentDate();
+    QDate previous;
+    int streak = 0;
+    // ISO date keys in QVariantMap are chronological.
+    for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
+        if (it.value().toInt() < calendarDailyGoal())
+            continue;
+        const auto date = QDate::fromString(it.key(), Qt::ISODate);
+        if (!date.isValid() || date > today)
+            continue;
+        streak = previous.addDays(1) == date ? streak + 1 : 1;
+        previous = date;
+        if (streak >= calendarDayGoal()) {
+            unlockCalendar();
+            return;
+        }
+    }
+}
+
+void Backend::unlockCalendar()
+{
+    if (m_calendarUnlocked)
+        return;
+    m_calendarUnlocked = true;
+    m_appearanceSettings.setValue("calendarUnlocked", true);
+    m_appearanceSettings.sync();
+    emit calendarStatusChanged();
+}
+
+void Backend::acknowledgeCalendar()
+{
+    if (!calendarNotice())
+        return;
+    m_calendarSeen = true;
+    m_appearanceSettings.setValue("calendarSeen", true);
+    emit calendarStatusChanged();
 }
 
 int Backend::seenPracticeGoal() const
@@ -3467,6 +3531,7 @@ void Backend::setSavedRecords(const QVariantList &records)
     }
     if (m_notebook != notebook) {
         m_notebook = notebook;
+        if (!m_calendarUnlocked) checkCalendarStreak();
         emit notebookChanged();
     }
     emit dictionarySensesChanged();

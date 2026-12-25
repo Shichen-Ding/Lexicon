@@ -454,6 +454,44 @@ private slots:
         QVERIFY(reopened.sentenceUsage().isEmpty());
     }
 
+    void calendarStreakCountsDistinctDaysAndStaysUnlocked()
+    {
+        QTemporaryDir dir;
+        const auto today = QDate::currentDate();
+        const auto key = [&](int offset) { return today.addDays(offset).toString(Qt::ISODate); };
+        QJsonArray records;
+        for (int i = 0; i < 10; ++i) {
+            const QJsonObject sense{{"partOfSpeech", "noun"}, {"definition", "A word"},
+                                    {"sentences", QJsonArray{"Example.", "Another example."}}};
+            QJsonArray dates{key(-4), key(-2), key(-1), key(-1)};
+            if (i < 9)
+                dates.append(key(0));
+            records.append(QJsonObject{{"word", QString("term%1").arg(i)}, {"activityDates", dates},
+                                       {"senses", QJsonArray{sense}}});
+        }
+        write(dir.filePath("notebook.json"), QJsonDocument(records).toJson());
+        {
+            Backend backend(dir.path());
+            QVERIFY(!backend.calendarUnlocked());
+            QCOMPARE(backend.activityCounts().value(key(-1)).toInt(), 10);
+            QCOMPARE(backend.activityCounts().value(key(0)).toInt(), 9);
+            backend.acknowledgeCalendar();
+            QVERIFY(backend.saveSentence("term9", "noun", "A word", "One more example."));
+            QVERIFY(backend.calendarUnlocked());
+            QVERIFY(backend.calendarNotice());
+            QVERIFY(backend.deleteNotebookWord("term9"));
+        }
+        {
+            Backend reopened(dir.path());
+            QVERIFY(reopened.calendarUnlocked());
+            QVERIFY(reopened.calendarNotice());
+            reopened.acknowledgeCalendar();
+        }
+        Backend seen(dir.path());
+        QVERIFY(seen.calendarUnlocked());
+        QVERIFY(!seen.calendarNotice());
+    }
+
     void wordbookActivityKeepsEarlierEditDates()
     {
         QTemporaryDir dir;
@@ -1390,6 +1428,10 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(qputenv("PATH", QFile::encodeName(cloud.path()) + ':' + originalPath));
 
         const QString synced = "Notebook synced with GitHub.";
+        // The earned calendar survives even when the synced words no longer show the streak.
+        QSettings earned(firstDir.filePath("appearance.ini"), QSettings::IniFormat);
+        earned.setValue("calendarUnlocked", true);
+        earned.sync();
         Backend first(firstDir.path());
         first.search("of the hour");
         QCOMPARE(first.history(), QStringList{"of the hour"});
@@ -1419,10 +1461,12 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(legacyState.write(R"({"history":["legacy lookup"]})") > 0);
         legacyState.close();
         Backend second(secondDir.path());
+        QVERIFY(!second.calendarUnlocked());
         second.syncWithGitHub();
         QTRY_COMPARE(second.githubSyncStatus(), synced);
         QCOMPARE(second.notebook().size(), 2);
         QCOMPARE(second.history(), (QStringList{"of the hour", "legacy lookup"}));
+        QVERIFY(second.calendarUnlocked());
 
         QVERIFY(first.saveSentence("willow", "noun", "A tree", "Local willow."));
         QVERIFY(first.saveSentence("birch", "noun", "A tree", "Local birch."));
@@ -1436,6 +1480,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QTRY_COMPARE(second.githubSyncConflict(), QString("birch"));
         QVERIFY(second.notebook().isEmpty());
         QVERIFY(second.history().isEmpty());
+        QVERIFY(second.calendarUnlocked());
 
         second.search("of the hour");
         QTRY_VERIFY(!second.githubSyncBusy());

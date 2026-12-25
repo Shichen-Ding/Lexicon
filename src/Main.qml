@@ -629,12 +629,14 @@ ApplicationWindow {
                         height: railItems.pitch - railItems.gap
                         readonly property bool hasNewPractice: modelData.page === "practice"
                             && practiceStatus.notify
+                        readonly property bool calendar: modelData.page === "calendar"
+                        readonly property bool notify: hasNewPractice || (calendar && backend.calendarNotice)
                         property real lift: 0
                         // Opposite padding offsets move only the icon, keeping its hit area fixed.
                         topPadding: 6 - lift
                         bottomPadding: 6 + lift
                         SequentialAnimation {
-                            running: railButton.hasNewPractice && navigationRail.motionEnabled
+                            running: railButton.notify && navigationRail.motionEnabled
                                 && win.active && !navigationRail.dragging && !railButton.selected
                             loops: Animation.Infinite
                             onRunningChanged: if (!running) railButton.lift = 0
@@ -643,7 +645,7 @@ ApplicationWindow {
                             PauseAnimation { duration: 1300 }
                         }
                         Rectangle {
-                            visible: railButton.hasNewPractice && !navigationRail.motionEnabled
+                            visible: railButton.notify && !navigationRail.motionEnabled
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 5
@@ -667,15 +669,19 @@ ApplicationWindow {
                             selectionInk: Qt.alpha(win.accentColor, 0.16)
                             radius: Math.max(11, Math.min(14, theme.radius))
                         }
-                        icon.source: "qrc:/icons/" + modelData.page + (selected ? "-filled.svg" : ".svg")
-                        icon.color: selected || moving ? win.accentColor : idleColor
+                        icon.source: calendar && backend.calendarNotice ? "qrc:/icons/unlock.svg"
+                            : "qrc:/icons/" + (calendar && !backend.calendarUnlocked ? "lock" : modelData.page)
+                              + (selected ? "-filled.svg" : ".svg")
+                        icon.color: selected || moving || (calendar && backend.calendarNotice) ? win.accentColor : idleColor
                         Behavior on icon.color {
                             enabled: navigationRail.motionEnabled
                             ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
                         }
                         icon.width: win.navigationIconSize
                         icon.height: win.navigationIconSize
-                        Accessible.name: hasNewPractice ? qsTr("%1, new exercises").arg(modelData.label) : modelData.label
+                        Accessible.name: calendar && !backend.calendarUnlocked ? qsTr("Activity Calendar locked")
+                            : calendar && backend.calendarNotice ? qsTr("Activity Calendar unlocked")
+                            : hasNewPractice ? qsTr("%1, new exercises").arg(modelData.label) : modelData.label
                         Accessible.selected: selected
                         Keys.onEscapePressed: navigationRail.cancel()
                         Keys.onUpPressed: railItems.step(index, -1)
@@ -1106,7 +1112,7 @@ ApplicationWindow {
                     height: win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
                            : win.currentPage === "practice" ? exercises.height
-                           : win.currentPage === "calendar" ? activityCalendar.height
+                           : win.currentPage === "calendar" ? activityCalendar.height + activityCalendar.y - 8
                            : win.currentPage === "wordmap" ? wordMap.height
                            : win.sentenceMode ? (win.analyzingSentence ? 0 : analysisResults.height) : contentColumn.height)
                           + 8
@@ -1179,12 +1185,17 @@ ApplicationWindow {
                         }
                     }
 
-                    ActivityCalendar {
+                    Loader {
                         id: activityCalendar
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
-                        y: 8
+                        y: backend.calendarUnlocked ? 8 : Math.max(16, (scroll.availableHeight - height) / 2)
                         visible: win.currentPage === "calendar"
+                        active: visible
+                        sourceComponent: backend.calendarUnlocked ? calendarView : calendarLock
+                        Component { id: calendarView; ActivityCalendar {} }
+                        Component { id: calendarLock; CalendarLock {} }
+                        onLoaded: if (backend.calendarNotice) backend.acknowledgeCalendar()
                     }
 
                     Column {

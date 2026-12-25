@@ -54,6 +54,11 @@ class Backend : public QObject {
     Q_PROPERTY(int wordPronunciationRevision READ wordPronunciationRevision NOTIFY wordPronunciationRevisionChanged)
     Q_PROPERTY(bool storageUpgraded MEMBER m_storageUpgraded CONSTANT)
     Q_PROPERTY(QString backupWarning READ backupWarning NOTIFY backupWarningChanged)
+    Q_PROPERTY(bool calendarUnlocked READ calendarUnlocked NOTIFY calendarStatusChanged)
+    Q_PROPERTY(bool calendarNotice READ calendarNotice NOTIFY calendarStatusChanged)
+    Q_PROPERTY(int calendarDailyGoal READ calendarDailyGoal CONSTANT)
+    Q_PROPERTY(int calendarDayGoal READ calendarDayGoal CONSTANT)
+    Q_PROPERTY(QVariantMap activityCounts READ activityCounts NOTIFY notebookChanged)
     Q_PROPERTY(int seenPracticeGoal READ seenPracticeGoal WRITE setSeenPracticeGoal NOTIFY seenPracticeGoalChanged)
     Q_PROPERTY(QStringList openedPracticeExercises READ openedPracticeExercises NOTIFY openedPracticeExercisesChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
@@ -187,6 +192,12 @@ public:
     Q_INVOKABLE QString cachedSentenceLinks(const QString &key, const QString &signature) const;
     Q_INVOKABLE void cacheSentenceLinks(const QString &key, const QString &signature, const QString &text);
     bool refiningWriting() const { return m_writingReply != nullptr; }
+    bool calendarUnlocked() const { return m_calendarUnlocked; }
+    bool calendarNotice() const { return m_calendarUnlocked && !m_calendarSeen; }
+    int calendarDailyGoal() const { return 10; }
+    int calendarDayGoal() const { return 3; }
+    QVariantMap activityCounts() const;
+    Q_INVOKABLE void acknowledgeCalendar();
     int seenPracticeGoal() const;
     void setSeenPracticeGoal(int goal);
     QStringList openedPracticeExercises() const;
@@ -272,6 +283,7 @@ signals:
     void shortcutsChanged();
     void notebookChanged();
     void newNotebookWordsChanged();
+    void calendarStatusChanged();
     void seenPracticeGoalChanged();
     void openedPracticeExercisesChanged();
     void backupWarningChanged();
@@ -331,6 +343,10 @@ private:
     void addToHistory(const QStringList &words);
     void mergeHistory(const QJsonObject &remote);
     void rebuildHistory();
+    void checkCalendarStreak();
+    void unlockCalendar();
+    bool m_calendarUnlocked = false;
+    bool m_calendarSeen = false;
     void setSavedRecords(const QVariantList &records);
     enum class Backup { Scheduled, BeforeChange };
     bool updateNotebook(const std::function<bool(QVariantList &)> &change, Backup backup = Backup::Scheduled);
