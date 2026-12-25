@@ -36,6 +36,11 @@
         <file>icons/robot.svg</file>
         <file>icons/settings.svg</file>
         <file>icons/developer.svg</file>
+        <file>icons/github.svg</file>
+        <file>icons/disconnect.svg</file>
+        <file>icons/import.svg</file>
+        <file>icons/export.svg</file>
+        <file>DataSyncSettings.qml</file>
         <file>icons/update.svg</file>
         <file>icons/edit.svg</file>
         <file>icons/wand.svg</file>

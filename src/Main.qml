@@ -672,7 +672,7 @@ ApplicationWindow {
                         icon.source: calendar && backend.calendarNotice ? "qrc:/icons/unlock.svg"
                             : "qrc:/icons/" + (calendar && !backend.calendarUnlocked ? "lock" : modelData.page)
                               + (selected ? "-filled.svg" : ".svg")
-                        icon.color: selected || moving || (calendar && backend.calendarNotice) ? win.accentColor : idleColor
+                        icon.color: selected || (moving && !calendar) ? win.accentColor : idleColor
                         Behavior on icon.color {
                             enabled: navigationRail.motionEnabled
                             ColorAnimation { duration: 165; easing.type: Easing.OutCubic }

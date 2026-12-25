@@ -697,96 +697,21 @@ Column {
                         }
                     }
 
-                    ColumnLayout {
+                    DataSyncSettings {
                         visible: settingsDialog.section === 0
                         Layout.fillWidth: true
-
-                        Button {
-                            ClickCursor {}
-                            text: backend.githubSyncEnabled ? qsTr("Sync now") : qsTr("Connect GitHub")
-                            enabled: !backend.githubSyncBusy
-                            onClicked: {
-                                if (backend.githubSyncEnabled || Qt.platform.os === "windows")
-                                    backend.syncWithGitHub()
-                                else
-                                    githubConnectDialog.open()
-                            }
+                        canExport: notebook.entry !== null && !notebook.fetchingRarity
+                        transferStatus: notebook.fetchingRarity ? qsTr("Fetching word rarity…") : notebook.transferStatus
+                        onSyncRequested: {
+                            if (backend.githubSyncEnabled || Qt.platform.os === "windows")
+                                backend.syncWithGitHub()
+                            else
+                                githubConnectDialog.open()
                         }
-
-                        Button {
-                            ClickCursor {}
-                            text: qsTr("Disconnect")
-                            visible: backend.githubSyncEnabled
-                            enabled: !backend.githubSyncBusy
-                            onClicked: backend.disconnectGitHub()
-                        }
-
-                        Label {
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: backend.githubSyncStatus
-                            wrapMode: Text.Wrap
-                        }
-
-                        Button {
-                            ClickCursor {}
-                            text: qsTr("Review removals…")
-                            visible: !!backend.pendingLoss
-                            enabled: !backend.githubSyncBusy
-                            onClicked: lossDialog.open()
-                        }
-
-                        Button {
-                            ClickCursor {}
-                            text: qsTr("Keep this device’s version")
-                            visible: backend.githubSyncConflict.length > 0
-                            enabled: !backend.githubSyncBusy
-                            onClicked: backend.resolveGitHubConflict(true)
-                        }
-
-                        Button {
-                            ClickCursor {}
-                            text: qsTr("Keep GitHub version")
-                            visible: backend.githubSyncConflict.length > 0
-                            enabled: !backend.githubSyncBusy
-                            onClicked: backend.resolveGitHubConflict(false)
-                        }
-
-                        Button {
-                            Layout.topMargin: 12
-                            ClickCursor {}
-                            text: qsTr("Import wordbook")
-                            onClicked: importDialog.open()
-                        }
-
-                        Button {
-                            ClickCursor {}
-                            text: qsTr("Export wordbook")
-                            enabled: notebook.entry !== null && !notebook.fetchingRarity
-                            onClicked: downloadDialog.open()
-                        }
-
-                        Button {
-                            ClickCursor {}
-                            text: qsTr("Restore backup…")
-                            enabled: !backend.githubSyncBusy
-                            onClicked: restoreDialog.open()
-                        }
-
-                        Label {
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: backend.backupWarning
-                            wrapMode: Text.Wrap
-                        }
-
-                        Label {
-                            Layout.fillWidth: true
-                            visible: text.length > 0
-                            text: notebook.fetchingRarity
-                                ? qsTr("Fetching word rarity…") : notebook.transferStatus
-                            wrapMode: Text.Wrap
-                        }
+                        onReviewRequested: lossDialog.open()
+                        onImportRequested: importDialog.open()
+                        onExportRequested: downloadDialog.open()
+                        onRestoreRequested: restoreDialog.open()
                     }
                     ModelSettings {
                         id: modelSettings
