@@ -241,7 +241,7 @@ ApplicationWindow {
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(540, parent.width - 24)
-        height: Math.min(420, parent.height - 24)
+        height: Math.min(tour.pages.some(page => page.heading === "Meaning Match") ? 540 : 420, parent.height - 24)
         modal: true
         title: nextRelease ? qsTr("What’s New in the next release")
             : qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))

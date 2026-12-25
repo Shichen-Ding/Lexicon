@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Controls.impl as ControlsImpl
+import "Typography.js" as Typography
 import QtQuick.Layouts
 
 Pane {
@@ -39,32 +41,21 @@ Pane {
 
     Component {
         id: match
-        ColumnLayout {
-            property int answer: -1
-            id: quiz
-            Label {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: quiz.answer < 0 ? qsTr("A sudden, steep fall.")
-                    : quiz.answer === 1 ? qsTr("Correct! A plummet is a steep fall.") : qsTr("Try again.")
-                wrapMode: Text.Wrap
-            }
-            Flow {
-                Layout.fillWidth: true
-                layoutDirection: Qt.LeftToRight
-                Repeater {
-                    model: ["drift", "plummet", "glimpse"]
-                    SampleButton {
-                        required property int index
-                        required property string modelData
-                        width: parent.width / (parent.width < 300 ? 1 : 3)
-                        text: modelData
-                        checkable: false
-                        highlighted: quiz.answer === index
-                        onClicked: quiz.answer = index
-                    }
-                }
-            }
+        MeaningMatch {
+            objectName: "tourMatch"
+            readonly property var apple: ({
+                "word": "apple", "definition": "A round fruit with a core.",
+                "sentence": "I ate an apple for lunch."
+            })
+            readonly property var chair: ({
+                "word": "chair", "definition": "A seat for one person.",
+                "sentence": "She sat on the chair."
+            })
+            sampleQuestion: ({
+                target: { pos: "noun", sense: chair },
+                cards: [apple, chair],
+                correct: 1
+            })
         }
     }
     Component {
@@ -123,11 +114,40 @@ Pane {
             Item { Layout.fillWidth: true }
         }
     }
+    component BadgeButton: SampleButton {
+        id: badgeButton
+        required property bool fresh
+        Accessible.name: fresh ? qsTr("%1, new").arg(text) : text
+        contentItem: RowLayout {
+            spacing: 12
+            Item { Layout.fillWidth: true }
+            ControlsImpl.IconImage {
+                source: badgeButton.icon.source
+                sourceSize: Qt.size(22, 22)
+                color: theme.accent
+            }
+            Label {
+                text: badgeButton.text
+                color: Window.window.textPrimary
+                font: badgeButton.font
+            }
+            Label {
+                objectName: "tourNewBadge"
+                visible: badgeButton.fresh
+                text: qsTr("NEW")
+                color: theme.accent
+                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+            }
+            Item { Layout.fillWidth: true }
+        }
+    }
+
     Component {
         id: badges
-        SampleButton {
+        BadgeButton {
             icon.source: "qrc:/icons/wordbook.svg"
-            text: checked ? "sprightly" : "sprightly     " + qsTr("NEW")
+            text: "sprightly"
+            fresh: !checked
         }
     }
     Component {
@@ -146,9 +166,10 @@ Pane {
     }
     Component {
         id: developer
-        SampleButton {
+        BadgeButton {
             icon.source: checked ? "qrc:/icons/sparkle.svg" : "qrc:/icons/developer.svg"
-            text: checked ? qsTr("NEW") : qsTr("Replay badge")
+            text: qsTr("Replay badge")
+            fresh: checked
         }
     }
 }

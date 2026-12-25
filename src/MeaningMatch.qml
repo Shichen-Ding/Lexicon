@@ -9,7 +9,8 @@ Column {
     signal advanced()
     spacing: 10
     property var pool: null
-    property var question: null
+    property var sampleQuestion: null
+    property var question: sampleQuestion
     property int selected: -1
     property bool submitted: false
     property int hints: 0
@@ -33,6 +34,10 @@ Column {
         // Identical card lists can reuse the existing delegates across questions.
         for (let i = 0; i < choices.count; ++i)
             choices.itemAt(i).revealed = false
+        if (sampleQuestion) {
+            hints = 0
+            return
+        }
         if (!pool)
             pool = Match.buildPool(backend.notebook, word => backend.wordFrequency(word))
         question = Match.draw(pool, question?.target)
@@ -48,6 +53,7 @@ Column {
     Component.onCompleted: if (!pool) next()
     Connections {
         target: backend
+        enabled: !game.sampleQuestion
         function onNotebookChanged() {
             game.pool = null
             if (game.visible && !game.question) game.next()
@@ -220,7 +226,7 @@ Column {
         Button {
             visible: game.submitted
             objectName: "nextMeaning"
-            text: qsTr("Next")
+            text: game.sampleQuestion ? qsTr("Retry") : qsTr("Next")
             Keys.onReturnPressed: click()
             onClicked: game.next()
             ClickCursor {}

@@ -1,4 +1,4 @@
-- **Meaning Match** One definition. Three words. Need a hint? In Practice, you’ll see a sentence you saved.
+- **Meaning Match** Try two choices here. In Practice, pick from three and use your own sentences as hints.
 - **Practice goals** Collect words to open new exercises. See how close you are in Practice.
 - **Unlockables** Don’t take them for granted. Some surprises have to be earned.
 - **New badges** Spot something new in Wordbook or Practice? Open it to clear the badge.
