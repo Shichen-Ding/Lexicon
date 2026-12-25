@@ -1185,6 +1185,7 @@ ApplicationWindow {
                            : win.currentPage === "practice" ? exercises.height
                            : win.currentPage === "calendar" ? activityCalendar.height + activityCalendar.y - 8
                            : win.currentPage === "wordmap" ? wordMap.height
+                           : win.currentPage === "dashboard" ? dashboard.height
                            : win.sentenceMode ? (win.analyzingSentence ? 0 : analysisResults.height) : contentColumn.height)
                           + 8
 
@@ -1214,6 +1215,15 @@ ApplicationWindow {
                         onWordLinkActivated: (word) => notebook.openWord(word)
                         onFamilyRequested: (family) => win.openWordFamily(family)
                         onStartFamilyRequested: (word) => win.startWordFamily(word)
+                    }
+
+                    Loader {
+                        id: dashboard
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        active: win.currentPage === "dashboard"
+                        sourceComponent: Dashboard { wordbook: notebook }
                     }
 
                     WordMap {

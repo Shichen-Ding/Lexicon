@@ -8,6 +8,7 @@ QtObject {
         { page: "wordmap", label: qsTr("Wordmap"), experimental: true },
         { page: "notepad", label: qsTr("Notepad"), experimental: true },
         { page: "practice", label: qsTr("Practice") },
+        { page: "dashboard", label: qsTr("Dashboard") },
         { page: "calendar", label: qsTr("Activity Calendar") }
     ]
     readonly property var ordered: {

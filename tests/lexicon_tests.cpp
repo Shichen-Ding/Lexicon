@@ -984,15 +984,52 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, false)));
         QCOMPARE(pages().size(), 1);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
-        const QStringList defaults{"dictionary", "wordbook", "practice", "calendar"};
+        const QStringList defaults{"dictionary", "wordbook", "practice", "dashboard", "calendar"};
         QCOMPARE(pages(), defaults);
         for (const QString &id : {QString("wordmap"), QString("notepad")}) {
             QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, true)));
             QVERIFY(pages().contains(id));
         }
-        QCOMPARE(pages().size(), 6);
+        QCOMPARE(pages().size(), 7);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
         QCOMPARE(pages(), defaults);
+    }
+
+    void dashboardTracksWordbookAndFitsSmallWindows()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        Translator translator(dir.filePath("language"), dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine, QUrl("qrc:/Main.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        root->setProperty("currentPage", "dashboard");
+        auto *page = root->findChild<QQuickItem *>("dashboardPage");
+        QVERIFY(page);
+        auto *cards = page->findChild<QQuickItem *>("dashboardCards");
+        QVERIFY(cards);
+        QCOMPARE(page->property("activeDays").toInt(), 0);
+        for (int i = 0; i < 5; ++i)
+            QVERIFY(backend.saveSentence("term", "noun", "A word", QString("Example %1.").arg(i)));
+        QVERIFY(backend.saveSentence("other", "noun", "Another word", "One more."));
+        QCOMPARE(page->property("activeDays").toInt(), 1);
+        QCOMPARE(page->property("sentenceTotal").toInt(), 6);
+        auto *book = page->property("wordbook").value<QObject *>();
+        QVERIFY(book);
+        QCOMPARE(book->property("goldCount").toInt(), 1);
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        window->resize(1100, 680);
+        QTRY_COMPARE(cards->property("columns").toInt(), 4);
+        window->resize(340, 400);
+        QTRY_VERIFY(cards->property("columns").toInt() <= 2);
+        QTRY_VERIFY(cards->height() > 0);
     }
 
     void sidebarPreferencesSurviveRestartAndReset()

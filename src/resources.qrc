@@ -29,6 +29,9 @@
         <file>ClickCursor.qml</file>
         <file>ActionIcon.qml</file>
         <file>PageHeading.qml</file>
+        <file>Dashboard.qml</file>
+        <file>icons/dashboard.svg</file>
+        <file>icons/dashboard-filled.svg</file>
         <file>WordMap.qml</file>
         <file>Typography.js</file>
         <file>icons/cloud.svg</file>
