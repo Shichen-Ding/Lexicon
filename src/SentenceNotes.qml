@@ -615,6 +615,8 @@ Column {
 
                     Button {
                         ClickCursor {}
+                        objectName: "cancelSentenceButton"
+                        visible: !notes.sourceOnly || picker.creating || picker.renaming
                         text: qsTr("Cancel")
                         flat: true
                         onClicked: {
@@ -743,6 +745,8 @@ Column {
                             picker.creating = index === picker.names.length + 1
                             if (picker.creating)
                                 newName.forceActiveFocus()
+                            else if (notes.sourceOnly && picker.value === notes.attribution(editor.original))
+                                notes.originalSentence = null
                             else if (notes.sourceOnly)
                                 editor.applySource()
                         }

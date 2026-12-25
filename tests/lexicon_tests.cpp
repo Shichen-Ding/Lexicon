@@ -1926,6 +1926,17 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         auto *popup = picker->property("popup").value<QObject *>();
         QVERIFY(popup);
         QTRY_VERIFY(popup->property("visible").toBool());
+        auto *cancel = visualItem("cancelSentenceButton");
+        QVERIFY(cancel && !cancel->isVisible());
+        const auto before = backend.notebook();
+        QSignalSpy changed(&backend, &Backend::notebookChanged);
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 0)));
+        QTRY_VERIFY(!visualItem("sentenceSourcePicker"));
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(backend.notebook(), before);
+        QVERIFY(QMetaObject::invokeMethod(attribution, "clicked"));
+        picker = visualItem("sentenceSourcePicker");
+        QVERIFY(picker);
         picker->setProperty("currentIndex", 1);
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
         QTRY_VERIFY(!visualItem("sentenceSourcePicker"));
