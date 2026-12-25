@@ -5,8 +5,8 @@ QtObject {
     readonly property var catalog: [
         { page: "dictionary", label: qsTr("Dictionary") },
         { page: "wordbook", label: qsTr("Wordbook") },
-        { page: "wordmap", label: qsTr("Wordmap") },
-        { page: "notepad", label: qsTr("Notepad") },
+        { page: "wordmap", label: qsTr("Wordmap"), experimental: true },
+        { page: "notepad", label: qsTr("Notepad"), experimental: true },
         { page: "practice", label: qsTr("Practice") },
         { page: "calendar", label: qsTr("Activity Calendar") }
     ]
@@ -21,9 +21,11 @@ QtObject {
         return pages.concat(catalog.filter(item => !pages.includes(item)))
     }
     readonly property var visiblePages: {
-        const hidden = Array.from(backend.sidebarPreferences.hidden ?? [])
+        // An explicitly empty hidden list means the user enabled every page.
+        const hidden = Array.from(backend.sidebarPreferences.hidden
+            ?? catalog.filter(item => item.experimental).map(item => item.page))
         const pages = ordered.filter(item => !hidden.includes(item.page))
-        return pages.length ? pages : ordered
+        return pages.length ? pages : ordered.filter(item => !item.experimental)
     }
 
     function shown(id) {

@@ -473,12 +473,41 @@ private slots:
         {
             Backend backend(dir.path());
             QVERIFY(!backend.calendarUnlocked());
+            Theme theme(dir.path());
+            QQmlEngine engine;
+            engine.rootContext()->setContextProperty("backend", &backend);
+            engine.rootContext()->setContextProperty("theme", &theme);
+            QQmlComponent component(&engine);
+            component.setData(R"(
+                import QtQuick
+                import QtQuick.Controls
+                ApplicationWindow {
+                    width: 340
+                    height: 400
+                    property color surfaceColor: "black"
+                    property color textPrimary: "white"
+                    property color textSecondary: "gray"
+                    property color lineColor: "gray"
+                    CalendarLock { objectName: "gate"; width: parent.width }
+                }
+            )", QUrl("qrc:/CalendarTest.qml"));
+            QScopedPointer<QObject> root(component.create());
+            QVERIFY2(root, qPrintable(component.errorString()));
+            auto *window = qobject_cast<QQuickWindow *>(root.data());
+            window->show();
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            auto *gate = window->findChild<QQuickItem *>("gate");
+            auto *unlock = window->findChild<QQuickItem *>("unlockCalendar");
+            QVERIFY(gate && unlock && !unlock->isVisible());
+            QCOMPARE(gate->property("completed").toInt(), 2);
             QCOMPARE(backend.activityCounts().value(key(-1)).toInt(), 10);
             QCOMPARE(backend.activityCounts().value(key(0)).toInt(), 9);
             backend.acknowledgeCalendar();
             QVERIFY(backend.saveSentence("term9", "noun", "A word", "One more example."));
             QVERIFY(backend.calendarUnlocked());
             QVERIFY(backend.calendarNotice());
+            QVERIFY(unlock->isVisible());
+            QCOMPARE(gate->property("completed").toInt(), 3);
             QVERIFY(backend.deleteNotebookWord("term9"));
         }
         {
@@ -910,8 +939,15 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, false)));
         QCOMPARE(pages().size(), 1);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
-        QCOMPARE(pages().first(), QString("dictionary"));
-        QVERIFY(pages().contains("wordbook"));
+        const QStringList defaults{"dictionary", "wordbook", "practice", "calendar"};
+        QCOMPARE(pages(), defaults);
+        for (const QString &id : {QString("wordmap"), QString("notepad")}) {
+            QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, true)));
+            QVERIFY(pages().contains(id));
+        }
+        QCOMPARE(pages().size(), 6);
+        QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
+        QCOMPARE(pages(), defaults);
     }
 
     void sidebarPreferencesSurviveRestartAndReset()
@@ -1467,6 +1503,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(second.notebook().size(), 2);
         QCOMPARE(second.history(), (QStringList{"of the hour", "legacy lookup"}));
         QVERIFY(second.calendarUnlocked());
+        QVERIFY(second.calendarNotice());
 
         QVERIFY(first.saveSentence("willow", "noun", "A tree", "Local willow."));
         QVERIFY(first.saveSentence("birch", "noun", "A tree", "Local birch."));

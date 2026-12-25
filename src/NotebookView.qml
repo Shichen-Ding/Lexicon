@@ -1031,9 +1031,17 @@ Column {
                         Repeater {
                             model: notebook.navigationModel.ordered
                             SettingsCheckBox {
+                                id: sidebarOption
                                 required property var modelData
                                 Layout.fillWidth: true
                                 text: modelData.label
+                                Accessible.description: modelData.experimental ? qsTr("Experimental") : ""
+                                contentItem: OptionLabel {
+                                    textFormat: Text.StyledText
+                                    text: sidebarOption.text + (sidebarOption.modelData.experimental
+                                        ? ' &nbsp; <font color="' + theme.accent + '" size="-1">'
+                                          + qsTr("Experimental") + '</font>' : "")
+                                }
                                 checked: notebook.navigationModel.shown(modelData.page)
                                 enabled: !checked || notebook.navigationModel.visiblePages.length > 1
                                 onToggled: notebook.navigationModel.setVisible(modelData.page, checked)
