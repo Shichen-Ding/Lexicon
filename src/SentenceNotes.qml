@@ -550,8 +550,10 @@ Column {
                                  contentHeight + topPadding + bottomPadding)
 
                 onTextChanged: {
-                    if (!editor.original && notes.originalSentence === "")
+                    if (!editor.original && notes.originalSentence === "") {
                         notes.additionDraft = text
+                        choices.suggestSource()
+                    }
                 }
 
                 Component.onCompleted: {
@@ -624,6 +626,7 @@ Column {
                     anchors.right: parent.right
                     y: footer.stacked ? actions.height + 4 : (footer.height - height) / 2
                     spacing: 10
+                    readonly property string lastSource: editor.original ? "" : backend.lastSentenceSource()
                     property var names: backend.sentenceSources()
                     property bool creating: false
                     readonly property string value: creating ? newName.text.trim()
@@ -678,9 +681,19 @@ Column {
                         markSelection: true
                         Accessible.name: qsTr("Sentence source")
                         model: picker.names.concat(["-", qsTr("+ New source")])
-                        Component.onCompleted: {
-                            const index = picker.names.indexOf(notes.attribution(editor.original))
+                        property bool manual: false
+                        function suggestSource() {
+                            if (manual)
+                                return
+                            const text = sentence.text.trim()
+                            const known = text && (notes.sentenceEditors.wordsBySentence?.has(text) ?? true)
+                            const name = editor.original ? notes.attribution(editor.original)
+                                : (known && backend.savedSentenceSource(text)) || picker.lastSource
+                            const index = picker.names.indexOf(name)
                             currentIndex = index < 0 ? picker.names.length : index
+                        }
+                        Component.onCompleted: {
+                            suggestSource()
                             if (notes.sourceOnly)
                                 Qt.callLater(openChoices)
                         }
@@ -691,6 +704,7 @@ Column {
                             }
                         }
                         onActivated: index => {
+                            manual = true
                             picker.creating = index === picker.names.length + 1
                             if (picker.creating)
                                 newName.forceActiveFocus()

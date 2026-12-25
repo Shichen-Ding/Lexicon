@@ -107,6 +107,7 @@ ApplicationWindow {
 
     QtObject {
         id: sharedSentenceEditors
+        readonly property var wordsBySentence: notebook.wordsBySentence
         property Item activeAddition: null
     }
 

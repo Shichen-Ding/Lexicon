@@ -1844,12 +1844,71 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QTRY_VERIFY(root->findChild<QQuickItem *>("sentenceSourcePicker") &&
                     root->findChild<QQuickItem *>("sentenceSourcePicker")->property("count").toInt() == 3);
         picker = root->findChild<QQuickItem *>("sentenceSourcePicker");
+        QCOMPARE(picker->property("currentText").toString(), "-");
         picker->setProperty("currentIndex", 0);
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 0)));
         QCOMPARE(picker->property("currentText").toString(), "Disco Elysium");
         QTRY_VERIFY(qAbs(picker->mapToItem(notes, QPointF(picker->width(), 0)).x() - notes->width()) < 1);
         save = root->findChild<QQuickItem *>("saveSentenceButton");
         QVERIFY(save);
         QTRY_VERIFY(center(picker).y() > center(save).y());
+        draft = root->findChild<QQuickItem *>("sentenceDraft");
+        QVERIFY(draft);
+        draft->setProperty("text", "Another test.");
+        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QTRY_VERIFY(!root->findChild<QQuickItem *>("sentenceSourcePicker"));
+        QVERIFY(backend.saveSentenceSource("Journal"));
+        QVERIFY(QMetaObject::invokeMethod(notes, "beginAddingSentence"));
+        picker = root->findChild<QQuickItem *>("sentenceSourcePicker");
+        draft = root->findChild<QQuickItem *>("sentenceDraft");
+        QVERIFY(picker && draft);
+        QCOMPARE(picker->property("currentText").toString(), "Journal");
+        draft->setProperty("text", "Another test.");
+        QCOMPARE(picker->property("currentText").toString(), "Disco Elysium");
+        picker->setProperty("currentIndex", 2);
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 2)));
+        draft->setProperty("text", "Another test. ");
+        QCOMPARE(picker->property("currentText").toString(), "-");
+    }
+
+    void matchingSentencesShareSourcesAcrossWordsAndMeanings()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Backend other(dir.path());
+        const QString text = "We go over the reports.";
+        QVERIFY(backend.saveSentence("go", "verb", "Move", text, "cambridge"));
+        QVERIFY(backend.saveSentence("go", "verb", "Continue", text));
+        QVERIFY(backend.saveSentence("report", "noun", "Record", "  " + text, {}, "Book"));
+        QCOMPARE(other.lastSentenceSource(), "Book");
+        QVERIFY(other.saveSentence("over", "adverb", "Again", text));
+        QVERIFY(other.saveSentence("over", "adverb", "Again", text + " More.", {}, "Journal"));
+        QCOMPARE(other.savedSentenceSource(text), "Book");
+        QCOMPARE(other.lastSentenceSource(), "Journal");
+        const auto verify = [&](const Backend &reader, const QString &name) {
+            int copies = 0;
+            for (const auto &entry : reader.notebook()) {
+                for (const auto &value : entry.toMap().value("senses").toList()) {
+                    const auto sense = value.toMap();
+                    if (sense.value("sentences").toStringList().contains(text)) {
+                        ++copies;
+                        QCOMPARE(sense.value("sentenceSources").toMap().value(text).toString(), name);
+                    }
+                }
+            }
+            QCOMPARE(copies, 4);
+            QCOMPARE(reader.savedSentenceSource(text + " More."), "Journal");
+        };
+        verify(other, "Book");
+        QVERIFY(backend.reviseSentence("go", "verb", "Move", text, text, "Game"));
+        verify(backend, "Game");
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.lastSentenceSource(), "Game");
+        QVERIFY(!reopened.reviseSentence("go", "verb", "Move", "Missing.", text, "Wrong"));
+        QCOMPARE(reopened.lastSentenceSource(), "Game");
+        QVERIFY(reopened.reviseSentence("report", "noun", "Record", text, text, QString("")));
+        verify(reopened, "");
+        QCOMPARE(reopened.lastSentenceSource(), "");
     }
 
     void sentenceSourcesFollowEditsAndStaySeparateFromDictionaries()

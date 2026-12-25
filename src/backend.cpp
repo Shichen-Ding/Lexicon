@@ -3081,6 +3081,62 @@ void Backend::markNotebookWordOpened(const QString &word)
     emit newNotebookWordsChanged();
 }
 
+namespace {
+QString matchingSource(const QVariantList &entries, const QString &sentence)
+{
+    for (const auto &entry : entries) {
+        for (const auto &sense : entry.toMap().value("senses").toList()) {
+            const auto name = sense.toMap().value("sentenceSources").toMap().value(sentence).toString();
+            if (!name.isEmpty())
+                return name;
+        }
+    }
+    return {};
+}
+
+// Update metadata in place so other headwords retain their order and activity history.
+void shareSentenceSource(QVariantList &entries, const QString &sentence, const QString &name)
+{
+    for (qsizetype i = 0; i < entries.size(); ++i) {
+        auto entry = entries.at(i).toMap();
+        auto senses = entry.value("senses").toList();
+        bool changed = false;
+        for (qsizetype j = 0; j < senses.size(); ++j) {
+            auto sense = senses.at(j).toMap();
+            auto sources = sense.value("sentenceSources").toMap();
+            if (sources.value(sentence).toString() == name
+                || !sense.value("sentences").toStringList().contains(sentence))
+                continue;
+            if (name.isEmpty())
+                sources.remove(sentence);
+            else
+                sources.insert(sentence, name);
+            if (sources.isEmpty())
+                sense.remove("sentenceSources");
+            else
+                sense["sentenceSources"] = sources;
+            senses[j] = sense;
+            changed = true;
+        }
+        if (changed) {
+            entry["senses"] = senses;
+            entries[i] = entry;
+        }
+    }
+}
+}
+
+QString Backend::lastSentenceSource()
+{
+    m_writingSettings.sync();
+    return m_writingSettings.value("lastSentenceSource").toString();
+}
+
+QString Backend::savedSentenceSource(const QString &sentence) const
+{
+    return matchingSource(m_notebook, sentence.trimmed());
+}
+
 bool Backend::saveSentenceSource(const QString &source)
 {
     const auto name = source.trimmed();
@@ -3091,6 +3147,7 @@ bool Backend::saveSentenceSource(const QString &source)
         names.append(name);
         m_writingSettings.setValue("sentenceSources", names);
     }
+    m_writingSettings.setValue("lastSentenceSource", name);
     m_writingSettings.sync();
     return m_writingSettings.status() == QSettings::NoError;
 }
@@ -3113,7 +3170,7 @@ QStringList Backend::sentenceSources() const
 
 bool Backend::saveSentence(const QString &word, const QString &partOfSpeech,
                            const QString &definition, const QString &sentence,
-                           const QString &source, const QString &attribution)
+                           const QString &source, const QVariant &attribution)
 {
     // Only a first saved sentence adds a distinct headword to the Wordbook.
     const auto previousSize = m_notebook.size();
@@ -3151,7 +3208,8 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
     if (headword.isEmpty() || meaning.isEmpty() || (example.isEmpty() && original.isEmpty()))
         return false;
 
-    return updateNotebook([&](QVariantList &updated) {
+    QString name;
+    const bool saved = updateNotebook([&](QVariantList &updated) {
         QVariantMap entry{{"word", headword}};
         const qsizetype entryIndex = notebookWordIndex(updated, headword);
         if (entryIndex >= 0)
@@ -3173,16 +3231,23 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
         auto sense = senses.at(index).toMap();
         auto sentences = sense.value("sentences").toStringList();
         auto sources = sense.value("sentenceSources").toMap();
-        const auto name = attribution.isValid() ? attribution.toString().trimmed()
-                                                : sources.value(original).toString();
+        name = attribution.isValid() ? attribution.toString().trimmed()
+                                     : matchingSource(updated, example);
+        if (!attribution.isValid() && name.isEmpty())
+            name = sources.value(original).toString();
         if (name == "-" || name.size() > 128)
             return false;
+        const auto propagate = [&] {
+            if (!example.isEmpty() && (!name.isEmpty() || attribution.isValid()))
+                shareSentenceSource(updated, example, name);
+            return true;
+        };
         if (!original.isEmpty()) {
             const qsizetype sentenceIndex = sentences.indexOf(original);
             if (sentenceIndex < 0)
                 return false;
             if (example == original && name == sources.value(original).toString())
-                return true;
+                return propagate();
             if (example != original && sentences.contains(example))
                 return false;
             sources.remove(original);
@@ -3193,11 +3258,15 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
         } else if (!sentences.contains(example)) {
             sentences.append(example);
         } else if ((source.isEmpty() || entry.value("source") == source)
-                   && (name.isEmpty() || name == sources.value(example).toString())) {
-            return true;
+                   && name == sources.value(example).toString()) {
+            return propagate();
         }
-        if (!example.isEmpty() && !name.isEmpty())
-            sources.insert(example, name);
+        if (!example.isEmpty()) {
+            if (name.isEmpty())
+                sources.remove(example);
+            else
+                sources.insert(example, name);
+        }
         if (sources.isEmpty())
             sense.remove("sentenceSources");
         else
@@ -3213,8 +3282,13 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
             updated.removeAt(entryIndex);
         else
             storeNotebookSenses(updated, entryIndex, entry, senses, source);
-        return true;
+        return propagate();
     }, original.isEmpty() ? Backup::Scheduled : Backup::BeforeChange);
+    if (saved && attribution.isValid() && !example.isEmpty()) {
+        m_writingSettings.setValue("lastSentenceSource", name);
+        m_writingSettings.sync();
+    }
+    return saved;
 }
 
 bool Backend::validNotebook(const QVariantList &entries)

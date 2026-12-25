@@ -1,3 +1,3 @@
-- **Sentence sources** Save a source name before finishing your sentence. In Wordbook, click the book icon beneath a sentence to change its source or choose `-` to clear it.
+- **Sentence sources** New sentences start with your last source. Identical sentences share one source across Wordbook. Click the book icon to change it or choose `-` to clear it.
 - **Dashboard** See your vocabulary, saved sentences, Gold words and total active days together in the sidebar’s new Dashboard.
 - **Mac updates** Lexicon checks for releases with a Mac download. Windows and Arch Linux continue to receive patch releases.
