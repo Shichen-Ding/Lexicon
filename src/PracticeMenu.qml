@@ -150,6 +150,14 @@ Column {
         instruction: qsTr("Record %1 distinct words").arg(goal)
         progressName: "sentenceProgress"
     }
+    ExerciseLock {
+        objectName: "meaningMatchLock"
+        visible: menu.sentenceUnlocked && !menu.matchUnlocked
+        goal: status.matchGoal
+        title: qsTr("Meaning Match")
+        instruction: qsTr("Record sentences for %1 distinct words").arg(goal)
+        progressName: "matchProgress"
+    }
     ExerciseOption {
         exerciseId: "match"
         visible: menu.matchUnlocked
@@ -157,14 +165,6 @@ Column {
     ExerciseOption {
         exerciseId: "sentence"
         visible: menu.sentenceUnlocked
-    }
-    ExerciseLock {
-        objectName: "meaningMatchLock"
-        visible: !menu.matchUnlocked
-        goal: status.matchGoal
-        title: qsTr("Meaning Match")
-        instruction: qsTr("Record sentences for %1 distinct words").arg(goal)
-        progressName: "matchProgress"
     }
     ExerciseOption { exerciseId: "essay" }
 }

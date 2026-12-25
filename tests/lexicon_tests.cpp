@@ -1913,8 +1913,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(QTest::qWaitForWindowExposed(window));
         auto *lock = window->findChild<QQuickItem *>("meaningMatchLock");
         auto *count = window->findChild<QQuickItem *>("matchProgress");
-        QVERIFY(lock && count && lock->isVisible());
-        QCOMPARE(count->property("text").toString(), QString("0/15"));
+        QVERIFY(lock && count && !lock->isVisible());
         auto *sentence = window->findChild<QQuickItem *>("sentenceWritingLock");
         auto *progress = window->findChild<QQuickItem *>("sentenceProgress");
         QVERIFY(sentence && progress && sentence->isVisible());
@@ -1922,7 +1921,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         auto *matchBadge = window->findChild<QQuickItem *>("matchNewBadge");
         QVERIFY(sentenceBadge && matchBadge);
         QVERIFY(!sentenceBadge->isVisible() && !matchBadge->isVisible());
-        QVERIFY(sentence->y() < lock->y());
+        QCOMPARE(sentence->y(), 0);
         auto *menu = window->findChild<QQuickItem *>("practiceMenu");
         QVERIFY(menu);
         menu->setProperty("previewCount", 5);
@@ -1935,12 +1934,13 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(backend.openedPracticeExercises().isEmpty());
         QVERIFY(backend.notebook().isEmpty());
         menu->setProperty("previewCount", -1);
-        QVERIFY(sentence->isVisible() && lock->isVisible());
+        QVERIFY(sentence->isVisible() && !lock->isVisible());
         QCOMPARE(progress->property("text").toString(), QString("0/5"));
         for (int i = 0; i < 4; ++i)
             QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
         QVERIFY(backend.saveSentence("word0", "verb", "Another meaning", "Second example."));
         QCOMPARE(progress->property("text").toString(), QString("4/5"));
+        QVERIFY(!lock->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
         QVERIFY(window->property("selected").toString().isEmpty());
         QVERIFY(backend.saveSentence("word4", "noun", "Meaning", "Example."));
@@ -1950,8 +1950,12 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         backend.setSeenPracticeGoal(5);
         QVERIFY(sentenceBadge->isVisible());
         QVERIFY(backend.openedPracticeExercises().isEmpty());
-        QTest::qWait(50);
-        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
+        QVERIFY(lock->isVisible());
+        QCOMPARE(count->property("text").toString(), QString("5/15"));
+        QTRY_COMPARE(lock->y(), 0);
+        QTRY_VERIFY(sentenceBadge->mapToScene(QPointF()).y() > lock->height());
+        QTest::mouseClick(window, Qt::LeftButton, {},
+                          sentenceBadge->mapToScene(sentenceBadge->boundingRect().center()).toPoint());
         QCOMPARE(window->property("selected").toString(), QString("sentence"));
         QVERIFY(!sentenceBadge->isVisible());
         QCOMPARE(backend.openedPracticeExercises(), QStringList{"sentence"});
