@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls.Material
 import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
 import "Typography.js" as Typography
@@ -7,13 +8,15 @@ import "Typography.js" as Typography
 Column {
     id: gate
     spacing: 22
+    readonly property bool earned: backend.calendarUnlocked
     readonly property color muted: Window.window.textSecondary
     readonly property int goal: backend.calendarDailyGoal
     readonly property int days: backend.calendarDayGoal
     property date today: new Date()
-    readonly property var counts: visible ? backend.activityCounts : ({})
+    readonly property var counts: visible && !earned ? backend.activityCounts : ({})
     readonly property int recorded: count(0)
     readonly property int completed: {
+        if (earned) return days
         let total = recorded >= goal ? 1 : 0
         for (let i = 1; i < days && count(i) >= goal; ++i)
             ++total
@@ -27,7 +30,7 @@ Column {
     }
 
     Timer {
-        running: gate.visible
+        running: gate.visible && !gate.earned
         interval: 60000
         repeat: true
         triggeredOnStart: true
@@ -36,9 +39,9 @@ Column {
 
     ControlsImpl.IconImage {
         anchors.horizontalCenter: parent.horizontalCenter
-        source: "qrc:/icons/lock-filled.svg"
+        source: gate.earned ? "qrc:/icons/unlock-filled.svg" : "qrc:/icons/lock-filled.svg"
         sourceSize: Qt.size(76, 76)
-        color: Qt.alpha(gate.muted, 0.45)
+        color: gate.earned ? theme.accent : Qt.alpha(gate.muted, 0.45)
     }
 
     Label {
@@ -77,7 +80,33 @@ Column {
         }
     }
 
+    Button {
+        id: unlock
+        objectName: "unlockCalendar"
+        visible: gate.earned
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width, Math.max(190, implicitWidth))
+        text: qsTr("Unlock")
+        Accessible.name: qsTr("Unlock Activity Calendar")
+        font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
+        Material.foreground: Window.window.surfaceColor
+        topInset: 0
+        bottomInset: 0
+        background: Rectangle {
+            implicitHeight: 48
+            radius: height / 2
+            color: unlock.down ? Qt.darker(theme.accent, 1.12)
+                : unlock.hovered ? Qt.lighter(theme.accent, 1.07) : theme.accent
+            border.width: unlock.visualFocus ? 2 : 0
+            border.color: Window.window.textPrimary
+        }
+        Keys.onReturnPressed: click()
+        onClicked: backend.acknowledgeCalendar()
+        ClickCursor {}
+    }
+
     ColumnLayout {
+        visible: !gate.earned
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, Math.max(190, heading.implicitWidth))
         spacing: 9

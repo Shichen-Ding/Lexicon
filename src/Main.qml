@@ -1189,13 +1189,13 @@ ApplicationWindow {
                         id: activityCalendar
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
-                        y: backend.calendarUnlocked ? 8 : Math.max(16, (scroll.availableHeight - height) / 2)
+                        readonly property bool showCalendar: backend.calendarUnlocked && !backend.calendarNotice
+                        y: showCalendar ? 8 : Math.max(16, (scroll.availableHeight - height) / 2)
                         visible: win.currentPage === "calendar"
                         active: visible
-                        sourceComponent: backend.calendarUnlocked ? calendarView : calendarLock
+                        sourceComponent: showCalendar ? calendarView : calendarLock
                         Component { id: calendarView; ActivityCalendar {} }
                         Component { id: calendarLock; CalendarLock {} }
-                        onLoaded: if (backend.calendarNotice) backend.acknowledgeCalendar()
                     }
 
                     Column {
