@@ -49,17 +49,17 @@ Column {
         width: 76
         height: width
         transformOrigin: Item.Top
-        property real swing: 0
+        // Three swings at a constant period, with the amplitude tapering to rest.
+        property real progress: 0
+        readonly property real swing: 7 * (1 - progress) ** 2 * Math.sin(6 * Math.PI * progress)
         rotation: gate.motionEnabled ? swing : 0
 
-        // A small pendulum is fastest at the bottom and turns gently at either end.
         SequentialAnimation {
             running: gate.visible && gate.earned && gate.motionEnabled && !releaseLock.running
             paused: running && !gate.Window.window.active
             loops: Animation.Infinite
-            NumberAnimation { target: suspension; property: "swing"; to: 6; duration: 340; easing.type: Easing.OutSine }
-            NumberAnimation { target: suspension; property: "swing"; to: -6; duration: 680; easing.type: Easing.InOutSine }
-            NumberAnimation { target: suspension; property: "swing"; to: 0; duration: 340; easing.type: Easing.InSine }
+            NumberAnimation { target: suspension; property: "progress"; from: 0; to: 1; duration: 4080 }
+            PauseAnimation { duration: 2600 }
         }
 
         Item {
