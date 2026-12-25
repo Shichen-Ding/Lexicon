@@ -3303,9 +3303,10 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
             const qsizetype sentenceIndex = sentences.indexOf(original);
             if (sentenceIndex < 0)
                 return false;
-            if (example == original && name == sources.value(original).toString())
+            // Attribution alone must not promote the word in Recently or record new activity.
+            if (example == original)
                 return propagate();
-            if (example != original && sentences.contains(example))
+            if (sentences.contains(example))
                 return false;
             sources.remove(original);
             if (example.isEmpty())
@@ -3314,8 +3315,7 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
                 sentences[sentenceIndex] = example;
         } else if (!sentences.contains(example)) {
             sentences.append(example);
-        } else if ((source.isEmpty() || entry.value("source") == source)
-                   && name == sources.value(example).toString()) {
+        } else if (source.isEmpty() || entry.value("source") == source) {
             return propagate();
         }
         if (!example.isEmpty()) {

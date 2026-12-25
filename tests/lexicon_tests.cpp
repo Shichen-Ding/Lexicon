@@ -1061,6 +1061,21 @@ private slots:
         QCOMPARE(book->property("selectedWord").toString(), "item25");
         QVERIFY(qAbs(offset() - 100) < 2);
 
+        for (int order : {0, 4}) {
+            backend.setWordbookSortOrder(order);
+            QTest::qWait(300);
+            const auto index = list->property("currentIndex").toInt();
+            QVERIFY(index > 0);
+            const auto previousOffset = offset();
+            QVERIFY(previousOffset > 0 && previousOffset < list->height());
+            QVERIFY(QMetaObject::invokeMethod(list, "rememberPosition"));
+            const QString name = order == 0 ? "Book" : "Journal";
+            QVERIFY(backend.reviseSentence("item25", "noun", "Item", "Sample 25.", "Sample 25.", name));
+            QTest::qWait(350);
+            QCOMPARE(list->property("currentIndex").toInt(), index);
+            QVERIFY(qAbs(offset() - previousOffset) < 2);
+        }
+
         backend.setWordbookSortOrder(5);
         QTest::qWait(300);
         QVERIFY(QMetaObject::invokeMethod(list, "rememberPosition"));
@@ -2003,6 +2018,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
             QCOMPARE(reader.savedSentenceSource(text + " More."), "Journal");
         };
         verify(other, "Book");
+        const auto before = QJsonDocument::fromVariant(other.notebook());
         QVERIFY(backend.reviseSentence("go", "verb", "Move", text, text, "Game"));
         verify(backend, "Game");
         Backend reopened(dir.path());
@@ -2012,6 +2028,9 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(reopened.reviseSentence("report", "noun", "Record", text, text, QString("")));
         verify(reopened, "");
         QCOMPARE(reopened.lastSentenceSource(), "");
+        QVERIFY(reopened.saveSentence("go", "verb", "Move", text, "cambridge", "Book"));
+        verify(reopened, "Book");
+        QCOMPARE(QJsonDocument::fromVariant(reopened.notebook()), before);
     }
 
     void sentenceSourcesFollowEditsAndStaySeparateFromDictionaries()

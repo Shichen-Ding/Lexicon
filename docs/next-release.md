@@ -1,3 +1,3 @@
-- **Sentence sources** New sentences start with your last source. Click the book icon to update matching sentences. Use the pencil beside a source name to rename it everywhere. Wordbook keeps your selection in view when sorting by Source.
+- **Sentence sources** New sentences start with your last source. Click the book icon to update matching sentences. Use the pencil beside a source name to rename it everywhere. Changing a source keeps the word in place in Recently.
 - **Dashboard** See your vocabulary, saved sentences, Gold words and total active days together in the sidebar’s new Dashboard.
 - **Mac updates** Lexicon checks for releases with a Mac download. Windows and Arch Linux continue to receive patch releases.
