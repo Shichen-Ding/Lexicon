@@ -1881,14 +1881,13 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
                 width: 320
                 height: 400
                 property color surfaceColor: "black"
+                property color textPrimary: "white"
                 property color textSecondary: "gray"
                 property int searchRadius: 8
                 property string selected: ""
                 PracticeMenu {
                     width: parent.width
-                    exercises: [{ id: "match", title: "Meaning Match", icon: "list", description: "Match" },
-                                { id: "sentence", title: "Sentence Writing", icon: "spell-check", description: "Write" },
-                                { id: "essay", title: "Essay Writing", icon: "edit", description: "Essay" }]
+                    objectName: "practiceMenu"
                     onChosen: section => selected = section
                 }
             }
@@ -1910,6 +1909,20 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(sentenceBadge && matchBadge);
         QVERIFY(!sentenceBadge->isVisible() && !matchBadge->isVisible());
         QVERIFY(sentence->y() < lock->y());
+        auto *menu = window->findChild<QQuickItem *>("practiceMenu");
+        QVERIFY(menu);
+        menu->setProperty("previewCount", 5);
+        QVERIFY(sentenceBadge->isVisible() && lock->isVisible());
+        menu->setProperty("previewCount", 15);
+        QVERIFY(matchBadge->isVisible() && sentenceBadge->isVisible());
+        QTest::qWait(50);
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
+        QVERIFY(window->property("selected").toString().isEmpty());
+        QVERIFY(backend.openedPracticeExercises().isEmpty());
+        QVERIFY(backend.notebook().isEmpty());
+        menu->setProperty("previewCount", -1);
+        QVERIFY(sentence->isVisible() && lock->isVisible());
+        QCOMPARE(progress->property("text").toString(), QString("0/5"));
         for (int i = 0; i < 4; ++i)
             QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
         QVERIFY(backend.saveSentence("word0", "verb", "Another meaning", "Second example."));

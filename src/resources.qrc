@@ -92,6 +92,8 @@
         <file>Practice.qml</file>
         <file>PracticeStatus.qml</file>
         <file>PracticeMenu.qml</file>
+        <file>PracticeDemo.qml</file>
+        <file>icons/key.svg</file>
         <file>icons/lock.svg</file>
         <file>MeaningMatch.qml</file>
         <file>MeaningMatch.js</file>

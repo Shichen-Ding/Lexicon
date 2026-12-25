@@ -10,14 +10,6 @@ Column {
     signal lookupRequested(string term)
     signal scrollRequested(real position)
     property string section: ""
-    readonly property var exercises: [
-        { id: "match", title: qsTr("Meaning Match"), icon: "list",
-          description: qsTr("Match a definition to a Wordbook word using your saved sentences.") },
-        { id: "sentence", title: qsTr("Sentence Writing"), icon: "spell-check",
-          description: qsTr("Use a Wordbook word in context and get feedback.") },
-        { id: "essay", title: qsTr("Essay Writing"), icon: "edit",
-          description: qsTr("Build an essay in stages with guided questions.") }
-    ]
     spacing: 16
     onSectionChanged: scrollRequested(0)
 
@@ -32,7 +24,6 @@ Column {
         id: menu
         width: parent.width
         visible: !workspace.section
-        exercises: workspace.exercises
         onChosen: section => workspace.section = section
         onSentenceUnlockedChanged: {
             if (!sentenceUnlocked && (workspace.section === "sentence" || workspace.section === "usage"))
@@ -56,7 +47,7 @@ Column {
         Label {
             Layout.fillWidth: true
             text: workspace.section === "usage" ? qsTr("My usage")
-                : workspace.exercises.find(item => item.id === workspace.section)?.title ?? ""
+                : menu.exercises.find(item => item.id === workspace.section)?.title ?? ""
             font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
             wrapMode: Text.Wrap
         }

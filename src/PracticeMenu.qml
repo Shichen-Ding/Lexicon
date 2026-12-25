@@ -6,11 +6,21 @@ import "Typography.js" as Typography
 
 Column {
     id: menu
-    required property var exercises
+    readonly property var exercises: [
+        { id: "match", title: qsTr("Meaning Match"), icon: "list",
+          description: qsTr("Match a definition to a Wordbook word using your saved sentences.") },
+        { id: "sentence", title: qsTr("Sentence Writing"), icon: "spell-check",
+          description: qsTr("Use a Wordbook word in context and get feedback.") },
+        { id: "essay", title: qsTr("Essay Writing"), icon: "edit",
+          description: qsTr("Build an essay in stages with guided questions.") }
+    ]
+    property int previewCount: -1
+    readonly property bool preview: previewCount >= 0
+    readonly property int recorded: preview ? previewCount : status.recorded
     signal chosen(string section)
     PracticeStatus { id: status }
-    readonly property bool sentenceUnlocked: status.sentenceUnlocked
-    readonly property bool matchUnlocked: status.matchUnlocked
+    readonly property bool sentenceUnlocked: recorded >= status.sentenceGoal
+    readonly property bool matchUnlocked: recorded >= status.matchGoal
     spacing: 16
 
     component ExerciseLock: Rectangle {
@@ -54,7 +64,7 @@ Column {
                     radius: 2
                     color: Qt.alpha(Window.window.textSecondary, 0.16)
                     Rectangle {
-                        width: parent.width * Math.min(1, status.recorded / lock.goal)
+                        width: parent.width * Math.min(1, menu.recorded / lock.goal)
                         height: parent.height
                         radius: parent.radius
                         color: Qt.alpha(Window.window.textSecondary, 0.65)
@@ -64,7 +74,7 @@ Column {
             Label {
                 id: count
                 objectName: lock.progressName
-                text: status.recorded + "/" + lock.goal
+                text: menu.recorded + "/" + lock.goal
                 font: requirement.font
                 color: Window.window.textSecondary
             }
@@ -78,11 +88,13 @@ Column {
         width: parent.width
         padding: 16
         hoverEnabled: true
-        readonly property bool fresh: exerciseId === "sentence" ? status.newSentence
-            : exerciseId === "match" && status.newMatch
+        readonly property bool fresh: menu.preview || (exerciseId === "sentence" ? status.newSentence
+            : exerciseId === "match" && status.newMatch)
         Accessible.name: fresh ? qsTr("%1, new").arg(modelData.title) : modelData.title
         Accessible.description: modelData.description
+        enabled: !menu.preview
         onClicked: {
+            if (menu.preview || !visible) return
             if (fresh) backend.markPracticeOpened(exerciseId)
             menu.chosen(exerciseId)
         }
@@ -107,6 +119,7 @@ Column {
             }
             Label {
                 text: option.modelData.title
+                color: Window.window.textPrimary
                 font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
                 wrapMode: Text.Wrap
             }
@@ -120,7 +133,7 @@ Column {
             }
             Item { Layout.fillWidth: true }
             ControlsImpl.IconImage {
-                source: "qrc:/icons/chevron-right.svg"
+                source: menu.preview ? "qrc:/icons/unlock.svg" : "qrc:/icons/chevron-right.svg"
                 sourceSize: Qt.size(17, 17)
                 color: Window.window.textSecondary
                 mirror: Qt.application.layoutDirection === Qt.RightToLeft
@@ -152,5 +165,5 @@ Column {
         instruction: qsTr("Record sentences for %1 distinct words").arg(goal)
         progressName: "matchProgress"
     }
-    ExerciseOption { exerciseId: "essay" }
+    ExerciseOption { exerciseId: "essay"; visible: !menu.preview }
 }

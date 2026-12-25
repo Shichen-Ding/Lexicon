@@ -493,6 +493,34 @@ Column {
         wrapMode: Text.Wrap
     }
 
+    PracticeDemo { id: practiceDemo }
+
+    Dialog {
+        id: calendarDemo
+        objectName: "calendarDemo"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: qsTr("Locked calendar preview")
+        standardButtons: Dialog.Close
+        width: Math.min(560, parent.width - 24)
+        height: Math.min(440, parent.height - 24)
+        background: Rectangle {
+            color: Window.window.color
+            border.color: Window.window.lineColor
+            radius: 16
+        }
+        contentItem: ScrollView {
+            id: demoScroll
+            clip: true
+            contentWidth: availableWidth
+            CalendarLock {
+                width: demoScroll.availableWidth
+                previewLocked: true
+            }
+        }
+    }
+
     Dialog {
         id: settingsDialog
         objectName: "settingsDialog"
@@ -662,6 +690,11 @@ Column {
                             wrapMode: Text.Wrap
                         }
                         Button {
+                            text: qsTr("Preview Practice locks")
+                            onClicked: practiceDemo.open()
+                            ClickCursor {}
+                        }
+                        Button {
                             text: qsTr("Reset Practice badges")
                             onClicked: {
                                 backend.resetPracticeBadges()
@@ -677,6 +710,16 @@ Column {
                                 feedback.text = count === 1 ? qsTr("Marked the latest word NEW.")
                                     : qsTr("Marked the two latest words NEW.")
                             }
+                            ClickCursor {}
+                        }
+                        SettingsNote {
+                            text: !backend.calendarUnlocked ? qsTr("Activity Calendar is locked.")
+                                : backend.calendarNotice ? qsTr("Activity Calendar is ready to unlock.")
+                                : qsTr("Activity Calendar is unlocked.")
+                        }
+                        Button {
+                            text: qsTr("Preview locked calendar")
+                            onClicked: calendarDemo.open()
                             ClickCursor {}
                         }
                         Button {

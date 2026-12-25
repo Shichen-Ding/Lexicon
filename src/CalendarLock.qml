@@ -8,12 +8,13 @@ import "Typography.js" as Typography
 Column {
     id: gate
     spacing: 22
-    readonly property bool earned: backend.calendarUnlocked
+    property bool previewLocked: false
+    readonly property bool earned: !previewLocked && backend.calendarUnlocked
     readonly property color muted: Window.window.textSecondary
     readonly property int goal: backend.calendarDailyGoal
     readonly property int days: backend.calendarDayGoal
     property date today: new Date()
-    readonly property var counts: visible && !earned ? backend.activityCounts : ({})
+    readonly property var counts: visible && !earned && !previewLocked ? backend.activityCounts : ({})
     readonly property int recorded: count(0)
     readonly property int completed: {
         if (earned) return days
@@ -24,13 +25,14 @@ Column {
     }
 
     function count(offset) {
+        if (previewLocked) return offset === 0 ? 6 : offset === 1 ? goal : 0
         const date = new Date(today)
         date.setDate(date.getDate() - offset)
         return counts[Qt.formatDate(date, "yyyy-MM-dd")] ?? 0
     }
 
     Timer {
-        running: gate.visible && !gate.earned
+        running: gate.visible && !gate.earned && !gate.previewLocked
         interval: 60000
         repeat: true
         triggeredOnStart: true
@@ -82,7 +84,8 @@ Column {
 
     Button {
         id: unlock
-        objectName: "unlockCalendar"
+        objectName: gate.previewLocked ? "previewCalendarButton" : "unlockCalendar"
+        enabled: gate.earned
         visible: gate.earned
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, Math.max(190, implicitWidth))
