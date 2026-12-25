@@ -686,85 +686,14 @@ Column {
                         wrapMode: Text.Wrap
                     }
 
-                    ColumnLayout {
+                    DeveloperSettings {
                         Layout.fillWidth: true
                         visible: settingsDialog.section === 6 && !settingsDialog.warningVisible
-                        onVisibleChanged: if (!visible) feedback.text = ""
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Replay notifications on this device. Your saved words, sentences and streak stay intact.")
-                            color: Window.window.textSecondary
-                            wrapMode: Text.Wrap
-                        }
-                        Button {
-                            text: qsTr("Preview Practice locks")
-                            onClicked: notebook.startPreview("practice")
-                            ClickCursor {}
-                        }
-                        Button {
-                            text: qsTr("Reset Practice badges")
-                            onClicked: {
-                                backend.resetPracticeBadges()
-                                feedback.text = qsTr("Unlocked exercises will show NEW until opened.")
-                            }
-                            ClickCursor {}
-                        }
-                        Button {
-                            text: qsTr("Replay Wordbook badges")
-                            enabled: backend.notebook.length > 0
-                            onClicked: {
-                                const count = backend.replayWordbookBadges()
-                                feedback.text = count === 1 ? qsTr("Marked the latest word NEW.")
-                                    : qsTr("Marked the two latest words NEW.")
-                            }
-                            ClickCursor {}
-                        }
-                        SettingsNote {
-                            text: !backend.calendarUnlocked ? qsTr("Activity Calendar is locked.")
-                                : backend.calendarNotice ? qsTr("Activity Calendar is ready to unlock.")
-                                : qsTr("Activity Calendar is unlocked.")
-                        }
-                        Button {
-                            text: qsTr("Preview locked calendar")
-                            onClicked: notebook.startPreview("calendar")
-                            ClickCursor {}
-                        }
-                        Button {
-                            text: qsTr("Replay calendar unlock")
-                            enabled: backend.calendarUnlocked
-                            onClicked: {
-                                backend.replayCalendarUnlock()
-                                feedback.text = qsTr("Open Activity Calendar to replay the unlock.")
-                            }
-                            ClickCursor {}
-                        }
-                        SettingsDivider {}
-                        SettingsNote { text: qsTr("Notices") }
-                        Button {
-                            text: qsTr("Replay spoiler warning")
-                            onClicked: {
-                                settingsDialog.replayWarning = true
-                                settingsPage.contentItem.contentY = 0
-                            }
-                            ClickCursor {}
-                        }
-                        Button {
-                            text: qsTr("Preview update notice")
-                            onClicked: notebook.noticeRequested("update")
-                            ClickCursor {}
-                        }
-                        Button {
-                            text: qsTr("Preview What’s New")
-                            onClicked: notebook.noticeRequested("notes")
-                            ClickCursor {}
-                        }
-                        Label {
-                            id: feedback
-                            Layout.fillWidth: true
-                            color: theme.accent
-                            visible: text.length > 0
-                            wrapMode: Text.Wrap
+                        onPreviewRequested: page => notebook.startPreview(page)
+                        onNoticeRequested: kind => notebook.noticeRequested(kind)
+                        onReplayWarning: {
+                            settingsDialog.replayWarning = true
+                            settingsPage.contentItem.contentY = 0
                         }
                     }
 
