@@ -49,9 +49,13 @@ Column {
         width: 76
         height: width
         transformOrigin: Item.Top
-        // Three swings at a constant period, with the amplitude tapering to rest.
         property real progress: 0
-        readonly property real swing: 9 * (1 - progress) ** 2 * Math.sin(6 * Math.PI * progress)
+        // Start at zero velocity and join the pendulum at normal speed by the first peak.
+        readonly property real swing: {
+            const t = Math.min(1, progress * 12)
+            const phase = progress * t * (2 - t)
+            return 9 * (1 - progress) ** 2 * Math.sin(6 * Math.PI * phase)
+        }
         rotation: gate.motionEnabled ? swing : 0
 
         SequentialAnimation {
@@ -59,7 +63,7 @@ Column {
             paused: running && !gate.Window.window.active
             loops: Animation.Infinite
             NumberAnimation { target: suspension; property: "progress"; from: 0; to: 1; duration: 3720 }
-            PauseAnimation { duration: 2600 }
+            PauseAnimation { duration: 1100 }
         }
 
         Item {
