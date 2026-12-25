@@ -2952,11 +2952,32 @@ bool Backend::copySentence(const QString &sentence) const
     return clipboard->text() == sentence;
 }
 
+bool Backend::isNewNotebookWord(const QString &word) const
+{
+    return m_writingSettings.contains(practiceKey(word.simplified()) + "newWord");
+}
+
+void Backend::markNotebookWordOpened(const QString &word)
+{
+    if (!isNewNotebookWord(word))
+        return;
+    m_writingSettings.remove(practiceKey(word.simplified()) + "newWord");
+    emit newNotebookWordsChanged();
+}
+
 bool Backend::saveSentence(const QString &word, const QString &partOfSpeech,
                            const QString &definition, const QString &sentence,
                            const QString &source)
 {
-    return writeSentence(word, partOfSpeech, definition, sentence, source, {});
+    // Only a first saved sentence adds a distinct headword to the Wordbook.
+    const auto previousSize = m_notebook.size();
+    if (!writeSentence(word, partOfSpeech, definition, sentence, source, {}))
+        return false;
+    if (m_notebook.size() > previousSize) {
+        m_writingSettings.setValue(practiceKey(word.simplified()) + "newWord", true);
+        emit newNotebookWordsChanged();
+    }
+    return true;
 }
 
 bool Backend::reviseSentence(const QString &word, const QString &partOfSpeech,

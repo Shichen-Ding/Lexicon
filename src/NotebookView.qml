@@ -62,6 +62,7 @@ Column {
         if (!matchingEntries.some(entry => entry.word === word))
             notebookSearch.clear()
         selectedWord = word
+        backend.markNotebookWordOpened(word)
         Qt.callLater(wordList.reveal.showItem)
     }
 
@@ -78,6 +79,7 @@ Column {
         rapidNavigation = repeatWindow.running
         repeatWindow.restart()
         selectedWord = listRows[next].word
+        backend.markNotebookWordOpened(selectedWord)
         Qt.callLater(wordList.reveal.showItem)
     }
 
@@ -1640,6 +1642,14 @@ Column {
                     ItemDelegate {
                         ClickCursor {}
                         id: wordItem
+                        property bool fresh: false
+                        function refreshBadge() { fresh = backend.isNewNotebookWord(text) }
+                        onTextChanged: refreshBadge()
+                        Connections {
+                            target: backend
+                            function onNewNotebookWordsChanged() { wordItem.refreshBadge() }
+                        }
+                        Accessible.name: fresh ? qsTr("%1, new").arg(text) : text
                         verticalPadding: 6
                         leftPadding: notebook.sortByRarity ? notebook.rarityNameInset : padding
                         visible: !notebook.sortByRarity || !notebook.foldedRarity[listRow.modelData.tier]
@@ -1667,15 +1677,27 @@ Column {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 3
 
-                                Label {
-                                    id: listHeadword
+                                RowLayout {
                                     width: parent.width
-                                    text: listRow.modelData.word
-                                    color: wordItem.headwordColor
-                                    font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
-                                    font.weight: wordItem.highlighted ? Font.Medium : Font.Normal
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
+                                    spacing: 5
+                                    Label {
+                                        id: listHeadword
+                                        Layout.fillWidth: true
+                                        text: listRow.modelData.word
+                                        color: wordItem.headwordColor
+                                        font.pixelSize: Typography.scaled(notebook.listWordSize, backend.fontSizePercent, Window.window)
+                                        font.weight: wordItem.highlighted ? Font.Medium : Font.Normal
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                    }
+                                    Label {
+                                        visible: wordItem.fresh
+                                        text: qsTr("NEW")
+                                        color: theme.accent
+                                        font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                                        font.weight: Font.Medium
+                                        Layout.minimumWidth: implicitWidth
+                                    }
                                 }
 
                                 Label {
@@ -1695,6 +1717,7 @@ Column {
                         onClicked: {
                             notebook.finishNavigation()
                             notebook.selectedWord = listRow.modelData.word
+                            backend.markNotebookWordOpened(notebook.selectedWord)
                             wordList.forceActiveFocus(Qt.MouseFocusReason)
                         }
                     }

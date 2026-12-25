@@ -433,6 +433,27 @@ private slots:
                                              "He manned the counter."), verb);
     }
 
+    void newWordBadgeTracksFirstRecordingAndExplicitOpening()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            QVERIFY(!backend.saveSentence("go over", "verb", "Review", ""));
+            QVERIFY(!backend.isNewNotebookWord("go over"));
+            QVERIFY(backend.saveSentence("go over", "verb", "Review", "Go over the notes."));
+            QVERIFY(backend.isNewNotebookWord("Go over"));
+            QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
+        }
+        Backend reopened(dir.path());
+        QVERIFY(reopened.isNewNotebookWord("go over"));
+        reopened.markNotebookWordOpened("Go over");
+        QVERIFY(reopened.isNewNotebookWord("oak"));
+        QVERIFY(reopened.saveSentence("go over", "verb", "Review", "Go over the list."));
+        QVERIFY(reopened.saveSentence("go over", "verb", "Cross", "Go over the bridge."));
+        QVERIFY(!reopened.isNewNotebookWord("go over"));
+        QVERIFY(reopened.sentenceUsage().isEmpty());
+    }
+
     void wordbookActivityKeepsEarlierEditDates()
     {
         QTemporaryDir dir;
