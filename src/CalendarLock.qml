@@ -44,9 +44,24 @@ Column {
     }
 
     Item {
+        id: suspension
         anchors.horizontalCenter: parent.horizontalCenter
         width: 76
         height: width
+        transformOrigin: Item.Top
+        property real swing: 0
+        rotation: gate.motionEnabled ? swing : 0
+
+        // A small pendulum is fastest at the bottom and turns gently at either end.
+        SequentialAnimation {
+            running: gate.visible && gate.earned && gate.motionEnabled && !releaseLock.running
+            paused: running && !gate.Window.window.active
+            loops: Animation.Infinite
+            NumberAnimation { target: suspension; property: "swing"; to: 6; duration: 340; easing.type: Easing.OutSine }
+            NumberAnimation { target: suspension; property: "swing"; to: -6; duration: 680; easing.type: Easing.InOutSine }
+            NumberAnimation { target: suspension; property: "swing"; to: 0; duration: 340; easing.type: Easing.InSine }
+        }
+
         Item {
             id: padlock
             width: parent.width
@@ -75,12 +90,17 @@ Column {
         id: releaseLock
         ParallelAnimation {
             NumberAnimation { target: gate; property: "detailsOpacity"; to: 0; duration: 150 }
-            NumberAnimation { target: hinge; property: "angle"; to: 48; duration: 220; easing.type: Easing.OutBack }
+            NumberAnimation { target: hinge; property: "angle"; to: 54; duration: 200; easing.type: Easing.OutBack }
+            NumberAnimation { target: padlock; property: "y"; to: -8; duration: 200; easing.type: Easing.OutQuad }
+            SequentialAnimation {
+                NumberAnimation { target: padlock; property: "rotation"; to: -10; duration: 80; easing.type: Easing.OutQuad }
+                NumberAnimation { target: padlock; property: "rotation"; to: 5; duration: 120; easing.type: Easing.InOutSine }
+            }
         }
-        PauseAnimation { duration: 70 }
         ParallelAnimation {
             NumberAnimation { target: padlock; property: "y"; to: 190; duration: 380; easing.type: Easing.InQuad }
-            NumberAnimation { target: padlock; property: "rotation"; to: -14; duration: 380 }
+            NumberAnimation { target: padlock; property: "x"; to: 16; duration: 380 }
+            NumberAnimation { target: padlock; property: "rotation"; to: 38; duration: 380 }
             SequentialAnimation {
                 PauseAnimation { duration: 200 }
                 NumberAnimation { target: padlock; property: "opacity"; to: 0; duration: 180 }
