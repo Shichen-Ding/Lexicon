@@ -22,8 +22,8 @@ Column {
     function attribution(text) {
         return Object.prototype.hasOwnProperty.call(sentenceSources, text) ? sentenceSources[text] : ""
     }
-    property var wordsBySentence: null
-    property var linkTargets: null
+    property var sentenceIndex: null
+    property int linkRevision: -1
     property var highlightDefinition: null
     property var highlightSentence: null
     property bool expanded: true
@@ -45,7 +45,7 @@ Column {
 
     function linkedSentence(sentence) {
         const quoted = qsTr("“%1”").arg(sentence)
-        return linkedText(quoted, wordsBySentence?.[sentence] || [], "sentence")
+        return linkedText(quoted, sentenceIndex ? Array.from(backend.sentenceOwners(sentence)) : [], "sentence")
     }
 
     function linkedDefinition(definitionText) {
@@ -63,33 +63,19 @@ Column {
         const highlightText = kind === "sentence" ? highlightSentence : highlightDefinition
         const currentWord = word.toLowerCase()
         const renderText = highlightText || escapeText
-        if (!linkTargets?.longest)
+        if (linkRevision < 0)
             return renderText(text)
 
-        // Try the longest whole phrase first. The work depends on the displayed
-        // text, without compiling a regular expression containing the Wordbook.
-        const boundaries = []
-        text.replace(/\b/g, (_, index) => { boundaries.push(index); return "" })
         const linkedWords = new Set()
         let result = ""
         let offset = 0
-        for (let i = 0; i + 1 < boundaries.length; ++i) {
-            const start = boundaries[i]
-            let end = i + 1
-            while (end + 1 < boundaries.length && boundaries[end + 1] - start <= linkTargets.longest)
-                ++end
-            for (; end > i; --end) {
-                const label = text.slice(start, boundaries[end])
-                const target = linkTargets.words[label.toLowerCase()]
-                if (!target)
-                    continue
-                result += renderText(text.slice(offset, start))
-                linkedWords.add(target)
-                result += target.toLowerCase() === currentWord ? renderText(label) : wordLink(target, label, renderText)
-                offset = boundaries[end]
-                i = end - 1
-                break
-            }
+        for (const match of backend.wordLinkMatches(text)) {
+            const label = text.slice(match.start, match.end)
+            const target = match.target
+            result += renderText(text.slice(offset, match.start))
+            linkedWords.add(target)
+            result += target.toLowerCase() === currentWord ? renderText(label) : wordLink(target, label, renderText)
+            offset = match.end
         }
         result += renderText(text.slice(offset))
         const otherLinks = sharedWords
@@ -307,9 +293,9 @@ Column {
                             id: sentenceText
                             Layout.columnSpan: notes.editableAttribution ? 2 : 1
                             font.family: lexiconTextFamily
-                            text: notes.wordsBySentence ? notes.linkedSentence(savedSentence.modelData)
+                            text: notes.sentenceIndex ? notes.linkedSentence(savedSentence.modelData)
                                                         : qsTr("“%1”").arg(savedSentence.modelData)
-                            textFormat: notes.wordsBySentence ? Text.StyledText : Text.PlainText
+                            textFormat: notes.sentenceIndex ? Text.StyledText : Text.PlainText
                             linkColor: theme.accent
                             onLinkActivated: (link) => notes.wordLinkActivated(decodeURIComponent(link))
 
@@ -720,8 +706,7 @@ Column {
                             if (manual)
                                 return
                             const text = sentence.text.trim()
-                            const indexByText = notes.sentenceEditors.wordsBySentence
-                            const known = text && (!indexByText || indexByText[text])
+                            const known = text && backend.sentenceOwners(text).length
                             const name = editor.original ? notes.attribution(editor.original)
                                 : (known && backend.savedSentenceSource(text)) || picker.lastSource
                             const index = picker.names.indexOf(name)

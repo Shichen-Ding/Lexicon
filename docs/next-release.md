@@ -1,4 +1,4 @@
-- **Performance** Lexicon loads Wordmap only when opened, uses less memory for offline pronunciation, and reuses unchanged Wordbook entries when editing sentence sources.
+- **Performance** Large Wordbooks use less memory for sentence links and offline pronunciation. Lexicon loads Wordmap only when opened and reuses unchanged entries when editing sources.
 - **Sentence timeline** In Developer settings, search by date or text to recover missing sources. Older sentences show word-level clues from local records and backups.
 - **Sentence sources** New sentences start with your last source. Click the book icon to update matching sentences, reselect the checked source to close the picker, or use the pencil to rename a source everywhere. Changing a source keeps the word in place in Recently.
 - **Dashboard** See your vocabulary, saved sentences, Gold words and total active days together in the sidebar’s new Dashboard.

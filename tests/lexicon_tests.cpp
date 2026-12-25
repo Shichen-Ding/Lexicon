@@ -1034,6 +1034,33 @@ private slots:
         QCOMPARE(storage.readAll(), QByteArray("broken"));
     }
 
+    void wordLinkIndexFollowsVocabularyChanges()
+    {
+        QTemporaryDir dir;
+        QSettings cache(dir.filePath("notebook-links.ini"), QSettings::IniFormat);
+        cache.setValue("forms/see", QStringList{"saw"});
+        cache.sync();
+        Backend backend(dir.path());
+        const QString example = QStringLiteral("🔎 SAW a seesaw.");
+        QVERIFY(backend.wordLinkMatches(example).isEmpty());
+        QVERIFY(backend.saveSentence("see", "verb", "Look", example));
+        const auto matches = backend.wordLinkMatches(example);
+        QCOMPARE(matches.size(), 1);
+        const auto span = matches.first().toMap();
+        QCOMPARE(span.value("start").toInt(), 3);
+        QCOMPARE(span.value("end").toInt(), 6);
+        QCOMPARE(span.value("target").toString(), "see");
+        QVERIFY(backend.saveSentence("saw", "noun", "Tool", example));
+        QCOMPARE(backend.wordLinkMatches(example).first().toMap().value("target").toString(), "saw");
+        QCOMPARE(backend.sentenceOwners(example).size(), 2);
+        QVERIFY(backend.deleteNotebookWord("saw"));
+        QCOMPARE(backend.sentenceOwners(example), QStringList{"see"});
+        QCOMPARE(backend.wordLinkMatches(example).first().toMap().value("target").toString(), "see");
+        QVERIFY(backend.deleteNotebookWord("see"));
+        QVERIFY(backend.wordLinkMatches(example).isEmpty());
+        QVERIFY(backend.sentenceOwners(example).isEmpty());
+    }
+
     void wordbookSentenceLinks()
     {
         QTemporaryDir dir;
@@ -1073,8 +1100,8 @@ private slots:
                 definition: "Test"
                 definitionContent: Text {}
                 sentenceEditors: QtObject { property var activeAddition }
-                wordsBySentence: testBook.wordsBySentence
-                linkTargets: testBook.linkTargets
+                sentenceIndex: testBook.sentenceIndex
+                linkRevision: testBook.linkRevision
                 readonly property string result: linkedSentence(sampleText)
             }
         )", QUrl("qrc:/LinkTest.qml"));

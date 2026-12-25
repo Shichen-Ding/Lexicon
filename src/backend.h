@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QCache>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLockFile>
@@ -179,6 +180,9 @@ public:
     Q_INVOKABLE void enableAutomaticWordForms();
     Q_INVOKABLE void retryWordForms();
     Q_INVOKABLE QStringList savedWordForms(const QString &word) const;
+    Q_INVOKABLE QVariantList wordLinkMatches(const QString &text) const;
+    Q_INVOKABLE QList<int> notebookSentenceCounts() const;
+    Q_INVOKABLE QStringList sentenceOwners(const QString &sentence) const;
     QVariantMap sidebarPreferences() const { return m_sidebarPreferences; }
     void setSidebarPreferences(const QVariantMap &preferences);
     QString definitionClarity() const { return m_definitionClarity; }
@@ -481,6 +485,12 @@ private:
     QString frequencyKey(const QString &term) const;
     QSettings m_savedFrequencies;
     mutable QSettings m_savedLinks;
+    mutable QHash<QString, QString> m_linkTargets;
+    mutable qsizetype m_longestLink = 0;
+    mutable QHash<QString, QStringList> m_sentenceOwners;
+    mutable QList<int> m_sentenceCounts;
+    void ensureSentenceIndex() const;
+    void buildLinkTargets() const;
     QSettings m_writingSettings;
     QSettings m_dictionarySettings;
     QSettings m_appearanceSettings;

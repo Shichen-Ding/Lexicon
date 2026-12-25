@@ -1563,6 +1563,104 @@ QStringList Backend::savedWordForms(const QString &word) const
     return m_savedLinks.value("forms/" + word.toLower()).toStringList();
 }
 
+// Keep shared strings in the backend. QML needs only the counts for the
+// list and the links for the text actually being displayed.
+void Backend::ensureSentenceIndex() const
+{
+    if (!m_sentenceCounts.isEmpty())
+        return;
+    m_sentenceCounts.reserve(m_notebook.size());
+    for (const auto &value : m_notebook) {
+        const auto entry = value.toMap();
+        const auto word = entry.value("word").toString();
+        int count = 0;
+        const auto senses = entry.value("senses").toList();
+        for (const auto &sense : senses) {
+            const auto sentences = sense.toMap().value("sentences").toStringList();
+            count += sentences.size();
+            for (const auto &sentence : sentences) {
+                auto &owners = m_sentenceOwners[sentence];
+                if (owners.isEmpty() || owners.last() != word)
+                    owners.append(word);
+            }
+        }
+        m_sentenceCounts.append(count);
+    }
+}
+
+QList<int> Backend::notebookSentenceCounts() const
+{
+    ensureSentenceIndex();
+    return m_sentenceCounts;
+}
+
+QStringList Backend::sentenceOwners(const QString &sentence) const
+{
+    ensureSentenceIndex();
+    return m_sentenceOwners.value(sentence);
+}
+
+void Backend::buildLinkTargets() const
+{
+    m_longestLink = 0;
+    // Exact headwords take precedence over inflections.
+    for (const auto &entry : m_notebook) {
+        const auto word = entry.toMap().value("word").toString();
+        const auto key = word.toLower();
+        m_linkTargets.insert(key, word);
+        m_longestLink = qMax(m_longestLink, key.size());
+    }
+    for (const auto &entry : m_notebook) {
+        const auto word = entry.toMap().value("word").toString();
+        const auto forms = savedWordForms(word);
+        for (const auto &form : forms) {
+            const auto key = form.toLower();
+            if (key.isEmpty())
+                continue;
+            auto it = m_linkTargets.find(key);
+            if (it == m_linkTargets.end()) {
+                m_linkTargets.insert(key, word);
+                m_longestLink = qMax(m_longestLink, key.size());
+            } else if (*it != word && it->toLower() != key) {
+                it->clear(); // Ambiguous form, shared by several headwords.
+            }
+        }
+    }
+}
+
+QVariantList Backend::wordLinkMatches(const QString &text) const
+{
+    if (m_linkTargets.isEmpty())
+        buildLinkTargets();
+    QVariantList matches;
+    if (m_linkTargets.isEmpty())
+        return matches;
+
+    // Match the longest whole phrase at each boundary. Both Qt and QML
+    // index strings in UTF-16 units, including around supplementary characters.
+    static const QRegularExpression boundary(QStringLiteral(R"(\b)"));
+    QList<qsizetype> edges;
+    auto positions = boundary.globalMatch(text);
+    while (positions.hasNext())
+        edges.append(positions.next().capturedStart());
+    for (qsizetype i = 0; i + 1 < edges.size(); ++i) {
+        const auto start = edges.at(i);
+        auto j = i + 1;
+        while (j + 1 < edges.size() && edges.at(j + 1) - start <= m_longestLink)
+            ++j;
+        for (; j > i; --j) {
+            const auto end = edges.at(j);
+            const auto target = m_linkTargets.value(text.mid(start, end - start).toLower());
+            if (target.isEmpty())
+                continue;
+            matches.append(QVariantMap{{"start", start}, {"end", end}, {"target", target}});
+            i = j - 1;
+            break;
+        }
+    }
+    return matches;
+}
+
 void Backend::enableAutomaticWordForms()
 {
     connect(this, &Backend::notebookChanged, this, &Backend::queueWordForms,
@@ -1607,6 +1705,7 @@ void Backend::scanNextWordForm()
             if (notebookWordIndex(m_notebook, word) >= 0)
                 ++failures;
         }
+        m_linkTargets.clear();
         emit wordFormsScanFinished(failures);
         return;
     }
@@ -3810,6 +3909,12 @@ void Backend::setSavedRecords(const QVariantList &records)
                     sentencesChanged = oldSenses.at(j).toMap().value("sentences").toStringList()
                         != newSenses.at(j).toMap().value("sentences").toStringList();
             }
+        }
+        if (changed.isEmpty())
+            m_linkTargets.clear();
+        if (changed.isEmpty() || sentencesChanged) {
+            m_sentenceOwners.clear();
+            m_sentenceCounts.clear();
         }
         m_notebook = notebook;
         m_activityCounts.clear();

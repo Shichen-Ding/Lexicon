@@ -19,7 +19,7 @@ Column {
     property color line: "#2a2a33"
     property color accent: theme.accent
 
-    property var linkTargets: null
+    property int linkRevision: -1
     signal lookupRequested(string word)
     signal wordLinkActivated(string word)
 
@@ -239,7 +239,7 @@ Column {
                             .replace(/\s+(?:\\r\\n|[\\/]n)\s+|\s*[\r\n]+\s*/g, " ")
                             .replace(/(\bpast )particle(?= of\b)/gi, "$1participle")
 
-                        linkTargets: root.linkTargets
+                        linkRevision: root.linkRevision
                         width: parent.width - (definitionNumber.visible ? 36 : 0)
                         word: root.word
                         addBesideDefinition: true

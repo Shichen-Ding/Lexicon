@@ -131,69 +131,28 @@ Column {
     readonly property bool searchAnyField: searchWords || searchDefinitions || searchSentences || searchTags
 
     property var savedEntries: []
-    property var savedWords: []
     property bool goldOnly: false
     readonly property int goldThreshold: 5
 
-    // One pass over the senses. Null prototypes also allow words such as "constructor".
-    property var sentenceIndex: ({ counts: {}, owners: {}, total: 0, gold: 0 })
+    property var sentenceIndex: ({ counts: {}, total: 0, gold: 0 })
     function indexSentences(entries) {
         const counts = Object.create(null)
-        const owners = Object.create(null)
+        const sizes = backend.notebookSentenceCounts()
         let total = 0
         let gold = 0
-        for (const entry of entries) {
-            let count = 0
-            for (const sense of entry.senses || []) {
-                for (const sentence of sense.sentences || []) {
-                    ++count
-                    const words = owners[sentence]
-                    if (!words)
-                        owners[sentence] = [entry.word]
-                    else if (words[words.length - 1] !== entry.word)
-                        words.push(entry.word)
-                }
-            }
-            counts[entry.word] = count
+        for (let i = 0; i < entries.length; ++i) {
+            const count = sizes[i]
+            counts[entries[i].word] = count
             total += count
             if (count >= goldThreshold)
                 ++gold
         }
-        return { counts, owners, total, gold }
+        return { counts, total, gold }
     }
     readonly property var sentenceCounts: sentenceIndex.counts
-    readonly property var wordsBySentence: sentenceIndex.owners
     readonly property int goldCount: sentenceIndex.gold
-    property int wordFormsRevision: 0
+    property int linkRevision: 0
     property int wordFormsFailures: 0
-
-    readonly property var linkTargets: {
-        wordFormsRevision
-        // Exact headwords win. Inflections shared by several words are ambiguous.
-        const targets = Object.create(null)
-        let longest = 0
-        for (const word of savedWords) {
-            const key = word.toLowerCase()
-            if (targets[key] === undefined)
-                targets[key] = word
-            longest = Math.max(longest, key.length)
-        }
-        for (const word of savedWords) {
-            for (const form of backend.savedWordForms(word)) {
-                const key = form.toLowerCase()
-                if (!key)
-                    continue
-                const existing = targets[key]
-                if (existing === undefined) {
-                    targets[key] = word
-                    longest = Math.max(longest, key.length)
-                } else if (existing && existing !== word && existing.toLowerCase() !== key) {
-                    targets[key] = null
-                }
-            }
-        }
-        return { words: targets, longest: longest }
-    }
 
     readonly property string query: notebookSearch.text.trim()
     readonly property var searchPattern: query.length
@@ -379,11 +338,8 @@ Column {
             sentenceIndex = indexSentences(entries)
         savedEntries = entries
         if (!indices.length) {
-            const words = entries.map(entry => entry.word).sort()
-            if (words.length !== savedWords.length || words.some((word, i) => savedWords[i] !== word)) {
-                savedWords = words
-                queueFrequencies()
-            }
+            ++linkRevision
+            queueFrequencies()
         }
     }
 
@@ -396,7 +352,7 @@ Column {
             notebook.refreshEntries(indices, sentencesChanged)
         }
         function onWordFormsScanFinished(failures) {
-            notebook.wordFormsRevision++
+            notebook.linkRevision++
             notebook.wordFormsFailures = failures
         }
 
@@ -1978,8 +1934,8 @@ Column {
                 sentenceEditors: notebook.sentenceEditors
                 previewOnly: notebook.rapidNavigation
                 entry: notebook.entry ?? null
-                wordsBySentence: notebook.wordsBySentence
-                linkTargets: notebook.linkTargets
+                sentenceIndex: notebook.sentenceIndex
+                linkRevision: notebook.linkRevision
                 highlightDefinition: notebook.searchPattern && notebook.searchDefinitions ? notebook.highlightedText : null
                 highlightSentence: notebook.searchPattern && notebook.searchSentences ? notebook.highlightedText : null
                 deleteColor: notebook.deleteColor
