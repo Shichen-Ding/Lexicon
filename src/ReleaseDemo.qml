@@ -61,23 +61,50 @@ Pane {
     Component {
         id: goals
         ColumnLayout {
-            PracticeStatus { id: goalsStatus }
-            Label {
+            Pane {
+                id: exercise
+                readonly property bool unlocked: count.value === count.to
                 Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: count.value < goalsStatus.sentenceGoal
-                    ? qsTr("Sentence Writing · %1/%2").arg(count.value).arg(goalsStatus.sentenceGoal)
-                    : count.value < count.to
-                    ? qsTr("Meaning Match · %1/%2").arg(count.value - goalsStatus.sentenceGoal).arg(goalsStatus.matchWords)
-                    : qsTr("Both exercises unlocked")
-                wrapMode: Text.Wrap
+                padding: 12
+                Accessible.role: Accessible.StaticText
+                Accessible.name: unlocked ? qsTr("Sample exercise unlocked")
+                    : qsTr("Sample exercise locked, %1 of 3 words").arg(count.value)
+                background: Rectangle {
+                    radius: Window.window.searchRadius
+                    color: Window.window.surfaceColor
+                    border.color: exercise.unlocked ? theme.accent : "transparent"
+                    Behavior on border.color {
+                        enabled: demo.motionEnabled
+                        ColorAnimation { duration: 160 }
+                    }
+                }
+                contentItem: RowLayout {
+                    spacing: 12
+                    ControlsImpl.IconImage {
+                        source: exercise.unlocked ? "qrc:/icons/practice.svg" : "qrc:/icons/lock.svg"
+                        sourceSize: Qt.size(22, 22)
+                        color: exercise.unlocked ? theme.accent : Window.window.textSecondary
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: exercise.unlocked ? qsTr("Sample exercise") : qsTr("Record 3 words")
+                        color: exercise.unlocked ? Window.window.textPrimary : Window.window.textSecondary
+                        wrapMode: Text.Wrap
+                    }
+                    Label {
+                        objectName: "sampleExerciseProgress"
+                        text: exercise.unlocked ? qsTr("NEW") : count.value + "/" + count.to
+                        color: exercise.unlocked ? theme.accent : Window.window.textSecondary
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                    }
+                }
             }
             Slider {
                 id: count
+                objectName: "sampleExerciseWords"
                 Layout.fillWidth: true
                 Accessible.name: qsTr("Simulated words")
-                value: 3
-                to: goalsStatus.matchGoal
+                to: 3
                 stepSize: 1
                 snapMode: Slider.SnapAlways
             }
