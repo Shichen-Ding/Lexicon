@@ -143,7 +143,7 @@ Column {
                             wrapMode: Text.Wrap
                         }
                         PartOfSpeech {
-                            visible: game.submitted
+                            objectName: "choicePartOfSpeech"
                             Layout.alignment: Qt.AlignBaseline
                             Layout.maximumWidth: parent.width * 0.45
                             text: card.modelData.groups[0].label

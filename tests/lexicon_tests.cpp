@@ -1783,6 +1783,12 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         const auto click = [&](int index, int x) {
             QTest::mouseClick(window, Qt::LeftButton, {}, card(index)->mapToScene(QPointF(x, 21)).toPoint());
         };
+        for (int i = 0; i < 4; ++i) {
+            auto *pos = card(i)->findChild<QQuickItem *>("choicePartOfSpeech");
+            QVERIFY(pos && pos->isVisible() && pos->width() > 0);
+            QCOMPARE(pos->property("text").toString(), QString("noun"));
+            QVERIFY(!card(i)->findChild<QQuickItem *>("matchDefinition"));
+        }
         QQuickItem *bulb = nullptr;
         for (auto *item : card(correct)->childItems())
             if (item->property("glyph").toString() == "lightbulb")
