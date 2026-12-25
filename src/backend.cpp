@@ -296,6 +296,14 @@ qsizetype notebookWordIndex(const QVariantList &entries, const QString &word)
     }
     return -1;
 }
+qsizetype notebookWordIndex(const QList<NotebookRow> &entries, const QString &word)
+{
+    for (qsizetype i = 0; i < entries.size(); ++i)
+        if (entries.at(i).word.compare(word, Qt::CaseInsensitive) == 0)
+            return i;
+    return -1;
+}
+
 QString originalSenseDefinition(const QVariantMap &sense)
 {
     return sense.value("originalDefinition", sense.value("definition")).toString();
@@ -493,6 +501,9 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
         }
     }
     connect(this, &Backend::resultChanged, this, &Backend::dictionarySensesChanged);
+    m_editExpiry.setSingleShot(true);
+    m_editExpiry.setInterval(3000);
+    connect(&m_editExpiry, &QTimer::timeout, this, [this] { m_editRecords = {}; });
     initGitHubSync();
     m_backupTimer.setSingleShot(true);
     m_backupTimer.setInterval(15000);
@@ -1336,9 +1347,8 @@ QStringList Backend::savedContextSuggestions(const QString &query) const
 {
     QStringList matches;
     for (const auto &value : m_savedRecords) {
-        const auto entry = value.toMap();
-        const auto word = entry.value("word").toString();
-        if (word.startsWith(query, Qt::CaseInsensitive) && !contextDefinitionFor(entry).isEmpty()) {
+        const auto &word = value.word;
+        if (word.startsWith(query, Qt::CaseInsensitive) && !contextDefinitionFor(value.toMap()).isEmpty()) {
             matches.append(word);
             if (matches.size() == 8)
                 break;
@@ -1588,6 +1598,128 @@ void Backend::ensureSentenceIndex() const
     }
 }
 
+QStringList Backend::notebookWords() const
+{
+    QStringList words;
+    words.reserve(m_notebook.size());
+    for (const auto &entry : m_notebook)
+        words.append(entry.word);
+    return words;
+}
+
+QVariantMap Backend::notebookEntry(int index) const
+{
+    return index >= 0 && index < m_notebook.size() ? m_notebook.at(index).toMap() : QVariantMap{};
+}
+
+QStringList Backend::notebookDates() const
+{
+    QStringList dates;
+    dates.reserve(m_notebook.size());
+    for (const auto &entry : m_notebook)
+        dates.append(entry.toMap().value("created").toString());
+    return dates;
+}
+
+QStringList Backend::notebookMatches(const QString &query, bool definitions, bool sentences, bool families)
+{
+    // Decode once per search session. Do not rebuild every sense and
+    // attribution for each keystroke or keep an expanded copy while idle.
+    if (query.isEmpty() || !(definitions || sentences || families)) {
+        m_searchText = {};
+        return {};
+    }
+    if (m_searchText.isEmpty()) {
+        // Same paragraph normalization as Typography.definitionText.
+        static const QRegularExpression breaks(QStringLiteral(R"([ \t]*\r?\n(?:[ \t]+\r?\n)+[ \t]+)"));
+        m_searchText.reserve(m_notebook.size());
+        for (const auto &row : m_notebook) {
+            const auto entry = row.toMap();
+            auto &text = m_searchText.emplaceBack();
+            text.families = entry.value("families").toStringList();
+            const auto senses = entry.value("senses").toList();
+            for (const auto &value : senses) {
+                const auto sense = value.toMap();
+                auto definition = sense.value("definition").toString();
+                if (definition.contains('\n'))
+                    definition.replace(breaks, " ");
+                text.definitions.append(definition);
+                text.sentences.append(sense.value("sentences").toStringList());
+            }
+        }
+    }
+
+    const auto first = [&query](const QStringList &values) {
+        for (const auto &text : values)
+            if (text.contains(query, Qt::CaseInsensitive))
+                return text;
+        return QString{};
+    };
+    QStringList matches;
+    matches.reserve(m_searchText.size());
+    for (const auto &row : std::as_const(m_searchText)) {
+        QString match;
+        if (definitions) match = first(row.definitions);
+        if (match.isEmpty() && sentences) match = first(row.sentences);
+        if (match.isEmpty() && families) match = first(row.families);
+        matches.append(match);
+    }
+    return matches;
+}
+
+QList<int> Backend::notebookNameOrder() const
+{
+    // Source changes can move a word between groups, but the spelling
+    // order within each group stays the same.
+    if (!m_nameOrder.isEmpty())
+        return m_nameOrder;
+    QStringList keys;
+    const QLocale locale;
+    keys.reserve(m_notebook.size());
+    m_nameOrder.reserve(m_notebook.size());
+    for (const auto &row : m_notebook) {
+        m_nameOrder.append(keys.size());
+        keys.append(locale.toLower(row.word));
+    }
+    std::stable_sort(m_nameOrder.begin(), m_nameOrder.end(), [&](int a, int b) {
+        const auto order = keys.at(a).localeAwareCompare(keys.at(b));
+        return order ? order < 0 : m_notebook.at(a).word.localeAwareCompare(m_notebook.at(b).word) < 0;
+    });
+    return m_nameOrder;
+}
+
+QStringList Backend::notebookSources() const
+{
+    // Only the primary source belongs in the list. Keep full senses out of
+    // the QML sort path, including when many words share the same sentence.
+    QStringList names;
+    names.reserve(m_notebook.size());
+    const auto locale = QLocale();
+    const auto precedes = [&locale](const QString &a, const QString &b) {
+        const auto order = locale.toLower(a).localeAwareCompare(locale.toLower(b));
+        return order < 0 || (order == 0 && a.localeAwareCompare(b) < 0);
+    };
+    for (const auto &entry : m_notebook) {
+        const auto senses = entry.toMap().value("senses").toList();
+        QHash<QString, int> counts;
+        int highest = 0;
+        QString best;
+        for (const auto &sense : senses) {
+            const auto sources = sense.toMap().value("sentenceSources").toMap();
+            for (const auto &value : sources) {
+                const auto name = value.toString();
+                const int count = ++counts[name];
+                if (count > highest || (count == highest && precedes(name, best))) {
+                    best = name;
+                    highest = count;
+                }
+            }
+        }
+        names.append(best);
+    }
+    return names;
+}
+
 QList<int> Backend::notebookSentenceCounts() const
 {
     ensureSentenceIndex();
@@ -1605,13 +1737,13 @@ void Backend::buildLinkTargets() const
     m_longestLink = 0;
     // Exact headwords take precedence over inflections.
     for (const auto &entry : m_notebook) {
-        const auto word = entry.toMap().value("word").toString();
+        const auto word = entry.word;
         const auto key = word.toLower();
         m_linkTargets.insert(key, word);
         m_longestLink = qMax(m_longestLink, key.size());
     }
     for (const auto &entry : m_notebook) {
-        const auto word = entry.toMap().value("word").toString();
+        const auto word = entry.word;
         const auto forms = savedWordForms(word);
         for (const auto &form : forms) {
             const auto key = form.toLower();
@@ -1679,7 +1811,7 @@ void Backend::retryWordForms()
 void Backend::queueWordForms()
 {
     for (const auto &value : m_notebook) {
-        const auto word = value.toMap().value("word").toString().toLower();
+        const auto word = value.word.toLower();
         if (word.isEmpty() || m_queuedWordForms.contains(word)
             || m_savedLinks.contains("forms/" + word))
             continue;
@@ -1883,7 +2015,7 @@ QString Backend::nextPracticeWord(const QStringList &skip) const
         const auto last = m_writingSettings.value("sentenceWord").toString();
         const auto index = notebookWordIndex(m_notebook, last);
         if (index >= 0)
-            return m_notebook.at(index).toMap().value("word").toString();
+            return m_notebook.at(index).word;
     }
     const auto now = QDateTime::currentMSecsSinceEpoch();
     const QSet<QString> excluded(skip.begin(), skip.end());
@@ -1891,7 +2023,7 @@ QString Backend::nextPracticeWord(const QStringList &skip) const
     qint64 earliest = std::numeric_limits<qint64>::max();
     int ties = 0;
     for (const auto &item : m_notebook) {
-        const auto word = item.toMap().value("word").toString();
+        const auto word = item.word;
         if (excluded.contains(word))
             continue;
         // Overdue reviews first, then unseen words, then the earliest upcoming review.
@@ -2890,7 +3022,7 @@ void Backend::refineWriting(const QString &draft, const QString &endpoint,
 
     QJsonArray vocabulary;
     for (const auto &value : m_notebook) {
-        const auto word = value.toMap().value("word").toString();
+        const auto word = value.word;
         if (!word.isEmpty())
             vocabulary.append(word);
     }
@@ -3174,7 +3306,8 @@ void Backend::markNotebookWordOpened(const QString &word)
 }
 
 namespace {
-QString matchingSource(const QVariantList &entries, const QString &sentence)
+template<typename Rows>
+QString matchingSource(const Rows &entries, const QString &sentence)
 {
     for (const auto &entry : entries) {
         for (const auto &sense : entry.toMap().value("senses").toList()) {
@@ -3630,6 +3763,7 @@ QString Backend::restoreNotebook(const QUrl &source, const QString &expectedRevi
     lock.unlock();
     sync.unlock();
     m_savedFrame.clear();
+    m_editRecords = {};
     setSavedRecords(records);
     setBackupWarning({});
     return {};
@@ -3866,15 +4000,19 @@ bool Backend::rememberContextDefinition(const QString &word, const QString &defi
     });
 }
 
-void Backend::setSavedRecords(const QVariantList &records)
+void Backend::setSavedRecords(const QVariantList &records, const QVariantList &previous)
 {
-    if (m_savedRecords == records)
-        return;
-    m_savedRecords = records;
-
-    QVariantList notebook;
-    for (const auto &value : records) {
+    QList<NotebookRow> saved;
+    QList<NotebookRow> notebook;
+    saved.reserve(records.size());
+    notebook.reserve(records.size());
+    for (qsizetype i = 0; i < records.size(); ++i) {
+        const auto &value = records.at(i);
         auto entry = value.toMap();
+        if (i < previous.size() && i < m_savedRecords.size() && previous.at(i) == value)
+            saved.append(m_savedRecords.at(i));
+        else
+            saved.emplaceBack(entry);
         const auto senses = entry.value("senses").toList();
         QVariantList recorded;
         for (const auto &sense : senses) {
@@ -3882,12 +4020,15 @@ void Backend::setSavedRecords(const QVariantList &records)
                 recorded.append(sense);
         }
         if (recorded.size() == senses.size()) {
-            notebook.append(value);
+            notebook.append(saved.constLast());
         } else if (!recorded.isEmpty()) {
             entry["senses"] = recorded;
-            notebook.append(entry);
+            notebook.emplaceBack(entry);
         }
     }
+    if (m_savedRecords == saved)
+        return;
+    m_savedRecords = std::move(saved);
     if (m_notebook != notebook) {
         QVariantList changed;
         bool sentencesChanged = false;
@@ -3910,12 +4051,15 @@ void Backend::setSavedRecords(const QVariantList &records)
                         != newSenses.at(j).toMap().value("sentences").toStringList();
             }
         }
-        if (changed.isEmpty())
+        if (changed.isEmpty()) {
             m_linkTargets.clear();
+            m_nameOrder = {};
+        }
         if (changed.isEmpty() || sentencesChanged) {
             m_sentenceOwners.clear();
             m_sentenceCounts.clear();
         }
+        m_searchText = {};
         m_notebook = notebook;
         m_activityCounts.clear();
         if (!m_calendarUnlocked) checkCalendarStreak();
@@ -3941,8 +4085,8 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     auto frame = NotebookStore::readFrame(m_stateDirectory);
     if (frame.isEmpty())
         return false;
-    if (frame == m_savedFrame && validNotebook(m_savedRecords)) {
-        updated = m_savedRecords;
+    if (frame == m_savedFrame && !m_editRecords.isEmpty() && validNotebook(m_editRecords)) {
+        updated = m_editRecords;
     } else if (!loadRecords(NotebookStore::decode(frame), updated) || !validNotebook(updated)) {
         return false;
     }
@@ -3965,8 +4109,13 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     }
 
     lock.unlock();
+    // Publish the cache before notifying observers. Reuse only rows from
+    // the previous in-memory snapshot, never an unrelated writer's frame.
+    const auto prior = m_editRecords;
     m_savedFrame = frame;
-    setSavedRecords(updated);
+    m_editRecords = updated;
+    m_editExpiry.start();
+    setSavedRecords(updated, prior);
     return true;
 }
 

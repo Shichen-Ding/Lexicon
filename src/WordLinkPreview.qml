@@ -15,7 +15,8 @@ HoverTip {
         if (!link)
             return ""
         const word = decodeURIComponent(link).toLowerCase()
-        const entry = backend.notebook.find(item => item.word.toLowerCase() === word)
+        const index = backend.notebookHeadwords.findIndex(item => item.toLowerCase() === word)
+        const entry = backend.notebookEntry(index)
         const definition = entry?.senses?.[0]?.definition
         if (!definition)
             return ""

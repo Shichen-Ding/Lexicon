@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import QtQuick.Controls.impl as ControlsImpl
 import "Typography.js" as Typography
 
 ColumnLayout {
@@ -55,7 +56,7 @@ ColumnLayout {
         }
         ActionIcon {
             glyph: "clear"
-            ink: Window.window.textSecondary
+            ink: Window.window?.textSecondary ?? palette.placeholderText
             text: qsTr("Close")
             onClicked: tour.finished()
         }
@@ -76,8 +77,16 @@ ColumnLayout {
             height: Math.max(implicitHeight, scroll.availableHeight)
             spacing: 12
             Item { Layout.fillHeight: true }
+            ControlsImpl.IconImage {
+                objectName: "tourEmblem"
+                Layout.alignment: Qt.AlignHCenter
+                visible: !!demo.emblem
+                source: demo.emblem ? "qrc:/icons/" + demo.emblem + ".svg" : ""
+                sourceSize: Qt.size(52, 52)
+                color: theme.accent
+            }
             Label {
-                visible: demo.visible
+                visible: demo.visible || !!demo.emblem
                 Layout.fillWidth: true
                 text: tour.page.heading
                 textFormat: Text.PlainText
@@ -89,17 +98,20 @@ ColumnLayout {
             }
             Label {
                 Layout.fillWidth: true
-                text: demo.visible ? tour.page.body : tour.page.original ?? tour.page.body
+                text: demo.emblem === "bug" ? tour.page.body.replace(/^  - /gm, "- ")
+                    : demo.visible || demo.emblem ? tour.page.body : tour.page.original ?? tour.page.body
                 textFormat: Text.MarkdownText
-                color: Window.window.textPrimary
+                color: Window.window?.textPrimary ?? palette.windowText
                 font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-                horizontalAlignment: demo.visible ? Text.AlignHCenter : Text.AlignLeft
+                horizontalAlignment: demo.visible || demo.emblem === "dashboard"
+                    ? Text.AlignHCenter : Text.AlignLeft
                 wrapMode: Text.Wrap
             }
             ReleaseDemo {
                 id: demo
                 Layout.fillWidth: true
                 heading: tour.page.heading
+                body: tour.page.body
                 motionEnabled: tour.motionEnabled
             }
             Item { Layout.fillHeight: true }
@@ -121,7 +133,7 @@ ColumnLayout {
             visible: tour.pages.length > 1
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            color: Window.window.textSecondary
+            color: Window.window?.textSecondary ?? palette.placeholderText
             text: (tour.index + 1) + " / " + tour.pages.length
         }
         Item { visible: tour.pages.length === 1; Layout.fillWidth: true }

@@ -57,9 +57,14 @@ Column {
         onTriggered: notebook.rapidNavigation = false
     }
 
+    function isGoldWord(word) {
+        const position = savedEntries.findIndex(item => item.word === word)
+        return position >= 0 && sentenceCounts[position] >= goldThreshold
+    }
+
     function openWord(word) {
         finishNavigation()
-        if (goldOnly && !(sentenceCounts[word] >= goldThreshold))
+        if (goldOnly && !isGoldWord(word))
             goldOnly = false
         if (!matchingEntries.some(entry => entry.word === word))
             notebookSearch.clear()
@@ -130,24 +135,26 @@ Column {
     readonly property bool searchAllFields: searchWords && searchDefinitions && searchSentences && searchTags
     readonly property bool searchAnyField: searchWords || searchDefinitions || searchSentences || searchTags
 
+    // List rows carry only the headword and its position in the current snapshot.
     property var savedEntries: []
+    function fullEntry(row) {
+        return row ? backend.notebookEntry(row.position) : null
+    }
     property bool goldOnly: false
     readonly property int goldThreshold: 5
 
     property var sentenceIndex: ({ counts: {}, total: 0, gold: 0 })
     function indexSentences(entries) {
-        const counts = Object.create(null)
         const sizes = backend.notebookSentenceCounts()
         let total = 0
         let gold = 0
         for (let i = 0; i < entries.length; ++i) {
             const count = sizes[i]
-            counts[entries[i].word] = count
             total += count
             if (count >= goldThreshold)
                 ++gold
         }
-        return { counts, total, gold }
+        return { counts: sizes, total, gold }
     }
     readonly property var sentenceCounts: sentenceIndex.counts
     readonly property int goldCount: sentenceIndex.gold
@@ -158,28 +165,18 @@ Column {
     readonly property var searchPattern: query.length
         ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null
 
+    readonly property var textMatches: {
+        savedEntries
+        return backend.notebookMatches(query, searchDefinitions, searchSentences, searchTags)
+    }
+
     function matchingText(entry) {
         if (!searchPattern)
             return ""
-        const senses = entry.senses || []
-        if (searchDefinitions) {
-            for (const sense of senses) {
-                const definition = Typography.definitionText(sense.definition)
-                if (searchPattern.test(definition))
-                    return definition
-            }
-        }
-        if (searchSentences) {
-            for (const sense of senses) {
-                const sentence = (sense.sentences || []).find(text => searchPattern.test(text))
-                if (sentence)
-                    return sentence
-            }
-        }
+        const match = textMatches[entry.position]
+        if (match)
+            return match
         if (searchTags) {
-            const family = (entry.families || []).find(name => searchPattern.test(name))
-            if (family)
-                return family
             frequencyRevision
             const share = backend.wordFrequency(entry.word)
             if (share > 0 || Frequency.isPhrase(entry.word)) {
@@ -220,7 +217,7 @@ Column {
 
     readonly property var matchingEntries: {
         const candidates = goldOnly
-            ? savedEntries.filter(entry => sentenceCounts[entry.word] >= goldThreshold)
+            ? savedEntries.filter(entry => sentenceCounts[entry.position] >= goldThreshold)
             : savedEntries
         return searchPattern
             ? candidates.filter(entry => (searchWords && searchPattern.test(entry.word)) || matchingText(entry))
@@ -237,29 +234,24 @@ Column {
         return a.toLocaleLowerCase().localeCompare(b.toLocaleLowerCase()) || a.localeCompare(b)
     }
 
-    function primarySource(entry) {
-        const counts = new Map()
-        let best = ""
-        let highest = 0
-        for (const sense of entry.senses || []) {
-            if (!sense.sentenceSources)
-                continue
-            for (const name of Object.values(sense.sentenceSources)) {
-                const count = (counts.get(name) || 0) + 1
-                counts.set(name, count)
-                if (count > highest || (count === highest && compareNames(name, best) < 0)) {
-                    best = name
-                    highest = count
-                }
-            }
-        }
-        return best
+    readonly property var creationDates: {
+        savedEntries
+        return order.currentIndex === 1 ? backend.notebookDates() : []
+    }
+    readonly property var primarySources: {
+        savedEntries
+        return sortBySource ? backend.notebookSources() : []
     }
 
     function sourceRows(entries) {
+        const sources = primarySources
         const groups = new Map()
-        for (const entry of entries) {
-            const name = primarySource(entry)
+        const included = entries === savedEntries ? null : new Set(entries.map(row => row.position))
+        for (const position of backend.notebookNameOrder()) {
+            if (included && !included.has(position))
+                continue
+            const entry = savedEntries[position]
+            const name = sources[position]
             if (!groups.has(name))
                 groups.set(name, [])
             groups.get(name).push(entry)
@@ -269,9 +261,9 @@ Column {
         const rows = []
         for (const name of names) {
             const group = groups.get(name)
-            group.sort((a, b) => compareNames(a.word, b.word))
+            const groupKey = "source:" + name
             group.forEach((entry, index) => rows.push({
-                word: entry.word, sourceEntry: entry, groupKey: "source:" + name,
+                word: entry.word, sourceEntry: entry, groupKey: groupKey,
                 sourceName: name || qsTr("Unspecified"), groupCount: group.length, sectionStart: index === 0
             }))
         }
@@ -283,14 +275,16 @@ Column {
             return sourceRows(matchingEntries)
 
         const entries = matchingEntries.slice()
-        if (order.currentIndex === 1)
-            entries.sort((a, b) => (b.created || "").localeCompare(a.created || ""))
+        if (order.currentIndex === 1) {
+            const dates = creationDates
+            entries.sort((a, b) => dates[b.position].localeCompare(dates[a.position]))
+        }
 
         if (order.currentIndex === 2)
             entries.sort((a, b) => a.word.toLocaleLowerCase().localeCompare(b.word.toLocaleLowerCase()))
 
         if (order.currentIndex === 4)
-            entries.sort((a, b) => sentenceCounts[b.word] - sentenceCounts[a.word])
+            entries.sort((a, b) => sentenceCounts[b.position] - sentenceCounts[a.position])
 
         if (sortByRarity) {
             frequencyRevision
@@ -315,12 +309,11 @@ Column {
         return entries
     }
 
-    readonly property var entry: matchingEntries.find(item =>
+    readonly property var entry: fullEntry(matchingEntries.find(item =>
         item.word.toLowerCase() === selectedWord.toLowerCase())
         || matchingEntries.find(item => searchWords && query && item.word.toLowerCase() === query.toLowerCase())
         || (query && words.length ? matchingEntries.find(item => item.word === words[0].word)
-                                  : matchingEntries[0])
-        || null
+                                  : matchingEntries[0]))
 
     function queueFrequencies() {
         rarityLookup.nextIndex = 0
@@ -328,12 +321,12 @@ Column {
     }
 
     function refreshEntries(indices, sentencesChanged) {
-        const entries = indices.length ? savedEntries.slice() : Array.from(backend.notebook)
-        if (indices.length) {
-            const rows = backend.notebook
-            for (const index of indices)
-                entries[index] = rows[index]
-        }
+        const entries = indices.length ? savedEntries.slice()
+            : Array.from(backend.notebookWords(), (word, position) => ({ word, position }))
+        // Replace changed rows so the selected card rebinds even when its
+        // position and spelling have not changed.
+        for (const position of indices)
+            entries[position] = { word: entries[position].word, position }
         if (sentencesChanged)
             sentenceIndex = indexSentences(entries)
         savedEntries = entries
@@ -1261,7 +1254,7 @@ Column {
         nameFilters: [qsTr("JSON files (*.json)")]
         defaultSuffix: "json"
         onAccepted: {
-            const entries = notebook.savedEntries.map(entry => {
+            const entries = Array.from(backend.notebook, entry => {
                 const share = backend.wordFrequency(entry.word)
                 const tier = Frequency.tier(entry.word, share)
                 return Object.assign({}, entry, {
@@ -1397,6 +1390,7 @@ Column {
 
                     WordSearchField {
                         id: notebookSearch
+                        objectName: "wordbookSearch"
                         neutralBorder: true
                         filterOpen: searchFilters.visible
                         anchors.fill: parent
@@ -1577,8 +1571,7 @@ Column {
                 onToggleGold: {
                     const current = notebook.entry?.word
                     notebook.goldOnly = !notebook.goldOnly
-                    if (notebook.goldOnly && notebook.listRows.length
-                            && !(notebook.sentenceCounts[current] >= notebook.goldThreshold))
+                    if (notebook.goldOnly && notebook.listRows.length && !notebook.isGoldWord(current))
                         notebook.selectedWord = notebook.listRows[0].word
                 }
                 onStep: delta => notebook.stepWord(delta)
@@ -1745,7 +1738,7 @@ Column {
                             target: backend
                             function onNewNotebookWordsChanged() { wordItem.refreshBadge() }
                         }
-                        Accessible.name: fresh ? qsTr("%1, new").arg(text) : text
+                        Accessible.name: fresh ? qsTr("%1, new").arg(listRow.modelData.word) : listRow.modelData.word
                         verticalPadding: 6
                         leftPadding: notebook.grouped ? notebook.groupNameInset : padding
                         visible: !notebook.grouped || !notebook.foldedGroups[listRow.modelData.groupKey]
@@ -1759,8 +1752,10 @@ Column {
                                 : wordItem.highlighted ? Qt.alpha(theme.accent, 0.13)
                                 : wordItem.hovered ? Qt.alpha(theme.accent, 0.06) : "transparent"
                         }
-                        readonly property bool isGold: notebook.sentenceCounts[listRow.modelData.word]
-                            >= notebook.goldThreshold
+                        readonly property bool isGold: {
+                            const row = listRow.modelData.sourceEntry ?? listRow.modelData
+                            return notebook.sentenceCounts[row.position] >= notebook.goldThreshold
+                        }
                         readonly property color headwordColor: isGold
                             ? (highlighted ? "#f7d77b" : "#c7a14e")
                             : (highlighted ? "#ffffff" : "#b8b8c4")

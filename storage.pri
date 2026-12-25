@@ -1,4 +1,4 @@
-HEADERS += $$PWD/src/notebookbackup.h $$PWD/src/notebookstore.h
+HEADERS += $$PWD/src/notebookrow.h $$PWD/src/notebookbackup.h $$PWD/src/notebookstore.h
 SOURCES += $$PWD/src/sentencetimeline.cpp $$PWD/src/notebookbackup.cpp $$PWD/src/notebookstore.cpp
 
 LEXICON_STORAGE = $$(STORAGE_ROOT)

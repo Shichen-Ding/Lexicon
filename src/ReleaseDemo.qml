@@ -9,8 +9,14 @@ Pane {
     id: demo
     required property string heading
     required property bool motionEnabled
+    required property string body
+    readonly property string emblem: heading === "Dashboard" ? "dashboard"
+        : heading === "Bugs Squashed" ? "bug" : ""
+    readonly property var measurements: body.match(/\d+(?:\.\d+)? MiB/g) ?? []
     // Match the draft's Markdown headings. Other release notes remain readable as text.
     readonly property Component example: ({
+        "Performance Optimisation": measurements.length === 2 ? memory : null,
+        "Introducing Source": sourceExample,
         "Meaning Match": match,
         "Practice goals": goals,
         "Unlockables": locks,
@@ -37,6 +43,96 @@ Pane {
         Material.foreground: checked ? theme.accent : Window.window.textPrimary
         horizontalPadding: 8
         ClickCursor {}
+    }
+
+    Component {
+        id: memory
+        ColumnLayout {
+            objectName: "tourMemory"
+            spacing: 10
+            Repeater {
+                model: demo.measurements
+                ColumnLayout {
+                    required property int index
+                    required property string modelData
+                    Layout.fillWidth: true
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.fillWidth: true
+                            text: index === 0 ? qsTr("Before") : qsTr("Now")
+                            color: Window.window.textSecondary
+                            wrapMode: Text.Wrap
+                        }
+                        Label {
+                            text: modelData
+                            font.weight: Font.DemiBold
+                            color: index === 0 ? Window.window.textPrimary : theme.accent
+                        }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 7
+                        radius: height / 2
+                        color: Qt.alpha(Window.window.textPrimary, 0.08)
+                        Rectangle {
+                            width: parent.width * parseFloat(modelData)
+                                / Math.max(1, ...demo.measurements.map(value => parseFloat(value)))
+                            height: parent.height
+                            radius: parent.radius
+                            color: index === 0 ? Window.window.textSecondary : theme.accent
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: sourceExample
+        ColumnLayout {
+            spacing: 8
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("“Let’s go over the plan together.”")
+                color: Window.window.textPrimary
+                font.italic: true
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                ControlsImpl.IconImage {
+                    source: "qrc:/icons/open-book.svg"
+                    sourceSize: Qt.size(18, 18)
+                    color: theme.accent
+                }
+                Label {
+                    text: qsTr("Source")
+                    color: Window.window.textSecondary
+                    wrapMode: Text.Wrap
+                }
+                ComboBox {
+                    id: sourcePicker
+                    objectName: "tourSource"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    model: [qsTr("Study group"), qsTr("Podcast"), qsTr("Personal writing"), "-"]
+                    Accessible.name: qsTr("Sample sentence source")
+                    ClickCursor {}
+                }
+            }
+            Label {
+                objectName: "tourSourceResult"
+                Layout.fillWidth: true
+                text: sourcePicker.currentText === "-" ? qsTr("Next sentence · Unspecified")
+                    : qsTr("Next sentence · %1").arg(sourcePicker.currentText)
+                color: Window.window.textSecondary
+                wrapMode: Text.Wrap
+                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+            }
+        }
     }
 
     Component {

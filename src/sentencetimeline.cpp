@@ -92,7 +92,7 @@ void Backend::loadSentenceTimeline()
     m_loadingTimeline = true;
     const auto result = std::make_shared<Timeline>();
     auto *worker = QThread::create([result, entries = m_notebook, state = m_stateDirectory] {
-        buildTimeline(*result, entries, state);
+        buildTimeline(*result, expandNotebook(entries), state);
     });
     worker->setParent(this);
     connect(worker, &QThread::finished, this, [this, worker, result] {

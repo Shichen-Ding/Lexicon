@@ -1123,6 +1123,37 @@ private slots:
         QVERIFY(view->property("result").toString().endsWith(R"html( (<a href="extra">extra</a>))html"));
     }
 
+    void compactRowsPreserveRecordsAndSearch()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        const QString definition = "Two\n  \n   lines – café";
+        const QString sample = "A literal [word] and a 🔎.";
+        QVERIFY(backend.saveSentence("alpha", "noun", definition, sample, {}, "Notes"));
+        QVERIFY(backend.saveSentence("beta", "verb", "Other", "Different."));
+        QCOMPARE(backend.setWordFamily("alpha", "Motion", true), "Motion");
+        const auto index = backend.notebookWords().indexOf("alpha");
+        QVERIFY(index >= 0);
+        QVERIFY(backend.notebookEntry(-1).isEmpty());
+        QVERIFY(backend.notebookEntry(backend.notebookSize()).isEmpty());
+        QCOMPARE(backend.notebookMatches("two lines", true, false, false).at(index), "Two lines – café");
+        QCOMPARE(backend.notebookMatches("[WORD]", false, true, false).at(index), sample);
+        QCOMPARE(backend.notebookMatches("mot", false, false, true).at(index), "Motion");
+        QVERIFY(backend.notebookMatches("café", false, true, true).at(index).isEmpty());
+        QVERIFY(backend.notebookMatches("", true, true, true).isEmpty());
+        QCOMPARE(backend.notebookSources().at(index), "Notes");
+        QCOMPARE(backend.notebookDates().size(), backend.notebookSize());
+        QCOMPARE(backend.notebookNameOrder().first(), index);
+        QVERIFY(backend.reviseSentence("alpha", "noun", definition, sample, "Changed.", "Book"));
+        const auto moved = backend.notebookWords().indexOf("alpha");
+        QCOMPARE(backend.notebookMatches("changed", false, true, false).at(moved), "Changed.");
+        QCOMPARE(backend.notebookSources().at(moved), "Book");
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.notebook(), backend.notebook());
+        QCOMPARE(reopened.notebookEntry(moved), backend.notebookEntry(moved));
+        QCOMPARE(QJsonDocument::fromVariant(reopened.notebook()), NotebookStore::read(dir.path()));
+    }
+
     void wordbookGroupsBySentenceSource()
     {
         QTemporaryDir dir;
@@ -1160,6 +1191,17 @@ private slots:
         QCOMPARE(rows().property(1).property("sourceName").toString(), "Book");
         QCOMPARE(rows().property(2).property("sourceName").toString(), "Journal");
         QCOMPARE(rows().property(3).property("sourceName").toString(), "Unspecified");
+        auto *search = root->findChild<QQuickItem *>("wordbookSearch");
+        QVERIFY(search);
+        search->setProperty("text", "Letter");
+        QCOMPARE(rows().property("length").toInt(), 2);
+        QCOMPARE(rows().property(0).property("word").toString(), "alpha");
+        QCOMPARE(rows().property(1).property("word").toString(), "beta");
+        search->setProperty("text", "Two.");
+        QCOMPARE(rows().property("length").toInt(), 1);
+        QCOMPARE(rows().property(0).property("word").toString(), "zinc");
+        search->setProperty("text", "");
+        QCOMPARE(rows().property("length").toInt(), 4);
         QVERIFY(backend.saveSentence("zinc", "noun", "Metal", "Six.", {}, "Journal"));
         QCOMPARE(rows().property(2).property("word").toString(), "zinc");
         QCOMPARE(rows().property(2).property("sourceName").toString(), "Journal");
@@ -1260,6 +1302,69 @@ private slots:
         QCOMPARE(calendar->property("selectedDay").toString(), label);
         QTest::mouseMove(window, QPoint(1, 1));
         QTRY_VERIFY(!hovered());
+    }
+
+    void releaseTourSampleStaysLocal()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            ApplicationWindow {
+                width: 540
+                height: 420
+                property color textPrimary: "white"
+                property color textSecondary: "gray"
+                property color surfaceColor: "black"
+                ReleaseTour {
+                    objectName: "sampleTour"
+                    anchors.fill: parent
+                    title: "Preview"
+                    markdown: "- **Performance Optimisation** From 160 MiB to 135 MiB.\n- **Introducing Source** Sample.\n- **Dashboard** Overview.\n- **Bugs Squashed**\n  - Fix one.\n  - Fix two."
+                    motionEnabled: false
+                }
+            }
+        )", QUrl("qrc:/TourTest.qml"));
+        QScopedPointer<QObject> window(component.create());
+        QVERIFY2(window, qPrintable(component.errorString()));
+        auto *tour = window->findChild<QQuickItem *>("sampleTour");
+        QVERIFY(tour);
+        QCOMPARE(tour->property("pages").value<QJSValue>().property("length").toInt(), 4);
+        QVERIFY(tour->findChild<QQuickItem *>("tourMemory"));
+        const auto names = backend.sentenceSources();
+        const auto previous = backend.lastSentenceSource();
+        QVERIFY(QMetaObject::invokeMethod(tour, "advance"));
+        auto *picker = tour->findChild<QQuickItem *>("tourSource");
+        auto *result = tour->findChild<QQuickItem *>("tourSourceResult");
+        QVERIFY(picker && result);
+        picker->setProperty("currentIndex", 1);
+        QVERIFY(result->property("text").toString().contains("Podcast"));
+        picker->setProperty("currentIndex", 3);
+        QVERIFY(result->property("text").toString().contains("Unspecified"));
+        QCOMPARE(backend.lastSentenceSource(), previous);
+        QCOMPARE(backend.sentenceSources(), names);
+        QVERIFY(backend.notebook().isEmpty());
+        auto *icon = tour->findChild<QQuickItem *>("tourEmblem");
+        QVERIFY(icon);
+        window->setProperty("width", 340);
+        for (const auto *name : {"dashboard", "bug"}) {
+            QVERIFY(QMetaObject::invokeMethod(tour, "advance"));
+            QCOMPARE(icon->property("source").toUrl(), QUrl(QString("qrc:/icons/%1.svg").arg(name)));
+            QTRY_COMPARE(icon->property("status").toInt(), 1);
+        }
+        QSignalSpy done(tour, SIGNAL(finished()));
+        QVERIFY(QMetaObject::invokeMethod(tour, "advance"));
+        QCOMPARE(done.size(), 1);
+        QVERIFY(QMetaObject::invokeMethod(tour, "restart"));
+        QCOMPARE(tour->property("index").toInt(), 0);
     }
 
     void optionalPagesLoadOnlyOnDemand()

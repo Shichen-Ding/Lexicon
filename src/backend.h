@@ -1,5 +1,6 @@
 #pragma once
 
+#include "notebookrow.h"
 #include <QCache>
 #include <QHash>
 #include <QJsonArray>
@@ -64,6 +65,8 @@ class Backend : public QObject {
     Q_PROPERTY(int seenPracticeGoal READ seenPracticeGoal WRITE setSeenPracticeGoal NOTIFY seenPracticeGoalChanged)
     Q_PROPERTY(QStringList openedPracticeExercises READ openedPracticeExercises NOTIFY openedPracticeExercisesChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
+    Q_PROPERTY(int notebookSize READ notebookSize NOTIFY notebookChanged)
+    Q_PROPERTY(QStringList notebookHeadwords READ notebookWords NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
     Q_PROPERTY(bool installingUpdate READ installingUpdate NOTIFY updateCheckChanged)
     Q_PROPERTY(bool updatePending READ updatePending NOTIFY updateCheckChanged)
@@ -113,7 +116,8 @@ public:
     Q_INVOKABLE QString setShortcut(const QString &action, const QString &key);
     Q_INVOKABLE QString resetShortcuts();
     QStringList history() const { return m_history; }
-    QVariantList notebook() const { return m_notebook; }
+    QVariantList notebook() const { return expandNotebook(m_notebook); }
+    int notebookSize() const { return m_notebook.size(); }
     QVariantList dictionarySenses() const;
     QString savedContextDefinition() const;
     Q_INVOKABLE bool rememberContextDefinition(const QString &word, const QString &definition);
@@ -181,6 +185,12 @@ public:
     Q_INVOKABLE void retryWordForms();
     Q_INVOKABLE QStringList savedWordForms(const QString &word) const;
     Q_INVOKABLE QVariantList wordLinkMatches(const QString &text) const;
+    Q_INVOKABLE QStringList notebookWords() const;
+    Q_INVOKABLE QVariantMap notebookEntry(int index) const;
+    Q_INVOKABLE QStringList notebookSources() const;
+    Q_INVOKABLE QList<int> notebookNameOrder() const;
+    Q_INVOKABLE QStringList notebookDates() const;
+    Q_INVOKABLE QStringList notebookMatches(const QString &query, bool definitions, bool sentences, bool families);
     Q_INVOKABLE QList<int> notebookSentenceCounts() const;
     Q_INVOKABLE QStringList sentenceOwners(const QString &sentence) const;
     QVariantMap sidebarPreferences() const { return m_sidebarPreferences; }
@@ -366,7 +376,7 @@ private:
     void unlockCalendar();
     bool m_calendarUnlocked = false;
     bool m_calendarSeen = false;
-    void setSavedRecords(const QVariantList &records);
+    void setSavedRecords(const QVariantList &records, const QVariantList &previous = {});
     enum class Backup { Scheduled, BeforeChange };
     bool updateNotebook(const std::function<bool(QVariantList &)> &change, Backup backup = Backup::Scheduled);
     void snapshotNotebook();
@@ -472,14 +482,21 @@ private:
     QJsonObject m_historyState;
     QVariantMap m_shortcuts;
     QStringList m_phraseMatches;
-    QVariantList m_notebook;
+    QList<NotebookRow> m_notebook;
+    mutable QList<int> m_nameOrder;
+    struct SearchText {
+        QStringList definitions, sentences, families;
+    };
+    QList<SearchText> m_searchText;
     mutable QVariantMap m_activityCounts;
     bool m_loadingTimeline = false;
     QTimer m_backupTimer;
     QTimer m_backupDeadline;
     bool m_storageUpgraded = false;
     QString m_backupWarning;
-    QVariantList m_savedRecords;
+    QList<NotebookRow> m_savedRecords;
+    QVariantList m_editRecords;
+    QTimer m_editExpiry;
     QByteArray m_savedFrame;
 
     QString frequencyKey(const QString &term) const;

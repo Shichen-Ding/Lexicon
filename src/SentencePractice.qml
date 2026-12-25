@@ -22,7 +22,10 @@ Column {
     readonly property var latest: history[0] ?? null
     readonly property bool reviewed: !!latest && latest.sentence.trim() === draft.text.trim()
     readonly property bool canRecheck: reviewed && !!latest.clarification
-    readonly property var entry: backend.notebook.find(item => item.word === word)
+    readonly property var entry: {
+        const wordIndex = backend.notebookHeadwords.indexOf(word)
+        return wordIndex < 0 ? null : backend.notebookEntry(wordIndex)
+    }
     readonly property var examples: {
         const saved = new Set()
         for (const sense of entry?.senses ?? [])
@@ -349,7 +352,7 @@ Column {
                 glyph: "shuffle"
                 text: qsTr("Random word")
                 tooltipOnFocus: false
-                enabled: !practice.pending && backend.notebook.length > 1
+                enabled: !practice.pending && backend.notebookSize > 1
                 onClicked: practice.next()
             }
             ActionIcon {
@@ -389,14 +392,14 @@ Column {
             width: parent.width
             height: Math.min(180, contentHeight)
             clip: true
-            model: visible ? backend.notebook.filter(item =>
-                item.word.toLowerCase().includes(query.text.trim().toLowerCase())) : []
+            model: visible ? backend.notebookHeadwords.filter(item =>
+                item.toLowerCase().includes(query.text.trim().toLowerCase())) : []
             delegate: ItemDelegate {
                 required property var modelData
                 width: matches.width
-                text: modelData.word
+                text: modelData
                 highlighted: ListView.isCurrentItem
-                onClicked: practice.choose(modelData.word, true)
+                onClicked: practice.choose(modelData, true)
                 ClickCursor {}
             }
             ScrollBar.vertical: ScrollBar {}

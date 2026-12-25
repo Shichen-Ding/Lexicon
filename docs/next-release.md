@@ -1,5 +1,8 @@
-- **Performance** Large Wordbooks use less memory for sentence links and offline pronunciation. Lexicon loads Wordmap only when opened and reuses unchanged entries when editing sources.
-- **Sentence timeline** In Developer settings, search by date or text to recover missing sources. Older sentences show word-level clues from local records and backups.
-- **Sentence sources** New sentences start with your last source. Click the book icon to update matching sentences, reselect the checked source to close the picker, or use the pencil to rename a source everywhere. Changing a source keeps the word in place in Recently.
-- **Dashboard** See your vocabulary, saved sentences, Gold words and total active days together in the sidebar’s new Dashboard.
-- **Mac updates** Lexicon checks for releases with a Mac download. Windows and Arch Linux continue to receive patch releases.
+- **Performance Optimisation** In a Linux benchmark with 4,000 words, Wordbook memory use fell from **160 MiB** to **137 MiB**.
+- **Introducing Source** Choose a source for a sentence or group words by source. Try changing the sample below.
+- **Dashboard** Open Dashboard from the sidebar to see your vocabulary, saved sentences, Gold words and total active days at a glance.
+- **Bugs Squashed**
+  - Changing a source keeps your place in the word list.
+  - Source edits no longer move words to the top of Recently.
+  - The rename button no longer covers the checkmark.
+  - On Mac, update checks skip releases without a Mac download.

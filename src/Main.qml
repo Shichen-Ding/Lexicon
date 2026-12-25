@@ -272,7 +272,7 @@ ApplicationWindow {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         padding: 20
         property string word: ""
-        readonly property var entry: notebook.savedEntries.find(item => item.word === word)
+        readonly property var entry: notebook.fullEntry(notebook.savedEntries.find(item => item.word === word))
 
         function showWord(target) {
             word = target
@@ -1243,7 +1243,7 @@ ApplicationWindow {
                         onVisibleChanged: if (visible) visited = true
                         active: available && (visible || visited)
                         source: "WordMap.qml"
-                        onLoaded: item.entries = Qt.binding(() => visible ? notebook.savedEntries : [])
+                        onLoaded: item.entries = Qt.binding(() => visible ? Array.from(backend.notebook) : [])
 
                         Connections {
                             target: wordMap.item

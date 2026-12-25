@@ -277,7 +277,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 visible: mobile.wordbook.length === 0
-                text: backend.notebook.length ? qsTr("No matching words.")
+                text: backend.notebookSize ? qsTr("No matching words.")
                     : qsTr("Import a Wordbook JSON export from Lexicon to see your saved words.")
                 wrapMode: Text.Wrap
             }

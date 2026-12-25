@@ -71,7 +71,7 @@ ColumnLayout {
             id: replayWords
             divider: false
             text: qsTr("Replay badges")
-            enabled: backend.notebook.length > 0
+            enabled: backend.notebookSize > 0
             onClicked: {
                 const count = backend.replayWordbookBadges()
                 confirm(count === 1 ? qsTr("Marked the latest word NEW.")

@@ -30,6 +30,7 @@
         <file>ActionIcon.qml</file>
         <file>PageHeading.qml</file>
         <file>Dashboard.qml</file>
+        <file>icons/bug.svg</file>
         <file>icons/dashboard.svg</file>
         <file>icons/dashboard-filled.svg</file>
         <file>WordMap.qml</file>
