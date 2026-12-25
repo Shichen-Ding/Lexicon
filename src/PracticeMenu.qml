@@ -18,7 +18,8 @@ Column {
     readonly property bool preview: previewCount >= 0
     readonly property int recorded: preview ? previewCount : status.recorded
     signal chosen(string section)
-    PracticeStatus { id: status }
+    readonly property PracticeStatus status: PracticeStatus {}
+    readonly property int maximumGoal: status.matchGoal
     readonly property bool sentenceUnlocked: recorded >= status.sentenceGoal
     readonly property bool matchUnlocked: recorded >= status.matchGoal
     spacing: 16
@@ -88,8 +89,8 @@ Column {
         width: parent.width
         padding: 16
         hoverEnabled: true
-        readonly property bool fresh: menu.preview || (exerciseId === "sentence" ? status.newSentence
-            : exerciseId === "match" && status.newMatch)
+        readonly property bool fresh: menu.preview ? exerciseId !== "essay"
+            : exerciseId === "sentence" ? status.newSentence : exerciseId === "match" && status.newMatch
         Accessible.name: fresh ? qsTr("%1, new").arg(modelData.title) : modelData.title
         Accessible.description: modelData.description
         enabled: !menu.preview
@@ -133,7 +134,7 @@ Column {
             }
             Item { Layout.fillWidth: true }
             ControlsImpl.IconImage {
-                source: menu.preview ? "qrc:/icons/unlock.svg" : "qrc:/icons/chevron-right.svg"
+                source: "qrc:/icons/chevron-right.svg"
                 sourceSize: Qt.size(17, 17)
                 color: Window.window.textSecondary
                 mirror: Qt.application.layoutDirection === Qt.RightToLeft
@@ -165,5 +166,5 @@ Column {
         instruction: qsTr("Record sentences for %1 distinct words").arg(goal)
         progressName: "matchProgress"
     }
-    ExerciseOption { exerciseId: "essay"; visible: !menu.preview }
+    ExerciseOption { exerciseId: "essay" }
 }

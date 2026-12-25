@@ -10,12 +10,16 @@ Column {
     signal lookupRequested(string term)
     signal scrollRequested(real position)
     property string section: ""
+    property bool preview: false
+    property real viewportHeight: 0
+    readonly property string displayedSection: preview ? "" : section
+    onPreviewChanged: if (preview) words.value = 3
     spacing: 16
     onSectionChanged: scrollRequested(0)
 
     PageHeading {
         width: parent.width
-        visible: workspace.section !== "sentence"
+        visible: !!workspace.displayedSection && workspace.displayedSection !== "sentence"
         page: "practice"
         title: qsTr("Practice")
     }
@@ -23,21 +27,26 @@ Column {
     PracticeMenu {
         id: menu
         width: parent.width
-        visible: !workspace.section
+        previewCount: workspace.preview ? Math.round(words.value) : -1
+        visible: !workspace.displayedSection
         onChosen: section => workspace.section = section
-        onSentenceUnlockedChanged: {
-            if (!sentenceUnlocked && (workspace.section === "sentence" || workspace.section === "usage"))
+    }
+
+    Connections {
+        target: menu.status
+        function onSentenceUnlockedChanged() {
+            if (!menu.status.sentenceUnlocked && (workspace.section === "sentence" || workspace.section === "usage"))
                 workspace.section = ""
         }
-        onMatchUnlockedChanged: {
-            if (!matchUnlocked && workspace.section === "match")
+        function onMatchUnlockedChanged() {
+            if (!menu.status.matchUnlocked && workspace.section === "match")
                 workspace.section = ""
         }
     }
 
     RowLayout {
         width: parent.width
-        visible: !!workspace.section && workspace.section !== "sentence"
+        visible: !!workspace.displayedSection && workspace.displayedSection !== "sentence"
         spacing: 6
         ActionIcon {
             glyph: "arrow-left"
@@ -55,7 +64,7 @@ Column {
 
     RowLayout {
         width: parent.width
-        visible: workspace.section === "sentence"
+        visible: workspace.displayedSection === "sentence"
         spacing: 4
 
         Button {
@@ -101,8 +110,8 @@ Column {
 
     Loader {
         width: parent.width
-        active: workspace.section === "match" && menu.matchUnlocked
-        visible: active
+        active: workspace.section === "match" && menu.status.matchUnlocked
+        visible: active && !workspace.preview
         sourceComponent: MeaningMatch {
             onAdvanced: workspace.scrollRequested(0)
         }
@@ -110,25 +119,75 @@ Column {
 
     SentencePractice {
         width: parent.width
-        visible: workspace.section === "sentence"
+        visible: workspace.displayedSection === "sentence"
         modelSettings: workspace.modelSettings
         onLookupRequested: term => workspace.lookupRequested(term)
     }
 
     SentenceUsage {
         width: parent.width
-        visible: workspace.section === "usage"
+        visible: workspace.displayedSection === "usage"
     }
 
     StructuredExercise {
         id: essay
         width: parent.width
-        visible: workspace.section === "essay"
+        visible: workspace.displayedSection === "essay"
         modelSettings: workspace.modelSettings
         onScrollRequested: position => {
             if (visible)
                 workspace.scrollRequested(essay.y + position)
         }
         onLookupRequested: term => workspace.lookupRequested(term)
+    }
+
+    Item {
+        visible: workspace.preview
+        width: parent.width
+        height: Math.max(tools.implicitHeight + 16, workspace.viewportHeight - menu.height - workspace.spacing)
+
+        ColumnLayout {
+            id: tools
+            anchors.bottom: parent.bottom
+            width: parent.width
+            spacing: 0
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Simulated words") + "  " + menu.previewCount
+                    font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
+                    wrapMode: Text.Wrap
+                }
+                Button {
+                    text: qsTr("Reset")
+                    flat: true
+                    Material.foreground: theme.accent
+                    onClicked: words.value = 3
+                    ClickCursor {}
+                }
+            }
+            Slider {
+                id: words
+                objectName: "practicePreviewWords"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                from: 0
+                to: menu.maximumGoal
+                stepSize: 1
+                snapMode: Slider.SnapAlways
+                value: 3
+                Accessible.name: qsTr("Simulated words")
+                ClickCursor {}
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Preview only. Your Wordbook and exercise access stay unchanged.")
+                color: Window.window.textSecondary
+                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                wrapMode: Text.Wrap
+            }
+        }
     }
 }

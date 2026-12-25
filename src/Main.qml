@@ -1104,18 +1104,28 @@ ApplicationWindow {
             }
 
             RowLayout {
-                visible: !!win.previewPage
+                id: pageHeader
+                readonly property bool practiceMenu: win.currentPage === "practice"
+                    && (win.previewPage === "practice" || !exercises.item?.section)
+                visible: practiceMenu || win.previewPage === "calendar"
+                Layout.topMargin: practiceMenu ? win.pageGap : 0
                 Layout.preferredWidth: Math.min(win.pageWidth, scroll.availableWidth - 2 * win.pageMargin)
                 Layout.fillWidth: false
                 Layout.alignment: Qt.AlignHCenter
                 PageHeading {
                     Layout.fillWidth: true
-                    page: win.previewPage
-                    title: win.previewPage === "practice" ? qsTr("Practice") : qsTr("Calendar preview")
+                    id: pageTitle
+                    page: win.currentPage
+                    title: pageHeader.practiceMenu ? qsTr("Practice") : qsTr("Calendar preview")
                 }
                 Button {
                     id: exitPreview
                     objectName: "exitPreview"
+                    visible: !!win.previewPage
+                    Layout.maximumHeight: pageTitle.implicitHeight
+                    verticalPadding: 0
+                    topInset: 0
+                    bottomInset: 0
                     flat: true
                     text: qsTr("Exit preview")
                     font.pixelSize: Typography.scaled(14, backend.fontSizePercent, win)
@@ -1130,8 +1140,8 @@ ApplicationWindow {
                 id: scroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: win.currentPage === "dictionary"
-                    ? (win.shortWindow ? 8 : 20) : win.pageGap - 8
+                Layout.topMargin: pageHeader.practiceMenu ? 8
+                    : win.currentPage === "dictionary" ? (win.shortWindow ? 8 : 20) : win.pageGap - 8
                 clip: true
                 contentWidth: availableWidth
                 contentHeight: page.height
@@ -1171,25 +1181,13 @@ ApplicationWindow {
                 Item {
                     id: page
                     width: scroll.availableWidth
-                    height: win.previewPage ? preview.y + preview.height + 8
-                        : win.usesPanelScrolling ? scroll.availableHeight
+                    height: win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
                            : win.currentPage === "practice" ? exercises.height
                            : win.currentPage === "calendar" ? activityCalendar.height + activityCalendar.y - 8
                            : win.currentPage === "wordmap" ? wordMap.height
                            : win.sentenceMode ? (win.analyzingSentence ? 0 : analysisResults.height) : contentColumn.height)
                           + 8
-
-                    Loader {
-                        id: preview
-                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
-                        x: (page.width - width) / 2
-                        y: win.previewPage === "calendar" ? Math.max(8, (scroll.availableHeight - height) / 2) : 8
-                        active: !!win.previewPage
-                        sourceComponent: win.previewPage === "practice" ? practicePreview : calendarPreview
-                        Component { id: practicePreview; PracticeDemo {} }
-                        Component { id: calendarPreview; CalendarLock { previewLocked: true } }
-                    }
 
                     NotebookView {
                         id: notebook
@@ -1251,10 +1249,12 @@ ApplicationWindow {
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
-                        visible: !win.previewPage && win.currentPage === "practice"
+                        visible: win.currentPage === "practice"
                         active: false
                         onVisibleChanged: if (visible) active = true
                         sourceComponent: Practice {
+                            preview: win.previewPage === "practice"
+                            viewportHeight: scroll.availableHeight - 16
                             modelSettings: notebook.modelSettings
                             onLookupRequested: (term) => win.lookup(term)
                             onScrollRequested: (position) => {
@@ -1268,13 +1268,19 @@ ApplicationWindow {
                         id: activityCalendar
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
-                        readonly property bool showCalendar: backend.calendarUnlocked && !backend.calendarNotice
+                        readonly property bool showCalendar: win.previewPage !== "calendar" && backend.calendarUnlocked && !backend.calendarNotice
                         y: showCalendar ? 8 : Math.max(16, (scroll.availableHeight - height) / 2)
-                        visible: !win.previewPage && win.currentPage === "calendar"
+                        visible: win.currentPage === "calendar"
                         active: visible
                         sourceComponent: showCalendar ? calendarView : calendarLock
                         Component { id: calendarView; ActivityCalendar {} }
-                        Component { id: calendarLock; CalendarLock { motionEnabled: navigationRail.motionEnabled } }
+                        Component {
+                            id: calendarLock
+                            CalendarLock {
+                                previewLocked: win.previewPage === "calendar"
+                                motionEnabled: navigationRail.motionEnabled
+                            }
+                        }
                     }
 
                     Column {
