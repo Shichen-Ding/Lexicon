@@ -84,6 +84,7 @@
         <file>ShortcutSettings.qml</file>
         <file>WritingNotebook.qml</file>
         <file>Practice.qml</file>
+        <file>PracticeStatus.qml</file>
         <file>PracticeMenu.qml</file>
         <file>icons/lock.svg</file>
         <file>MeaningMatch.qml</file>

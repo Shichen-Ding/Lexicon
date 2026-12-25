@@ -1,0 +1,11 @@
+import QtQuick
+
+QtObject {
+    readonly property int sentenceGoal: 5
+    readonly property int matchGoal: 15
+    readonly property int recorded: backend.notebook.length
+    readonly property bool sentenceUnlocked: recorded >= sentenceGoal
+    readonly property bool matchUnlocked: recorded >= matchGoal
+    readonly property bool newSentence: sentenceUnlocked && !backend.openedPracticeExercises.includes("sentence")
+    readonly property bool newMatch: matchUnlocked && !backend.openedPracticeExercises.includes("match")
+}

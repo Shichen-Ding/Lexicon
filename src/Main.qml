@@ -477,6 +477,7 @@ ApplicationWindow {
                 color: win.lineColor
             }
 
+            PracticeStatus { id: practiceStatus }
             readonly property bool motionEnabled: backend.animationsEnabled
                 && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
 
@@ -622,7 +623,32 @@ ApplicationWindow {
                         }
                         width: win.navigationButtonSize
                         height: railItems.pitch - railItems.gap
-                        verticalPadding: 6
+                        readonly property bool hasNewPractice: modelData.page === "practice"
+                            && (practiceStatus.newSentence || practiceStatus.newMatch)
+                        property real lift: 0
+                        // Opposite padding offsets move only the icon, keeping its hit area fixed.
+                        topPadding: 6 - lift
+                        bottomPadding: 6 + lift
+                        SequentialAnimation {
+                            running: railButton.hasNewPractice && navigationRail.motionEnabled
+                                && win.active && !navigationRail.dragging && !railButton.selected
+                            loops: Animation.Infinite
+                            onRunningChanged: if (!running) railButton.lift = 0
+                            PauseAnimation { duration: 1200 }
+                            NumberAnimation { target: railButton; property: "lift"; to: 4; duration: 155; easing.type: Easing.OutQuad }
+                            NumberAnimation { target: railButton; property: "lift"; to: 0; duration: 155; easing.type: Easing.InQuad }
+                            PauseAnimation { duration: 5500 }
+                        }
+                        Rectangle {
+                            visible: railButton.hasNewPractice && !navigationRail.motionEnabled
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 5
+                            width: 6
+                            height: width
+                            radius: width / 2
+                            color: win.accentColor
+                        }
                         leftPadding: 6
                         rightPadding: leftPadding
                         text: modelData.label
@@ -646,7 +672,7 @@ ApplicationWindow {
                         }
                         icon.width: win.navigationIconSize
                         icon.height: win.navigationIconSize
-                        Accessible.name: modelData.label
+                        Accessible.name: hasNewPractice ? qsTr("%1, new exercises").arg(modelData.label) : modelData.label
                         Accessible.selected: selected
                         Keys.onEscapePressed: navigationRail.cancel()
                         Keys.onUpPressed: railItems.step(index, -1)

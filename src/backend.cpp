@@ -1652,6 +1652,23 @@ QString practiceKey(const QString &word)
 }
 }
 
+QStringList Backend::openedPracticeExercises() const
+{
+    return m_writingSettings.value("openedPracticeExercises").toStringList();
+}
+
+void Backend::markPracticeOpened(const QString &exercise)
+{
+    if (exercise != "sentence" && exercise != "match")
+        return;
+    auto opened = openedPracticeExercises();
+    if (opened.contains(exercise))
+        return;
+    opened.append(exercise);
+    m_writingSettings.setValue("openedPracticeExercises", opened);
+    emit openedPracticeExercisesChanged();
+}
+
 QString Backend::nextPracticeWord(const QStringList &skip) const
 {
     if (skip.isEmpty()) {

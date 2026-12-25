@@ -1771,6 +1771,10 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         auto *sentence = window->findChild<QQuickItem *>("sentenceWritingLock");
         auto *progress = window->findChild<QQuickItem *>("sentenceProgress");
         QVERIFY(sentence && progress && sentence->isVisible());
+        auto *sentenceBadge = window->findChild<QQuickItem *>("sentenceNewBadge");
+        auto *matchBadge = window->findChild<QQuickItem *>("matchNewBadge");
+        QVERIFY(sentenceBadge && matchBadge);
+        QVERIFY(!sentenceBadge->isVisible() && !matchBadge->isVisible());
         QVERIFY(sentence->y() < lock->y());
         for (int i = 0; i < 4; ++i)
             QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
@@ -1780,9 +1784,12 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(window->property("selected").toString().isEmpty());
         QVERIFY(backend.saveSentence("word4", "noun", "Meaning", "Example."));
         QVERIFY(!sentence->isVisible());
+        QVERIFY(sentenceBadge->isVisible() && !matchBadge->isVisible());
         QTest::qWait(50);
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
         QCOMPARE(window->property("selected").toString(), QString("sentence"));
+        QVERIFY(!sentenceBadge->isVisible());
+        QCOMPARE(backend.openedPracticeExercises(), QStringList{"sentence"});
         for (int i = 5; i < 14; ++i)
             QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
         QCOMPARE(count->property("text").toString(), QString("14/15"));
@@ -1790,9 +1797,13 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(window->property("selected").toString(), QString("sentence"));
         QVERIFY(backend.saveSentence("last", "noun", "Final word", "Last example."));
         QTRY_VERIFY(!lock->isVisible());
+        QVERIFY(matchBadge->isVisible() && !sentenceBadge->isVisible());
         QTest::qWait(50);
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
         QCOMPARE(window->property("selected").toString(), QString("match"));
+        QVERIFY(!matchBadge->isVisible());
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.openedPracticeExercises(), (QStringList{"sentence", "match"}));
         QVERIFY(backend.deleteNotebookWord("last"));
         QVERIFY(lock->isVisible());
         QCOMPARE(count->property("text").toString(), QString("14/15"));

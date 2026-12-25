@@ -8,11 +8,9 @@ Column {
     id: menu
     required property var exercises
     signal chosen(string section)
-    readonly property int sentenceGoal: 5
-    readonly property int matchGoal: 15
-    readonly property int recorded: backend.notebook.length
-    readonly property bool sentenceUnlocked: recorded >= sentenceGoal
-    readonly property bool matchUnlocked: recorded >= matchGoal
+    PracticeStatus { id: status }
+    readonly property bool sentenceUnlocked: status.sentenceUnlocked
+    readonly property bool matchUnlocked: status.matchUnlocked
     spacing: 16
 
     component ExerciseLock: Rectangle {
@@ -56,7 +54,7 @@ Column {
                     radius: 2
                     color: Qt.alpha(Window.window.textSecondary, 0.16)
                     Rectangle {
-                        width: parent.width * Math.min(1, menu.recorded / lock.goal)
+                        width: parent.width * Math.min(1, status.recorded / lock.goal)
                         height: parent.height
                         radius: parent.radius
                         color: Qt.alpha(Window.window.textSecondary, 0.65)
@@ -66,7 +64,7 @@ Column {
             Label {
                 id: count
                 objectName: lock.progressName
-                text: menu.recorded + "/" + lock.goal
+                text: status.recorded + "/" + lock.goal
                 font: requirement.font
                 color: Window.window.textSecondary
             }
@@ -80,9 +78,14 @@ Column {
         width: parent.width
         padding: 16
         hoverEnabled: true
-        Accessible.name: modelData.title
+        readonly property bool fresh: exerciseId === "sentence" ? status.newSentence
+            : exerciseId === "match" && status.newMatch
+        Accessible.name: fresh ? qsTr("%1, new").arg(modelData.title) : modelData.title
         Accessible.description: modelData.description
-        onClicked: menu.chosen(modelData.id)
+        onClicked: {
+            if (fresh) backend.markPracticeOpened(exerciseId)
+            menu.chosen(exerciseId)
+        }
         text: modelData.title
         Keys.onReturnPressed: click()
         ClickCursor {}
@@ -103,11 +106,19 @@ Column {
                 color: theme.accent
             }
             Label {
-                Layout.fillWidth: true
                 text: option.modelData.title
                 font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
                 wrapMode: Text.Wrap
             }
+            Label {
+                objectName: option.exerciseId + "NewBadge"
+                visible: option.fresh
+                text: qsTr("NEW")
+                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                color: "#ff6262"
+                Layout.minimumWidth: implicitWidth
+            }
+            Item { Layout.fillWidth: true }
             ControlsImpl.IconImage {
                 source: "qrc:/icons/chevron-right.svg"
                 sourceSize: Qt.size(17, 17)
@@ -120,7 +131,7 @@ Column {
     ExerciseLock {
         objectName: "sentenceWritingLock"
         visible: !menu.sentenceUnlocked
-        goal: menu.sentenceGoal
+        goal: status.sentenceGoal
         title: qsTr("Sentence Writing")
         instruction: qsTr("Record %1 distinct words").arg(goal)
         progressName: "sentenceProgress"
@@ -136,7 +147,7 @@ Column {
     ExerciseLock {
         objectName: "meaningMatchLock"
         visible: !menu.matchUnlocked
-        goal: menu.matchGoal
+        goal: status.matchGoal
         title: qsTr("Meaning Match")
         instruction: qsTr("Record sentences for %1 distinct words").arg(goal)
         progressName: "matchProgress"
