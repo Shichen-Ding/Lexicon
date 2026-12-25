@@ -1768,6 +1768,9 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
                     width: parent.width
                     word: "test"
                     definition: "Trial"
+                    editableAttribution: true
+                    sentences: backend.notebook[0]?.senses[0]?.sentences ?? []
+                    sentenceSources: backend.notebook[0]?.senses[0]?.sentenceSources ?? ({})
                     definitionContent: Text { text: "Trial" }
                     sentenceEditors: QtObject { property var activeAddition }
                     Component.onCompleted: beginAddingSentence()
@@ -1806,6 +1809,34 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
         QTRY_VERIFY(!root->findChild<QQuickItem *>("sentenceSourcePicker"));
         QCOMPARE(backend.sentenceSources(), QStringList{"Disco Elysium"});
+        // Repeater delegates belong to the visual tree, outside QObject::findChild.
+        const auto visualItem = [&](const QString &name) -> QQuickItem * {
+            QList<QQuickItem *> items{qobject_cast<QQuickWindow *>(root.data())->contentItem()};
+            while (!items.isEmpty()) {
+                auto *item = items.takeLast();
+                if (item->objectName() == name)
+                    return item;
+                items.append(item->childItems());
+            }
+            return nullptr;
+        };
+        auto *attribution = visualItem("editSentenceSource");
+        QVERIFY(attribution);
+        QCOMPARE(attribution->property("text").toString(), "Disco Elysium");
+        QVERIFY(QMetaObject::invokeMethod(attribution, "clicked"));
+        picker = visualItem("sentenceSourcePicker");
+        QVERIFY(picker);
+        draft = visualItem("sentenceDraft");
+        QVERIFY(!draft || !draft->isVisible());
+        auto *popup = picker->property("popup").value<QObject *>();
+        QVERIFY(popup);
+        QTRY_VERIFY(popup->property("visible").toBool());
+        picker->setProperty("currentIndex", 1);
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
+        QTRY_VERIFY(!visualItem("sentenceSourcePicker"));
+        const auto sense = backend.notebook().first().toMap().value("senses").toList().first().toMap();
+        QCOMPARE(sense.value("sentences").toStringList(), QStringList{"A test."});
+        QVERIFY(!sense.contains("sentenceSources"));
         root->setProperty("width", 300);
         auto *notes = root->findChild<QQuickItem *>("notes");
         QVERIFY(notes);

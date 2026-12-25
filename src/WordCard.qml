@@ -315,6 +315,7 @@ Rectangle {
 
                     SentenceNotes {
                         id: savedSenseNotes
+                        editableAttribution: true
                         sentenceEditors: card.sentenceEditors
                         Layout.fillWidth: true
                         word: card.entry ? card.entry.word : ""

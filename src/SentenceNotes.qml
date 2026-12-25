@@ -14,6 +14,9 @@ Column {
     property string partOfSpeech: ""
     property string source: ""
     property var sentences: []
+    property bool editableAttribution: false
+    property bool sourceOnly: false
+    onOriginalSentenceChanged: if (!originalSentence) sourceOnly = false
     property var sentenceSources: ({})
 
     function attribution(text) {
@@ -285,10 +288,12 @@ Column {
                     width: sentenceList.width
                     spacing: 4
 
-                    RowLayout {
+                    GridLayout {
                         width: parent.width
-                        visible: !savedSentence.revising
-                        spacing: 6
+                        visible: !savedSentence.revising || notes.sourceOnly
+                        columns: 2
+                        columnSpacing: 6
+                        rowSpacing: 4
 
                         HoverHandler {
                             id: sentenceHover
@@ -298,6 +303,7 @@ Column {
                         Text {
                             Layout.fillWidth: true
                             id: sentenceText
+                            Layout.columnSpan: notes.editableAttribution ? 2 : 1
                             font.family: lexiconTextFamily
                             text: notes.wordsBySentence ? notes.linkedSentence(savedSentence.modelData)
                                                         : qsTr("“%1”").arg(savedSentence.modelData)
@@ -324,6 +330,7 @@ Column {
                             Layout.preferredHeight: sentenceActions.implicitHeight
                             Layout.alignment: Qt.AlignTop
                             visible: !notes.editing
+                            Layout.columnSpan: notes.editableAttribution && parent.width < 165 ? 2 : 1
 
                             Row {
                                 id: sentenceActions
@@ -394,11 +401,41 @@ Column {
                                 }
                             }
                         }
+
+                        ToolButton {
+                            id: attributionButton
+                            objectName: "editSentenceSource"
+                            visible: notes.editableAttribution && !notes.editing
+                            Layout.alignment: Qt.AlignRight
+                            Layout.maximumWidth: parent.width >= 165 ? parent.width - 102 : parent.width
+                            Layout.columnSpan: parent.width >= 165 ? 1 : 2
+                            Layout.preferredHeight: 32
+                            horizontalPadding: 6
+                            spacing: 6
+                            hoverEnabled: true
+                            text: notes.attribution(savedSentence.modelData) || "-"
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                            icon.source: "qrc:/icons/open-book.svg"
+                            icon.width: 15
+                            icon.height: 15
+                            icon.color: hovered || visualFocus ? theme.accent : Qt.alpha(notes.neutralInk, 0.62)
+                            Material.foreground: icon.color
+                            Accessible.name: qsTr("Edit source: %1").arg(text)
+                            ClickCursor {}
+                            HoverTip {
+                                text: attributionButton.Accessible.name
+                                visible: attributionButton.hovered
+                            }
+                            onClicked: {
+                                notes.sourceOnly = true
+                                notes.originalSentence = savedSentence.modelData
+                            }
+                        }
                     }
 
                     Label {
                         width: parent.width
-                        visible: !savedSentence.revising && text.length > 0
+                        visible: !notes.editableAttribution && !savedSentence.revising && text.length > 0
                         text: notes.attribution(savedSentence.modelData)
                         textFormat: Text.PlainText
                         Accessible.name: qsTr("Source: %1").arg(text)
@@ -485,8 +522,21 @@ Column {
             spacing: original.length ? 4 : 8
             readonly property string original: notes.originalSentence ?? ""
 
+            function applySource() {
+                const target = notes
+                const saved = backend.reviseSentence(notes.word, notes.partOfSpeech, notes.definition,
+                                                      original, original, picker.value)
+                if (!target)
+                    return
+                if (saved)
+                    target.originalSentence = null
+                else
+                    failure.visible = true
+            }
+
             TextArea {
                 id: sentence
+                visible: !notes.sourceOnly
                 objectName: "sentenceDraft"
                 font.family: lexiconTextFamily
                 width: editor.width
@@ -507,7 +557,8 @@ Column {
                 Component.onCompleted: {
                     text = editor.original || notes.additionDraft
                     cursorPosition = length
-                    forceActiveFocus()
+                    if (!notes.sourceOnly)
+                        forceActiveFocus()
                 }
             }
 
@@ -526,6 +577,7 @@ Column {
                     Button {
                         ClickCursor {}
                         objectName: "saveSentenceButton"
+                        visible: !notes.sourceOnly
                         text: qsTr("Save sentence")
                         enabled: sentence.text.trim().length > 0 && (!picker.creating
                             || (picker.value.length > 0 && picker.value !== "-"))
@@ -629,11 +681,21 @@ Column {
                         Component.onCompleted: {
                             const index = picker.names.indexOf(notes.attribution(editor.original))
                             currentIndex = index < 0 ? picker.names.length : index
+                            if (notes.sourceOnly)
+                                Qt.callLater(openChoices)
+                        }
+                        function openChoices() {
+                            if (visible && notes.sourceOnly) {
+                                forceActiveFocus()
+                                popup.open()
+                            }
                         }
                         onActivated: index => {
                             picker.creating = index === picker.names.length + 1
                             if (picker.creating)
                                 newName.forceActiveFocus()
+                            else if (notes.sourceOnly)
+                                editor.applySource()
                         }
                     }
                 }
@@ -675,7 +737,10 @@ Column {
                         choices.currentIndex = picker.names.indexOf(name)
                         picker.creating = false
                         newName.clear()
-                        sentence.forceActiveFocus()
+                        if (notes.sourceOnly)
+                            editor.applySource()
+                        else
+                            sentence.forceActiveFocus()
                     }
                 }
             }
@@ -692,7 +757,8 @@ Column {
                 id: failure
                 width: parent.width
                 visible: false
-                text: qsTr("Could not save the sentence. Your text is still above.")
+                text: notes.sourceOnly ? qsTr("Could not update the source. Try again.")
+                                       : qsTr("Could not save the sentence. Your text is still above.")
                 wrapMode: Text.Wrap
             }
         }
