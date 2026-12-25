@@ -1731,7 +1731,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(backend.writingDraft(), draft);
     }
 
-    void meaningMatchUnlocksAtFifteenRecordedWords()
+    void practiceUnlocksAndReordersAtFiveAndFifteenWords()
     {
         QTemporaryDir dir;
         Backend backend(dir.path());
@@ -1752,7 +1752,9 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
                 property string selected: ""
                 PracticeMenu {
                     width: parent.width
-                    exercises: [{ id: "match", title: "Meaning Match", icon: "list", description: "Match" }]
+                    exercises: [{ id: "match", title: "Meaning Match", icon: "list", description: "Match" },
+                                { id: "sentence", title: "Sentence Writing", icon: "spell-check", description: "Write" },
+                                { id: "essay", title: "Essay Writing", icon: "edit", description: "Essay" }]
                     onChosen: section => selected = section
                 }
             }
@@ -1766,12 +1768,26 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         auto *count = window->findChild<QQuickItem *>("matchProgress");
         QVERIFY(lock && count && lock->isVisible());
         QCOMPARE(count->property("text").toString(), QString("0/15"));
-        for (int i = 0; i < 14; ++i)
+        auto *sentence = window->findChild<QQuickItem *>("sentenceWritingLock");
+        auto *progress = window->findChild<QQuickItem *>("sentenceProgress");
+        QVERIFY(sentence && progress && sentence->isVisible());
+        QVERIFY(sentence->y() < lock->y());
+        for (int i = 0; i < 4; ++i)
             QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
         QVERIFY(backend.saveSentence("word0", "verb", "Another meaning", "Second example."));
-        QCOMPARE(count->property("text").toString(), QString("14/15"));
+        QCOMPARE(progress->property("text").toString(), QString("4/5"));
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
         QVERIFY(window->property("selected").toString().isEmpty());
+        QVERIFY(backend.saveSentence("word4", "noun", "Meaning", "Example."));
+        QVERIFY(!sentence->isVisible());
+        QTest::qWait(50);
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
+        QCOMPARE(window->property("selected").toString(), QString("sentence"));
+        for (int i = 5; i < 14; ++i)
+            QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
+        QCOMPARE(count->property("text").toString(), QString("14/15"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, lock->mapToScene(lock->boundingRect().center()).toPoint());
+        QCOMPARE(window->property("selected").toString(), QString("sentence"));
         QVERIFY(backend.saveSentence("last", "noun", "Final word", "Last example."));
         QTRY_VERIFY(!lock->isVisible());
         QTest::qWait(50);

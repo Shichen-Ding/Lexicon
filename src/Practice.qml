@@ -34,6 +34,10 @@ Column {
         visible: !workspace.section
         exercises: workspace.exercises
         onChosen: section => workspace.section = section
+        onSentenceUnlockedChanged: {
+            if (!sentenceUnlocked && (workspace.section === "sentence" || workspace.section === "usage"))
+                workspace.section = ""
+        }
         onMatchUnlockedChanged: {
             if (!matchUnlocked && workspace.section === "match")
                 workspace.section = ""

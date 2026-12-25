@@ -8,21 +8,25 @@ Column {
     id: menu
     required property var exercises
     signal chosen(string section)
-    readonly property int goal: 15
+    readonly property int sentenceGoal: 5
+    readonly property int matchGoal: 15
     readonly property int recorded: backend.notebook.length
-    readonly property bool matchUnlocked: recorded >= goal
+    readonly property bool sentenceUnlocked: recorded >= sentenceGoal
+    readonly property bool matchUnlocked: recorded >= matchGoal
     spacing: 16
 
-    Rectangle {
+    component ExerciseLock: Rectangle {
         id: lock
-        objectName: "meaningMatchLock"
-        visible: !menu.matchUnlocked
+        required property int goal
+        required property string title
+        required property string instruction
+        required property string progressName
         width: parent.width
         implicitHeight: details.implicitHeight + 26
         radius: Window.window.searchRadius
         color: Window.window.surfaceColor
         Accessible.role: Accessible.StaticText
-        Accessible.name: qsTr("Meaning Match locked. %1. %2").arg(requirement.text).arg(count.text)
+        Accessible.name: qsTr("%1 locked. %2. %3").arg(title).arg(instruction).arg(count.text)
 
         RowLayout {
             id: details
@@ -41,7 +45,7 @@ Column {
                 Label {
                     id: requirement
                     Layout.fillWidth: true
-                    text: qsTr("Record sentences for %1 distinct words").arg(menu.goal)
+                    text: lock.instruction
                     font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
                     color: Window.window.textSecondary
                     wrapMode: Text.Wrap
@@ -52,7 +56,7 @@ Column {
                     radius: 2
                     color: Qt.alpha(Window.window.textSecondary, 0.16)
                     Rectangle {
-                        width: parent.width * Math.min(1, menu.recorded / menu.goal)
+                        width: parent.width * Math.min(1, menu.recorded / lock.goal)
                         height: parent.height
                         radius: parent.radius
                         color: Qt.alpha(Window.window.textSecondary, 0.65)
@@ -61,58 +65,81 @@ Column {
             }
             Label {
                 id: count
-                objectName: "matchProgress"
-                text: menu.recorded + "/" + menu.goal
+                objectName: lock.progressName
+                text: menu.recorded + "/" + lock.goal
                 font: requirement.font
                 color: Window.window.textSecondary
             }
         }
     }
 
-    Repeater {
-        model: menu.exercises
-        delegate: ItemDelegate {
-            id: option
-            required property var modelData
-            visible: modelData.id !== "match" || menu.matchUnlocked
-            width: parent.width
-            padding: 16
-            hoverEnabled: true
-            Accessible.name: modelData.title
-            Accessible.description: modelData.description
-            onClicked: menu.chosen(modelData.id)
-            text: modelData.title
-            Keys.onReturnPressed: click()
-            ClickCursor {}
+    component ExerciseOption: ItemDelegate {
+        id: option
+        required property string exerciseId
+        readonly property var modelData: menu.exercises.find(item => item.id === exerciseId)
+        width: parent.width
+        padding: 16
+        hoverEnabled: true
+        Accessible.name: modelData.title
+        Accessible.description: modelData.description
+        onClicked: menu.chosen(modelData.id)
+        text: modelData.title
+        Keys.onReturnPressed: click()
+        ClickCursor {}
 
-            background: Rectangle {
-                radius: Window.window.searchRadius
-                color: option.hovered || option.down || option.visualFocus
-                    ? Qt.tint(Window.window.surfaceColor, Qt.alpha(theme.accent, 0.09))
-                    : Window.window.surfaceColor
-                border.color: option.visualFocus ? theme.accent : "transparent"
+        background: Rectangle {
+            radius: Window.window.searchRadius
+            color: option.hovered || option.down || option.visualFocus
+                ? Qt.tint(Window.window.surfaceColor, Qt.alpha(theme.accent, 0.09))
+                : Window.window.surfaceColor
+            border.color: option.visualFocus ? theme.accent : "transparent"
+        }
+
+        contentItem: RowLayout {
+            spacing: 14
+            ControlsImpl.IconImage {
+                source: "qrc:/icons/" + option.modelData.icon + ".svg"
+                sourceSize: Qt.size(22, 22)
+                color: theme.accent
             }
-
-            contentItem: RowLayout {
-                spacing: 14
-                ControlsImpl.IconImage {
-                    source: "qrc:/icons/" + option.modelData.icon + ".svg"
-                    sourceSize: Qt.size(22, 22)
-                    color: theme.accent
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: option.modelData.title
-                    font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
-                    wrapMode: Text.Wrap
-                }
-                ControlsImpl.IconImage {
-                    source: "qrc:/icons/chevron-right.svg"
-                    sourceSize: Qt.size(17, 17)
-                    color: Window.window.textSecondary
-                    mirror: Qt.application.layoutDirection === Qt.RightToLeft
-                }
+            Label {
+                Layout.fillWidth: true
+                text: option.modelData.title
+                font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
+                wrapMode: Text.Wrap
+            }
+            ControlsImpl.IconImage {
+                source: "qrc:/icons/chevron-right.svg"
+                sourceSize: Qt.size(17, 17)
+                color: Window.window.textSecondary
+                mirror: Qt.application.layoutDirection === Qt.RightToLeft
             }
         }
     }
+
+    ExerciseLock {
+        objectName: "sentenceWritingLock"
+        visible: !menu.sentenceUnlocked
+        goal: menu.sentenceGoal
+        title: qsTr("Sentence Writing")
+        instruction: qsTr("Record %1 distinct words").arg(goal)
+        progressName: "sentenceProgress"
+    }
+    ExerciseOption {
+        exerciseId: "match"
+        visible: menu.matchUnlocked
+    }
+    ExerciseOption {
+        exerciseId: "sentence"
+        visible: menu.sentenceUnlocked
+    }
+    ExerciseLock {
+        objectName: "meaningMatchLock"
+        visible: !menu.matchUnlocked
+        goal: menu.matchGoal
+        title: qsTr("Meaning Match")
+        instruction: qsTr("Record sentences for %1 distinct words").arg(goal)
+        progressName: "matchProgress"
+    }
+    ExerciseOption { exerciseId: "essay" }
 }
