@@ -1,0 +1,7 @@
+- Try Meaning Match in Practice. Pick one of three words for a definition, use a sentence you saved as a hint, then review each word’s meaning at your own pace.
+- Record five distinct words to unlock Sentence Writing. Record 15 more to unlock Meaning Match. Practice shows your next goal.
+- Record at least 10 words a day for three days in a row to unlock the Activity Calendar permanently.
+- Look for NEW badges beside recently recorded words and newly unlocked exercises. With animations off, a dot on the Practice icon signals new exercises.
+- Find GitHub sync, imports, exports and backups grouped in Data & Sync.
+- Wordmap and Notepad are now marked experimental and hidden by default. You can show them in Settings → Appearance.
+- Use Settings → Developer to preview unlocks, replay badges and reread release notes or preview the next release.

@@ -141,6 +141,16 @@ void Backend::setPreferUpdateMirror(bool enabled)
     emit preferUpdateMirrorChanged();
 }
 
+QString Backend::releaseNotesPreview(bool nextRelease) const
+{
+    if (!nextRelease && !m_whatsNew.isEmpty())
+        return m_whatsNew;
+    QFile file(nextRelease ? ":/next-release.md" : ":/current-release.md");
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromUtf8(file.readAll()).trimmed();
+}
+
 void Backend::loadWhatsNew()
 {
     QFile file(m_stateDirectory + "/update-notes.json");

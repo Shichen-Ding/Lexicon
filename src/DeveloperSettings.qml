@@ -144,8 +144,13 @@ ColumnLayout {
             }
             SettingsAction {
                 glyph: "sparkle"
-                text: qsTr("Preview What’s New")
+                text: qsTr("What’s New in Lexicon %1").arg(Qt.application.version)
                 onClicked: panel.noticeRequested("notes")
+            }
+            SettingsAction {
+                glyph: "sparkle"
+                text: qsTr("Preview next release")
+                onClicked: panel.noticeRequested("next")
             }
         }
     }

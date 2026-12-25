@@ -1,5 +1,7 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="next-release.md">../docs/next-release.md</file>
+        <file alias="current-release.md">../docs/current-release.md</file>
         <file>fonts/LexiconMonoDigits.ttf</file>
         <file>fonts/LexiconMonoStandardDigits.ttf</file>
         <file>fonts/JetBrainsMono-OFL.txt</file>

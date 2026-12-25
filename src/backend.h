@@ -133,6 +133,7 @@ public:
     void setPreferUpdateMirror(bool enabled);
     void setAutomaticUpdates(bool enabled);
     QString whatsNew() const { return m_whatsNew; }
+    Q_INVOKABLE QString releaseNotesPreview(bool nextRelease) const;
     Q_INVOKABLE void dismissWhatsNew();
     bool githubSyncEnabled() const { return m_syncState.value("enabled").toBool(); }
     bool githubSyncBusy() const { return bool(m_syncLock); }

@@ -236,24 +236,29 @@ ApplicationWindow {
     component WhatsNewNotice: Dialog {
         id: notes
         property bool preview: false
+        property bool nextRelease: false
         background: NoticeBackground {}
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(540, parent.width - 24)
         height: Math.min(420, parent.height - 24)
         modal: true
-        title: preview ? qsTr("What’s New (preview)") : qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
+        title: nextRelease ? qsTr("What’s New in the next release")
+            : qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
         standardButtons: Dialog.Close
+        onAboutToShow: notesScroll.contentItem.contentY = 0
         onClosed: if (!preview) backend.dismissWhatsNew()
 
         contentItem: ScrollView {
+            id: notesScroll
             contentWidth: availableWidth
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
             Text {
                 width: parent.width
-                text: backend.whatsNew || (notes.preview
-                    ? qsTr("**Sample release notes**\n\n- Match words to definitions in Practice.\n- Review your daily activity in the calendar.\n- Manage your Wordbook in Data & Sync.") : "")
+                text: notes.preview
+                    ? (backend.releaseNotesPreview(notes.nextRelease) || qsTr("No changes announced yet."))
+                    : backend.whatsNew
                 textFormat: Text.MarkdownText
                 color: win.textPrimary
                 wrapMode: Text.Wrap
@@ -1194,7 +1199,10 @@ ApplicationWindow {
                         onPreviewRequested: pageId => win.startPreview(pageId)
                         onNoticeRequested: kind => {
                             if (kind === "update") updatePreview.open()
-                            else if (kind === "notes") notesPreview.open()
+                            else if (kind === "notes" || kind === "next") {
+                                notesPreview.nextRelease = kind === "next"
+                                notesPreview.open()
+                            }
                         }
                         navigationModel: navigation
                         sentenceEditors: sharedSentenceEditors
