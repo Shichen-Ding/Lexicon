@@ -1,3 +1,3 @@
-- **Sentence sources** New sentences start with your last source. Click the book icon to update all copies of a sentence. Sort Wordbook by Source to group words by their most frequent source.
+- **Sentence sources** New sentences start with your last source. Click the book icon to update all copies of a sentence. Sort Wordbook by Source to group words by their most frequent source, with Unspecified last.
 - **Dashboard** See your vocabulary, saved sentences, Gold words and total active days together in the sidebar’s new Dashboard.
 - **Mac updates** Lexicon checks for releases with a Mac download. Windows and Arch Linux continue to receive patch releases.

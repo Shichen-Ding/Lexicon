@@ -296,7 +296,7 @@ Column {
             group.sort((a, b) => compareNames(a.word, b.word))
             group.forEach((entry, index) => rows.push({
                 word: entry.word, sourceEntry: entry, groupKey: "source:" + name,
-                sourceName: name || "-", groupCount: group.length, sectionStart: index === 0
+                sourceName: name || qsTr("Unspecified"), groupCount: group.length, sectionStart: index === 0
             }))
         }
         return rows

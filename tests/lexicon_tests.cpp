@@ -1034,7 +1034,7 @@ private slots:
         QCOMPARE(rows().property(1).property("word").toString(), "zinc");
         QCOMPARE(rows().property(1).property("sourceName").toString(), "Book");
         QCOMPARE(rows().property(2).property("sourceName").toString(), "Journal");
-        QCOMPARE(rows().property(3).property("sourceName").toString(), "-");
+        QCOMPARE(rows().property(3).property("sourceName").toString(), "Unspecified");
         QVERIFY(backend.saveSentence("zinc", "noun", "Metal", "Six.", {}, "Journal"));
         QCOMPARE(rows().property(2).property("word").toString(), "zinc");
         QCOMPARE(rows().property(2).property("sourceName").toString(), "Journal");
