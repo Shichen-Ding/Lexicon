@@ -1050,7 +1050,9 @@ Column {
                                 id: sidebarOption
                                 required property var modelData
                                 Layout.fillWidth: true
-                                text: modelData.label
+                                text: modelData.page === "calendar" && (!backend.calendarUnlocked || backend.calendarNotice)
+                                    ? "???" : modelData.label
+                                Accessible.name: text === "???" ? qsTr("Locked feature") : text
                                 Accessible.description: modelData.experimental ? qsTr("Experimental") : ""
                                 contentItem: OptionLabel {
                                     textFormat: Text.StyledText
