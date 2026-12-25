@@ -29,7 +29,7 @@ Column {
         required property int goal
         required property int progress
         required property string title
-        required property string instruction
+        readonly property string instruction: qsTr("Record %1 distinct words").arg(goal)
         required property string progressName
         width: parent.width
         implicitHeight: details.implicitHeight + 26
@@ -149,7 +149,6 @@ Column {
         goal: status.sentenceGoal
         progress: menu.recorded
         title: qsTr("Sentence Writing")
-        instruction: qsTr("Record %1 distinct words").arg(goal)
         progressName: "sentenceProgress"
     }
     ExerciseLock {
@@ -158,7 +157,6 @@ Column {
         goal: status.matchWords
         progress: Math.max(0, menu.recorded - status.sentenceGoal)
         title: qsTr("Meaning Match")
-        instruction: qsTr("Record sentences for %1 additional distinct words").arg(goal)
         progressName: "matchProgress"
     }
     ExerciseOption {
