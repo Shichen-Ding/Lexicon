@@ -6,6 +6,8 @@ import QtQuick.Controls.impl as ControlsImpl
 ComboBox {
     id: control
 
+    property real menuWidth: width
+    property bool markSelection: false
     property size chevronSize: Qt.size(20, 20)
     property real chevronInset: padding
     property color chevronColor: "transparent"
@@ -61,6 +63,17 @@ ComboBox {
 
         contentItem: Label {
             text: option.text
+            textFormat: Text.PlainText
+            rightPadding: control.markSelection && !control.mirrored ? 22 : 0
+            leftPadding: control.markSelection && control.mirrored ? 22 : 0
+            ControlsImpl.IconImage {
+                visible: control.markSelection && option.selected
+                source: visible ? "qrc:/icons/check.svg" : ""
+                sourceSize: Qt.size(16, 16)
+                color: parent.color
+                anchors.verticalCenter: parent.verticalCenter
+                x: control.mirrored ? 0 : parent.width - width
+            }
             font: option.font
             color: control.Material.foreground
             verticalAlignment: Text.AlignVCenter
@@ -109,10 +122,11 @@ ComboBox {
         // Keep the popup's frame in place. Only the painted surface slides.
         popupType: Popup.Item
         padding: 0
-        x: Math.max(edge, Math.min(trigger.x + (control.mirrored ? control.width - width : 0),
+        readonly property bool alignRight: control.mirrored !== (control.menuWidth > control.width)
+        x: Math.max(edge, Math.min(trigger.x + (alignRight ? control.width - width : 0),
                                   (viewport?.width ?? width) - edge - width)) - trigger.x
         y: opensUp ? -height - gap : control.height + gap
-        width: Math.max(0, Math.min(control.width, (viewport?.width ?? control.width) - 2 * edge))
+        width: Math.max(0, Math.min(control.menuWidth, (viewport?.width ?? control.width) - 2 * edge))
         height: Math.min(preferredHeight, opensUp ? roomAbove : roomBelow)
         background: null
 

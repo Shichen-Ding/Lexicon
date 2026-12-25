@@ -1746,6 +1746,85 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(reopened.history().isEmpty());
     }
 
+    void sentencePickerCreatesAndReusesSources()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            ApplicationWindow {
+                visible: true
+                width: 620
+                height: 450
+                SentenceNotes {
+                    objectName: "notes"
+                    width: parent.width
+                    word: "test"
+                    definition: "Trial"
+                    definitionContent: Text { text: "Trial" }
+                    sentenceEditors: QtObject { property var activeAddition }
+                    Component.onCompleted: beginAddingSentence()
+                }
+            }
+        )", QUrl("qrc:/SourceTest.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *picker = root->findChild<QQuickItem *>("sentenceSourcePicker");
+        auto *draft = root->findChild<QQuickItem *>("sentenceDraft");
+        auto *name = root->findChild<QQuickItem *>("sentenceSourceName");
+        auto *save = root->findChild<QQuickItem *>("saveSentenceButton");
+        QVERIFY(picker && draft && name && save);
+        QCOMPARE(picker->property("currentText").toString(), "-");
+        picker->setProperty("currentIndex", 1);
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
+        draft->setProperty("text", "A test.");
+        QVERIFY(!save->isEnabled());
+        name->setProperty("text", "Disco Elysium");
+        QVERIFY(save->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QCOMPARE(backend.sentenceSources(), QStringList{"Disco Elysium"});
+        root->setProperty("width", 300);
+        auto *notes = root->findChild<QQuickItem *>("notes");
+        QVERIFY(notes);
+        QVERIFY(QMetaObject::invokeMethod(notes, "beginAddingSentence"));
+        QTRY_VERIFY(root->findChild<QQuickItem *>("sentenceSourcePicker") &&
+                    root->findChild<QQuickItem *>("sentenceSourcePicker")->property("count").toInt() == 3);
+        picker = root->findChild<QQuickItem *>("sentenceSourcePicker");
+        picker->setProperty("currentIndex", 0);
+        QCOMPARE(picker->property("currentText").toString(), "Disco Elysium");
+        QTRY_VERIFY(picker->mapToItem(notes, QPointF(picker->width(), 0)).x() <= notes->width());
+    }
+
+    void sentenceSourcesFollowEditsAndStaySeparateFromDictionaries()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            QVERIFY(backend.saveSentence("test", "noun", "Trial", "First.", "cambridge", " Book "));
+            QVERIFY(backend.saveSentence("test", "noun", "Trial", "Second.", {}, "Journal"));
+            QVERIFY(backend.reviseSentence("test", "noun", "Trial", "First.", "Edited."));
+        }
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.sentenceSources(), QStringList({"Book", "Journal"}));
+        const auto entry = reopened.notebook().first().toMap();
+        QCOMPARE(entry.value("source").toString(), "cambridge");
+        const auto sense = entry.value("senses").toList().first().toMap();
+        const auto sources = sense.value("sentenceSources").toMap();
+        QCOMPARE(sources.value("Edited.").toString(), "Book");
+        QVERIFY(!sources.contains("First."));
+        QVERIFY(reopened.reviseSentence("test", "noun", "Trial", "Edited.", "Edited.", QString("")));
+        QCOMPARE(reopened.sentenceSources(), QStringList{"Journal"});
+        QVERIFY(reopened.deleteSentence("test", "noun", "Trial", "Second."));
+        QVERIFY(reopened.sentenceSources().isEmpty());
+    }
+
     void revisedSentenceKeepsItsPositionAndDictionary()
     {
         QTemporaryDir dir;

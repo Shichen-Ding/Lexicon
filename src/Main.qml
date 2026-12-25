@@ -1525,8 +1525,10 @@ ApplicationWindow {
                                     linkTargets: notebook.linkTargets
                                     linkSignature: notebook.linkSignature
                                     onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
-                                    sentences: backend.dictionarySenses.find(sense =>
-                                        !sense.partOfSpeech && sense.definition === definition)?.sentences ?? []
+                                    readonly property var savedSense: backend.dictionarySenses.find(sense =>
+                                        !sense.partOfSpeech && sense.definition === definition)
+                                    sentences: savedSense?.sentences ?? []
+                                    sentenceSources: savedSense?.sentenceSources ?? ({})
 
                                     definitionContent: SelectableDefinition {
                                         markup: aiDefinitionNotes.linkedDefinition(aiDefinitionNotes.definition)

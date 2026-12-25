@@ -250,6 +250,7 @@ Column {
                         partOfSpeech: part.partOfSpeech
                         readonly property var savedSense: senseOrder.matches[senseRow.sourceIndex]
                         sentences: savedSense?.sentences ?? []
+                        sentenceSources: savedSense?.sentenceSources ?? ({})
 
                         definitionActionAlwaysVisible: !!savedSense?.originalDefinition
                         definitionAction: ToolButton {

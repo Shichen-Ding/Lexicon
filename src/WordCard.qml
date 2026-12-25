@@ -321,6 +321,7 @@ Rectangle {
                         definition: meaning.modelData.originalDefinition ?? meaning.modelData.definition
                         partOfSpeech: meaning.modelData.partOfSpeech
                         sentences: meaning.modelData.sentences
+                        sentenceSources: meaning.modelData.sentenceSources ?? ({})
                         wordsBySentence: card.wordsBySentence
                         linkTargets: card.linkTargets
                         linkSignature: card.linkSignature

@@ -253,12 +253,13 @@ public:
     Q_INVOKABLE bool copySentence(const QString &sentence) const;
     Q_INVOKABLE bool isNewNotebookWord(const QString &word) const;
     Q_INVOKABLE void markNotebookWordOpened(const QString &word);
+    Q_INVOKABLE QStringList sentenceSources() const;
     Q_INVOKABLE bool saveSentence(const QString &word, const QString &partOfSpeech,
                                   const QString &definition, const QString &sentence,
-                                  const QString &source = {});
+                                  const QString &source = {}, const QString &attribution = {});
     Q_INVOKABLE bool reviseSentence(const QString &word, const QString &partOfSpeech,
                                     const QString &definition, const QString &original,
-                                    const QString &sentence);
+                                    const QString &sentence, const QVariant &attribution = {});
     Q_INVOKABLE bool deleteSentence(const QString &word, const QString &partOfSpeech,
                                     const QString &definition, const QString &sentence);
 
@@ -333,7 +334,7 @@ private:
                                const QString &source);
     bool writeSentence(const QString &word, const QString &partOfSpeech,
                        const QString &definition, const QString &sentence,
-                       const QString &source, const QString &original);
+                       const QString &source, const QString &original, const QVariant &attribution = {});
     void requestWritingCompletion(const QString &endpoint, const QString &model, const QString &apiKey,
                                   const QString &instructions, const QJsonObject &input,
                                   std::function<void(const QJsonObject &, const QString &)> completed);

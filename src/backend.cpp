@@ -3081,13 +3081,28 @@ void Backend::markNotebookWordOpened(const QString &word)
     emit newNotebookWordsChanged();
 }
 
+QStringList Backend::sentenceSources() const
+{
+    QSet<QString> names;
+    for (const auto &entry : m_notebook) {
+        for (const auto &sense : entry.toMap().value("senses").toList()) {
+            const auto sources = sense.toMap().value("sentenceSources").toMap();
+            for (const auto &name : sources)
+                names.insert(name.toString());
+        }
+    }
+    QStringList sorted(names.begin(), names.end());
+    sorted.sort(Qt::CaseInsensitive);
+    return sorted;
+}
+
 bool Backend::saveSentence(const QString &word, const QString &partOfSpeech,
                            const QString &definition, const QString &sentence,
-                           const QString &source)
+                           const QString &source, const QString &attribution)
 {
     // Only a first saved sentence adds a distinct headword to the Wordbook.
     const auto previousSize = m_notebook.size();
-    if (!writeSentence(word, partOfSpeech, definition, sentence, source, {}))
+    if (!writeSentence(word, partOfSpeech, definition, sentence, source, {}, attribution))
         return false;
     if (m_notebook.size() > previousSize) {
         m_writingSettings.setValue(practiceKey(word.simplified()) + "newWord", true);
@@ -3098,10 +3113,10 @@ bool Backend::saveSentence(const QString &word, const QString &partOfSpeech,
 
 bool Backend::reviseSentence(const QString &word, const QString &partOfSpeech,
                              const QString &definition, const QString &original,
-                             const QString &sentence)
+                             const QString &sentence, const QVariant &attribution)
 {
     return !original.isEmpty() && !sentence.trimmed().isEmpty()
-        && writeSentence(word, partOfSpeech, definition, sentence, {}, original);
+        && writeSentence(word, partOfSpeech, definition, sentence, {}, original, attribution);
 }
 
 bool Backend::deleteSentence(const QString &word, const QString &partOfSpeech,
@@ -3113,7 +3128,7 @@ bool Backend::deleteSentence(const QString &word, const QString &partOfSpeech,
 
 bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
                             const QString &definition, const QString &sentence,
-                            const QString &source, const QString &original)
+                            const QString &source, const QString &original, const QVariant &attribution)
 {
     const QString headword = word.simplified();
     const QString meaning = definition.trimmed();
@@ -3142,23 +3157,36 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
         }
         auto sense = senses.at(index).toMap();
         auto sentences = sense.value("sentences").toStringList();
+        auto sources = sense.value("sentenceSources").toMap();
+        const auto name = attribution.isValid() ? attribution.toString().trimmed()
+                                                : sources.value(original).toString();
+        if (name == "-" || name.size() > 128)
+            return false;
         if (!original.isEmpty()) {
             const qsizetype sentenceIndex = sentences.indexOf(original);
             if (sentenceIndex < 0)
                 return false;
-            if (example == original)
+            if (example == original && name == sources.value(original).toString())
                 return true;
-            if (sentences.contains(example))
+            if (example != original && sentences.contains(example))
                 return false;
+            sources.remove(original);
             if (example.isEmpty())
                 sentences.removeAt(sentenceIndex);
             else
                 sentences[sentenceIndex] = example;
         } else if (!sentences.contains(example)) {
             sentences.append(example);
-        } else if (source.isEmpty() || entry.value("source") == source) {
+        } else if ((source.isEmpty() || entry.value("source") == source)
+                   && (name.isEmpty() || name == sources.value(example).toString())) {
             return true;
         }
+        if (!example.isEmpty() && !name.isEmpty())
+            sources.insert(example, name);
+        if (sources.isEmpty())
+            sense.remove("sentenceSources");
+        else
+            sense["sentenceSources"] = sources;
         if (sentences.isEmpty() && !sense.contains("originalDefinition")
             && !sense.value("contextualDefinition").toBool()) {
             senses.removeAt(index);
@@ -3207,6 +3235,19 @@ bool Backend::validNotebook(const QVariantList &entries)
                 || sense.value("partOfSpeech").typeId() != QMetaType::QString
                 || sense.value("sentences").typeId() != QMetaType::QVariantList)
                 return false;
+            if (sense.contains("sentenceSources")) {
+                const auto field = sense.value("sentenceSources");
+                if (field.typeId() != QMetaType::QVariantMap)
+                    return false;
+                const auto sources = field.toMap();
+                const auto sentences = sense.value("sentences").toStringList();
+                for (auto it = sources.cbegin(); it != sources.cend(); ++it) {
+                    const auto name = it.value().toString().trimmed();
+                    if (!sentences.contains(it.key()) || it.value().typeId() != QMetaType::QString
+                        || name.isEmpty() || name == "-" || name.size() > 128)
+                        return false;
+                }
+            }
             for (const auto &sentence : sense.value("sentences").toList()) {
                 if (sentence.typeId() != QMetaType::QString)
                     return false;
@@ -3368,6 +3409,14 @@ bool Backend::importNotebook(const QUrl &source)
 
                 auto sense = match->toMap();
                 auto sentences = sense.value("sentences").toStringList();
+                auto sources = sense.value("sentenceSources").toMap();
+                const auto incomingSources = incomingSense.value("sentenceSources").toMap();
+                for (auto it = incomingSources.cbegin(); it != incomingSources.cend(); ++it) {
+                    if (!sources.contains(it.key()))
+                        sources.insert(it.key(), it.value());
+                }
+                if (!sources.isEmpty())
+                    sense["sentenceSources"] = sources;
                 for (const auto &sentence : incomingSense.value("sentences").toStringList()) {
                     if (!sentences.contains(sentence))
                         sentences.append(sentence);
@@ -3510,6 +3559,7 @@ bool Backend::deleteNotebookWord(const QString &word)
             if (!sense.contains("originalDefinition") && !sense.value("contextualDefinition").toBool())
                 continue;
             sense.remove("recorded");
+            sense.remove("sentenceSources");
             sense["sentences"] = QStringList{};
             rewrites.append(sense);
         }

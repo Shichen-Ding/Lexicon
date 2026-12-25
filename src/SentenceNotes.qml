@@ -14,6 +14,11 @@ Column {
     property string partOfSpeech: ""
     property string source: ""
     property var sentences: []
+    property var sentenceSources: ({})
+
+    function attribution(text) {
+        return Object.prototype.hasOwnProperty.call(sentenceSources, text) ? sentenceSources[text] : ""
+    }
     property var wordsBySentence: null
     property var linkTargets: null
     property string linkSignature: ""
@@ -392,6 +397,18 @@ Column {
                     }
 
                     Label {
+                        width: parent.width
+                        visible: !savedSentence.revising && text.length > 0
+                        text: notes.attribution(savedSentence.modelData)
+                        textFormat: Text.PlainText
+                        Accessible.name: qsTr("Source: %1").arg(text)
+                        color: notes.neutralInk
+                        opacity: 0.72
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                        wrapMode: Text.Wrap
+                    }
+
+                    Label {
                         id: deleteFailure
                         width: parent.width
                         visible: false
@@ -470,6 +487,7 @@ Column {
 
             TextArea {
                 id: sentence
+                objectName: "sentenceDraft"
                 font.family: lexiconTextFamily
                 width: editor.width
                 placeholderText: qsTr("Paste or type a source sentence")
@@ -493,49 +511,113 @@ Column {
                 }
             }
 
-            Row {
-                spacing: 8
+            GridLayout {
+                width: parent.width
+                columns: width >= actions.implicitWidth + picker.implicitWidth + columnSpacing ? 2 : 1
+                columnSpacing: 12
+                rowSpacing: 2
 
-                Button {
-                    ClickCursor {}
-                    text: qsTr("Save sentence")
-                    enabled: sentence.text.trim().length > 0
-                    onClicked: {
-                        // A successful save may synchronously replace this delegate.
-                        const target = notes
-                        const original = target.originalSentence
-                        const reveal = !original && !target.expanded
-                        if (reveal)
-                            target.disclosureToggled(true)
-                        const saved = original
-                            ? backend.reviseSentence(notes.word, notes.partOfSpeech, notes.definition,
-                                                     original, sentence.text)
-                            : backend.saveSentence(notes.word, notes.partOfSpeech, notes.definition,
-                                                   sentence.text, notes.source)
-                        if (!target)
-                            return
-                        if (saved) {
-                            if (!original)
-                                target.additionDraft = ""
-                            target.originalSentence = null
-                        } else {
+                Row {
+                    id: actions
+                    Layout.alignment: Qt.AlignLeft
+                    spacing: 8
+
+                    Button {
+                        ClickCursor {}
+                        objectName: "saveSentenceButton"
+                        text: qsTr("Save sentence")
+                        enabled: sentence.text.trim().length > 0 && (!picker.creating
+                            || (picker.value.length > 0 && picker.value !== "-"))
+                        onClicked: {
+                            // A successful save may synchronously replace this delegate.
+                            const target = notes
+                            const original = target.originalSentence
+                            const reveal = !original && !target.expanded
                             if (reveal)
-                                target.disclosureToggled(false)
-                            failure.visible = true
+                                target.disclosureToggled(true)
+                            const saved = original
+                                ? backend.reviseSentence(notes.word, notes.partOfSpeech, notes.definition,
+                                                         original, sentence.text, picker.value)
+                                : backend.saveSentence(notes.word, notes.partOfSpeech, notes.definition,
+                                                       sentence.text, notes.source, picker.value)
+                            if (!target)
+                                return
+                            if (saved) {
+                                if (!original)
+                                    target.additionDraft = ""
+                                target.originalSentence = null
+                            } else {
+                                if (reveal)
+                                    target.disclosureToggled(false)
+                                failure.visible = true
+                            }
+                        }
+                    }
+
+                    Button {
+                        ClickCursor {}
+                        text: qsTr("Cancel")
+                        flat: true
+                        onClicked: {
+                            if (!editor.original)
+                                notes.additionDraft = ""
+                            notes.originalSentence = null
                         }
                     }
                 }
 
-                Button {
-                    ClickCursor {}
-                    text: qsTr("Cancel")
-                    flat: true
-                    onClicked: {
-                        if (!editor.original)
-                            notes.additionDraft = ""
-                        notes.originalSentence = null
+                RowLayout {
+                    id: picker
+                    Layout.alignment: Qt.AlignRight
+                    Layout.maximumWidth: editor.width
+                    spacing: 6
+                    readonly property var names: backend.sentenceSources()
+                    property bool creating: false
+                    readonly property string value: creating ? newName.text.trim()
+                        : names[choices.currentIndex] ?? ""
+
+                    ControlsImpl.IconImage {
+                        source: "qrc:/icons/wordbook.svg"
+                        sourceSize: Qt.size(17, 17)
+                        color: notes.neutralInk
+                        opacity: 0.72
+                    }
+                    Label {
+                        text: qsTr("Source")
+                        color: notes.neutralInk
+                        opacity: 0.72
+                    }
+                    Dropdown {
+                        id: choices
+                        objectName: "sentenceSourcePicker"
+                        Layout.preferredWidth: 148
+                        Layout.minimumWidth: 66
+                        menuWidth: Math.max(width, 252)
+                        markSelection: true
+                        Accessible.name: qsTr("Sentence source")
+                        model: picker.names.concat(["-", qsTr("+ New source")])
+                        Component.onCompleted: {
+                            const index = picker.names.indexOf(notes.attribution(editor.original))
+                            currentIndex = index < 0 ? picker.names.length : index
+                        }
+                        onActivated: index => {
+                            picker.creating = index === picker.names.length + 1
+                            if (picker.creating)
+                                newName.forceActiveFocus()
+                        }
                     }
                 }
+            }
+
+            TextField {
+                id: newName
+                objectName: "sentenceSourceName"
+                visible: picker.creating
+                width: parent.width
+                maximumLength: 128
+                placeholderText: qsTr("New source name")
+                Accessible.name: placeholderText
+                onAccepted: sentence.forceActiveFocus()
             }
 
             Label {
