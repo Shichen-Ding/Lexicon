@@ -3137,6 +3137,63 @@ QString Backend::savedSentenceSource(const QString &sentence) const
     return matchingSource(m_notebook, sentence.trimmed());
 }
 
+bool Backend::renameSentenceSource(const QString &source, const QString &replacement)
+{
+    const auto name = replacement.trimmed();
+    if (source.isEmpty() || name.isEmpty() || name == "-" || name.size() > 128 || name == source)
+        return false;
+
+    m_writingSettings.sync();
+    auto names = m_writingSettings.value("sentenceSources").toStringList();
+    if (names.contains(name))
+        return false;
+
+    const bool saved = updateNotebook([&](QVariantList &entries) {
+        bool found = names.contains(source);
+        for (qsizetype i = 0; i < entries.size(); ++i) {
+            auto entry = entries.at(i).toMap();
+            auto senses = entry.value("senses").toList();
+            bool changed = false;
+            for (qsizetype j = 0; j < senses.size(); ++j) {
+                auto sense = senses.at(j).toMap();
+                auto sources = sense.value("sentenceSources").toMap();
+                if (sources.isEmpty())
+                    continue;
+                bool renamed = false;
+                for (auto &value : sources) {
+                    if (value.toString() == name)
+                        return false;
+                    if (value.toString() == source) {
+                        value = name;
+                        renamed = true;
+                    }
+                }
+                if (renamed) {
+                    sense["sentenceSources"] = sources;
+                    senses[j] = sense;
+                    changed = true;
+                }
+            }
+            if (changed) {
+                entry["senses"] = senses;
+                entries[i] = entry;
+                found = true;
+            }
+        }
+        return found;
+    }, Backup::BeforeChange);
+    if (!saved)
+        return false;
+
+    names.removeAll(source);
+    names.append(name);
+    m_writingSettings.setValue("sentenceSources", names);
+    if (m_writingSettings.value("lastSentenceSource").toString() == source)
+        m_writingSettings.setValue("lastSentenceSource", name);
+    m_writingSettings.sync();
+    return m_writingSettings.status() == QSettings::NoError;
+}
+
 bool Backend::saveSentenceSource(const QString &source)
 {
     const auto name = source.trimmed();

@@ -13,6 +13,7 @@ Rectangle {
     property var highlightDefinition: null
     property var highlightSentence: null
     property color deleteColor: "#ff777e"
+    signal sourceChanging()
     signal lookupRequested(string word)
     signal deleteRequested(string word)
     signal wordLinkActivated(string word)
@@ -316,6 +317,7 @@ Rectangle {
                     SentenceNotes {
                         id: savedSenseNotes
                         editableAttribution: true
+                        onSourceChanging: card.sourceChanging()
                         sentenceEditors: card.sentenceEditors
                         Layout.fillWidth: true
                         word: card.entry ? card.entry.word : ""

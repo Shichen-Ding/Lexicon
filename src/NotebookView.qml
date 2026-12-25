@@ -1583,6 +1583,7 @@ Column {
 
             NavigableList {
                 id: wordList
+                objectName: "wordbookList"
                 visible: !notebook.compactNavigation
                 anchors.top: browserControls.bottom
                 anchors.topMargin: 15
@@ -1625,12 +1626,51 @@ Column {
                     currentIndex = selectionIndex
                 }
 
+                // The sorted model is replaced synchronously when an attribution changes.
+                // Anchor the headword itself, since its new row may gain or lose a heading.
+                property var sourceAnchor: null
+
+                function rememberPosition() {
+                    if (!visible || !currentItem || !notebook.entry)
+                        return
+                    notebook.selectedWord = notebook.entry.word
+                    const offset = currentItem.y + currentItem.selectionY - contentY
+                    sourceAnchor = { word: notebook.selectedWord, offset: offset }
+                    reveal.cancel()
+                    Qt.callLater(restorePosition)
+                }
+
+                function restorePosition() {
+                    const anchor = sourceAnchor
+                    sourceAnchor = null
+                    if (!visible || !anchor || notebook.entry?.word !== anchor.word)
+                        return
+                    if (notebook.useGroupFolds) {
+                        const row = notebook.words.find(item => item.word === anchor.word)
+                        if (row && notebook.foldedGroups[row.groupKey])
+                            notebook.toggleGroup(row.groupKey)
+                    }
+                    syncSelection()
+                    if (currentIndex < 0)
+                        return
+                    reveal.cancel()
+                    forceLayout()
+                    positionViewAtIndex(currentIndex, ListView.Center)
+                    forceLayout()
+                    if (!currentItem)
+                        return
+                    const inset = notebook.grouped ? notebook.groupHeadingHeight : 0
+                    const offset = Math.max(inset, Math.min(anchor.offset, height - currentItem.selectionHeight))
+                    const target = currentItem.y + currentItem.selectionY - offset
+                    contentY = Math.max(originY, Math.min(target, originY + contentHeight - height))
+                }
+
                 onSelectionIndexChanged: syncSelection()
                 onModelChanged: {
                     reveal.cancel()
                     Qt.callLater(syncSelection)
                 }
-                onCurrentItemChanged: Qt.callLater(wordList.reveal.showItem)
+                onCurrentItemChanged: if (!sourceAnchor) Qt.callLater(wordList.reveal.showItem)
                 onVisibleChanged: if (visible) Qt.callLater(wordList.reveal.showItem)
 
                 highlight: Rectangle {
@@ -1850,6 +1890,7 @@ Column {
         }
 
         WordCard {
+            onSourceChanging: wordList.rememberPosition()
             modelSettings: notebook.modelSettings
             visible: notebook.entry !== null
             radius: Window.window.searchRadius

@@ -256,6 +256,7 @@ public:
     Q_INVOKABLE QStringList sentenceSources() const;
     Q_INVOKABLE QString lastSentenceSource();
     Q_INVOKABLE QString savedSentenceSource(const QString &sentence) const;
+    Q_INVOKABLE bool renameSentenceSource(const QString &source, const QString &replacement);
     Q_INVOKABLE bool saveSentenceSource(const QString &source);
     Q_INVOKABLE bool saveSentence(const QString &word, const QString &partOfSpeech,
                                   const QString &definition, const QString &sentence,

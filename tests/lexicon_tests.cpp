@@ -1040,6 +1040,34 @@ private slots:
         QCOMPARE(rows().property(2).property("sourceName").toString(), "Journal");
         backend.setWordbookSortOrder(3);
         QVERIFY(rows().property(0).property("groupKey").isNumber());
+
+        for (int i = 0; i < 40; ++i)
+            QVERIFY(backend.saveSentence(QString("item%1").arg(i), "noun", "Item", QString("Sample %1.").arg(i)));
+        backend.setWordbookSortOrder(2);
+        auto *list = root->findChild<QQuickItem *>("wordbookList");
+        QVERIFY(list);
+        book->setProperty("selectedWord", "item25");
+        QTRY_VERIFY(list->isVisible() && list->height() > 0);
+        const auto offset = [&]() {
+            auto *item = list->property("currentItem").value<QQuickItem *>();
+            return item ? item->mapToItem(list, QPointF(0, item->property("selectionY").toReal())).y() : -1.;
+        };
+        QTRY_VERIFY(offset() > 0 && offset() < list->height());
+        QTest::qWait(300);
+        list->setProperty("contentY", list->property("contentY").toReal() + offset() - 100);
+        QVERIFY(QMetaObject::invokeMethod(list, "rememberPosition"));
+        QVERIFY(backend.reviseSentence("item25", "noun", "Item", "Sample 25.", "Sample 25.", "Journal"));
+        QTest::qWait(350);
+        QCOMPARE(book->property("selectedWord").toString(), "item25");
+        QVERIFY(qAbs(offset() - 100) < 2);
+
+        backend.setWordbookSortOrder(5);
+        QTest::qWait(300);
+        QVERIFY(QMetaObject::invokeMethod(list, "rememberPosition"));
+        QVERIFY(backend.reviseSentence("item25", "noun", "Item", "Sample 25.", "Sample 25.", QString("")));
+        QTest::qWait(350);
+        QCOMPARE(book->property("selectedWord").toString(), "item25");
+        QVERIFY(offset() >= 31 && offset() < list->height() - 20);
     }
 
     void dashboardTracksWordbookAndFitsSmallWindows()
@@ -1841,6 +1869,11 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
         auto *saveSource = root->findChild<QQuickItem *>("saveSourceButton");
         QVERIFY(saveSource && !saveSource->isEnabled());
+        name->setProperty("text", "Disco");
+        QVERIFY(saveSource->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(saveSource, "clicked"));
+        QVERIFY(QMetaObject::invokeMethod(picker, "editOption", Q_ARG(int, 0)));
+        QCOMPARE(name->property("text").toString(), "Disco");
         name->setProperty("text", "Disco Elysium");
         QVERIFY(saveSource->isEnabled());
         QVERIFY(QMetaObject::invokeMethod(saveSource, "clicked"));
@@ -1916,6 +1949,29 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 2)));
         draft->setProperty("text", "Another test. ");
         QCOMPARE(picker->property("currentText").toString(), "-");
+    }
+
+    void renameSourceUpdatesEveryCopyAndDefault()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentenceSource("Other"));
+        QVERIFY(backend.saveSentenceSource("Game"));
+        QVERIFY(backend.saveSentence("one", "noun", "First", "Sample.", "cambridge", "Game"));
+        QVERIFY(backend.saveSentence("two", "noun", "Second", "Sample.", {}, "Game"));
+        QVERIFY(backend.saveSentence("two", "noun", "Second", "Different.", {}, "Game"));
+        QVERIFY(!backend.renameSentenceSource("Game", "Other"));
+        QVERIFY(!backend.renameSentenceSource("Game", "-"));
+        QVERIFY(!backend.renameSentenceSource("Unknown", "New"));
+        QVERIFY(backend.renameSentenceSource("Game", " Game 2 "));
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.lastSentenceSource(), "Game 2");
+        QCOMPARE(reopened.sentenceSources(), QStringList({"Game 2", "Other"}));
+        QCOMPARE(reopened.savedSentenceSource("Sample."), "Game 2");
+        QCOMPARE(reopened.savedSentenceSource("Different."), "Game 2");
+        QCOMPARE(reopened.notebook().last().toMap().value("source").toString(), "cambridge");
+        QVERIFY(reopened.renameSentenceSource("Other", "Book"));
+        QCOMPARE(reopened.lastSentenceSource(), "Game 2");
     }
 
     void matchingSentencesShareSourcesAcrossWordsAndMeanings()

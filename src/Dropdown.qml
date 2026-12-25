@@ -8,6 +8,8 @@ ComboBox {
 
     property real menuWidth: width
     property bool markSelection: false
+    property int editableOptionCount: 0
+    signal editOption(int index)
     property size chevronSize: Qt.size(20, 20)
     property real chevronInset: padding
     property color chevronColor: "transparent"
@@ -64,15 +66,37 @@ ComboBox {
         contentItem: Label {
             text: option.text
             textFormat: Text.PlainText
-            rightPadding: control.markSelection && !control.mirrored ? 22 : 0
-            leftPadding: control.markSelection && control.mirrored ? 22 : 0
+            readonly property int extra: (control.markSelection ? 22 : 0) + editAction.width
+            rightPadding: control.mirrored ? 0 : extra
+            leftPadding: control.mirrored ? extra : 0
+            Loader {
+                id: editAction
+                active: option.index < control.editableOptionCount
+                width: active ? 32 : 0
+                height: control.optionHeight
+                anchors.verticalCenter: parent.verticalCenter
+                x: control.mirrored ? 0 : parent.width - width
+                sourceComponent: ToolButton {
+                    icon.source: "qrc:/icons/edit.svg"
+                    icon.width: 16
+                    icon.height: 16
+                    icon.color: hovered || visualFocus ? theme.accent : control.Material.foreground
+                    Accessible.name: qsTr("Rename %1").arg(option.text)
+                    HoverTip { visible: parent.hovered; text: parent.Accessible.name }
+                    ClickCursor {}
+                    onClicked: {
+                        control.popup.close()
+                        control.editOption(option.index)
+                    }
+                }
+            }
             ControlsImpl.IconImage {
                 visible: control.markSelection && option.selected
                 source: visible ? "qrc:/icons/check.svg" : ""
                 sourceSize: Qt.size(16, 16)
                 color: parent.color
                 anchors.verticalCenter: parent.verticalCenter
-                x: control.mirrored ? 0 : parent.width - width
+                x: control.mirrored ? editAction.width : parent.width - width - editAction.width
             }
             font: option.font
             color: control.Material.foreground

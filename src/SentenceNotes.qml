@@ -32,6 +32,7 @@ Column {
     readonly property bool motionEnabled: backend.animationsEnabled
         && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
     signal wordLinkActivated(string word)
+    signal sourceChanging()
     signal disclosureToggled(bool expanded)
 
     function escapeText(text) {
@@ -524,6 +525,7 @@ Column {
 
             function applySource() {
                 const target = notes
+                notes.sourceChanging()
                 const saved = backend.reviseSentence(notes.word, notes.partOfSpeech, notes.definition,
                                                       original, original, picker.value)
                 if (!target)
@@ -581,7 +583,7 @@ Column {
                         objectName: "saveSentenceButton"
                         visible: !notes.sourceOnly
                         text: qsTr("Save sentence")
-                        enabled: sentence.text.trim().length > 0 && (!picker.creating
+                        enabled: !picker.renaming && sentence.text.trim().length > 0 && (!picker.creating
                             || (picker.value.length > 0 && picker.value !== "-"))
                         onClicked: {
                             // A successful save may synchronously replace this delegate.
@@ -590,6 +592,8 @@ Column {
                             const reveal = !original && !target.expanded
                             if (reveal)
                                 target.disclosureToggled(true)
+                            if (picker.value !== target.attribution(original))
+                                target.sourceChanging()
                             const saved = original
                                 ? backend.reviseSentence(notes.word, notes.partOfSpeech, notes.definition,
                                                          original, sentence.text, picker.value)
@@ -629,6 +633,8 @@ Column {
                     readonly property string lastSource: editor.original ? "" : backend.lastSentenceSource()
                     property var names: backend.sentenceSources()
                     property bool creating: false
+                    property string renameFrom: ""
+                    readonly property bool renaming: renameFrom.length > 0
                     readonly property string value: creating ? newName.text.trim()
                         : names[choices.currentIndex] ?? ""
 
@@ -679,6 +685,31 @@ Column {
                         }
                         menuWidth: Math.max(width, 252)
                         markSelection: true
+                        editableOptionCount: picker.names.length
+                        onEditOption: index => {
+                            picker.creating = false
+                            picker.renameFrom = picker.names[index]
+                            newName.text = picker.renameFrom
+                            newName.forceActiveFocus()
+                            newName.selectAll()
+                        }
+                        Connections {
+                            target: choices.popup
+                            function onClosed() {
+                                if (picker.renaming || picker.creating) {
+                                    newName.forceActiveFocus()
+                                    if (picker.renaming)
+                                        newName.selectAll()
+                                }
+                            }
+                        }
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_F2 && currentIndex < editableOptionCount && currentIndex >= 0) {
+                                popup.close()
+                                editOption(currentIndex)
+                                event.accepted = true
+                            }
+                        }
                         Accessible.name: qsTr("Sentence source")
                         model: picker.names.concat(["-", qsTr("+ New source")])
                         property bool manual: false
@@ -705,6 +736,10 @@ Column {
                         }
                         onActivated: index => {
                             manual = true
+                            if (picker.renaming) {
+                                picker.renameFrom = ""
+                                newName.clear()
+                            }
                             picker.creating = index === picker.names.length + 1
                             if (picker.creating)
                                 newName.forceActiveFocus()
@@ -716,7 +751,7 @@ Column {
             }
 
             GridLayout {
-                visible: picker.creating
+                visible: picker.creating || picker.renaming
                 width: parent.width
                 columns: width >= saveSource.implicitWidth + 150 ? 2 : 1
                 columnSpacing: 8
@@ -728,7 +763,7 @@ Column {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     maximumLength: 128
-                    placeholderText: qsTr("New source name")
+                    placeholderText: picker.renaming ? qsTr("Rename source everywhere") : qsTr("New source name")
                     Accessible.name: placeholderText
                     onTextChanged: sourceFailure.visible = false
                     onAccepted: if (saveSource.enabled) saveSource.click()
@@ -738,12 +773,44 @@ Column {
                     id: saveSource
                     objectName: "saveSourceButton"
                     Layout.alignment: Qt.AlignRight
-                    text: qsTr("Save source")
-                    enabled: picker.creating && picker.value.length > 0 && picker.value !== "-"
+                    text: picker.renaming ? qsTr("Rename") : qsTr("Save source")
+                    enabled: newName.text.trim().length > 0 && newName.text.trim() !== "-"
+                        && newName.text.trim() !== picker.renameFrom
                     ClickCursor {}
                     onClicked: {
-                        const name = picker.value
+                        const name = newName.text.trim()
+                        if (picker.renaming) {
+                            const old = picker.renameFrom
+                            const selected = picker.value === old ? name : picker.value
+                            if (picker.names.includes(name)) {
+                                sourceFailure.text = qsTr("That source already exists.")
+                                sourceFailure.visible = true
+                                return
+                            }
+                            const target = notes
+                            notes.sourceChanging()
+                            const saved = backend.renameSentenceSource(old, name)
+                            if (!target)
+                                return
+                            if (!saved) {
+                                sourceFailure.text = qsTr("Could not rename the source.")
+                                sourceFailure.visible = true
+                                return
+                            }
+                            if (notes.sourceOnly) {
+                                target.originalSentence = null
+                                return
+                            }
+                            choices.manual = true
+                            picker.names = backend.sentenceSources()
+                            choices.currentIndex = selected ? picker.names.indexOf(selected) : picker.names.length
+                            picker.renameFrom = ""
+                            newName.clear()
+                            sentence.forceActiveFocus()
+                            return
+                        }
                         if (!backend.saveSentenceSource(name)) {
+                            sourceFailure.text = qsTr("Could not save the source. Try again.")
                             sourceFailure.visible = true
                             return
                         }
