@@ -1,7 +1,0 @@
-- **Meaning Match** Try two choices here. In Practice, pick from three and use your own sentences as hints.
-- **Unlockables** Don’t take them for granted. Some surprises have to be earned.
-- **Practice goals** Collect words to unlock exercises. In this demo, drag the slider to 3 to try it.
-- **New badges** Spot something new in Wordbook or Practice? Open it to clear the badge.
-- **Data & Sync** GitHub sync, imports, exports and backups now share a home in Settings.
-- **Experimental features** Experimental features are now hidden by default. Bring back Wordmap and Notepad in Settings → Appearance.
-- **Developer previews** Missed a surprise? Replay badges, unlocks and this tour in Settings → Developer.
