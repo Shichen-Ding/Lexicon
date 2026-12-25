@@ -19,6 +19,14 @@ Column {
     readonly property int small: Typography.scaled(14, backend.fontSizePercent, Window.window)
     readonly property int normal: Typography.scaled(17, backend.fontSizePercent, Window.window)
 
+    component PartOfSpeech: Label {
+        textFormat: Text.PlainText
+        font.pixelSize: game.small
+        font.italic: true
+        color: theme.accent
+        wrapMode: Text.Wrap
+    }
+
     function next() {
         submitted = false
         selected = -1
@@ -121,25 +129,52 @@ Column {
                 }
                 contentItem: Column {
                     spacing: 6
-                    Label {
-                        id: headword
+                    RowLayout {
                         width: parent.width - 36
-                        text: card.modelData.word
-                        textFormat: Text.PlainText
-                        font.pixelSize: game.normal
-                        font.weight: Font.Medium
-                        wrapMode: Text.Wrap
+                        spacing: 8
+                        Label {
+                            id: headword
+                            Layout.maximumWidth: parent.width
+                            Layout.alignment: Qt.AlignBaseline
+                            text: card.modelData.word
+                            textFormat: Text.PlainText
+                            font.pixelSize: game.normal
+                            font.weight: Font.Medium
+                            wrapMode: Text.Wrap
+                        }
+                        PartOfSpeech {
+                            visible: game.submitted
+                            Layout.alignment: Qt.AlignBaseline
+                            Layout.maximumWidth: parent.width * 0.45
+                            text: card.modelData.groups[0].label
+                        }
+                        Item { Layout.fillWidth: true }
                     }
                     Repeater {
-                        model: game.solved ? card.modelData.senses : []
-                        delegate: Label {
+                        model: game.submitted ? card.modelData.groups : []
+                        delegate: Column {
+                            required property int index
                             required property var modelData
                             width: parent.width
-                            text: modelData.partOfSpeech + "  ·  " + Typography.definitionText(modelData.definition)
-                            textFormat: Text.PlainText
-                            font.pixelSize: game.small
-                            color: Window.window.textSecondary
-                            wrapMode: Text.Wrap
+                            spacing: 4
+                            PartOfSpeech {
+                                visible: parent.index > 0
+                                width: parent.width
+                                text: parent.modelData.label
+                            }
+                            Repeater {
+                                model: parent.modelData.definitions
+                                delegate: Label {
+                                    required property string modelData
+                                    objectName: "matchDefinition"
+                                    width: parent.width
+                                    text: Typography.definitionText(modelData)
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: game.small
+                                    color: Window.window.textSecondary
+                                    wrapMode: Text.Wrap
+                                }
+                            }
                         }
                     }
                     Repeater {

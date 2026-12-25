@@ -70,13 +70,25 @@ function shuffle(items) {
     return items
 }
 
+function makeCard(word, sense, pos) {
+    // Keep the tested part of speech first and preserve saved order within each group.
+    const groups = new Map([[pos, []]])
+    for (const saved of word.senses) {
+        const label = (saved.partOfSpeech || "").trim().toLowerCase()
+        if (!groups.has(label)) groups.set(label, [])
+        groups.get(label).push(saved.definition)
+    }
+    return { word: word.word, sentences: sense.sentences,
+             groups: Array.from(groups, ([label, definitions]) => ({ label, definitions })) }
+}
+
 function draw(pool, previous) {
     const targets = shuffle(pool.slice())
     const last = targets.indexOf(previous)
     if (last >= 0) targets.push(targets.splice(last, 1)[0])
     for (const target of targets) {
         const answer = target.word
-        const cards = [{ word: answer.word, senses: answer.senses, sentences: target.sense.sentences }]
+        const cards = [makeCard(answer, target.sense, target.pos)]
         // Sample within equal ranks. Phrase and unknown tiers aren't numeric rarities.
         const ranks = []
         for (const other of target.words) {
@@ -90,7 +102,7 @@ function draw(pool, previous) {
         for (const bucket of ranks) {
             if (!bucket) continue
             for (const other of shuffle(bucket)) {
-                cards.push({ word: other.word, senses: other.senses, sentences: other.choices[0].sentences })
+                cards.push(makeCard(other, other.choices[0], target.pos))
                 if (cards.length === 4) break
             }
             if (cards.length === 4) break

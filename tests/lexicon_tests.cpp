@@ -1803,6 +1803,25 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(!game->property("submitted").toBool());
         click(wrong, 40);
         QVERIFY(game->property("submitted").toBool());
+        const auto verifyMeanings = [&] {
+            QStringList meanings;
+            for (int i = 0; i < 4; ++i) {
+                const auto before = meanings.size();
+                const auto collect = [&](auto &&self, QQuickItem *item) -> void {
+                    const auto text = item->property("text").toString();
+                    if (item->objectName() == "matchDefinition")
+                        meanings.append(text);
+                    for (auto *child : item->childItems())
+                        self(self, child);
+                };
+                collect(collect, card(i));
+                QVERIFY(meanings.size() > before);
+            }
+            QCOMPARE(meanings.size(), 6);
+            QVERIFY(meanings.contains("Tilt sideways"));
+        };
+        verifyMeanings();
+        QTest::qWait(100);
         click(correct, 376);
         QCOMPARE(game->property("hints").toInt(), 2);
         QTest::qWait(900);
@@ -1818,21 +1837,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QTest::qWait(900);
         QVERIFY(game->property("solved").toBool());
         QVERIFY(next->isVisible());
-        QStringList meanings;
-        for (int i = 0; i < 4; ++i) {
-            const auto before = meanings.size();
-            const auto collect = [&](auto &&self, QQuickItem *item) -> void {
-                const auto text = item->property("text").toString();
-                if (text.contains("  ·  "))
-                    meanings.append(text);
-                for (auto *child : item->childItems())
-                    self(self, child);
-            };
-            collect(collect, card(i));
-            QVERIFY(meanings.size() > before);
-        }
-        QCOMPARE(meanings.size(), 6);
-        QVERIFY(meanings.contains("verb  ·  Tilt sideways"));
+        verifyMeanings();
         QTest::mouseClick(window, Qt::LeftButton, {}, next->mapToScene(next->boundingRect().center()).toPoint());
         QCOMPARE(game->property("selected").toInt(), -1);
         QCOMPARE(game->property("hints").toInt(), 2);
