@@ -43,6 +43,7 @@ ColumnLayout {
         required property string glyph
         property bool divider: true
         property color ink: theme.accent
+        property color labelColor: Window.window.textPrimary
         Layout.fillWidth: true
         Layout.minimumHeight: 43
         horizontalPadding: panel.inset
@@ -75,7 +76,7 @@ ColumnLayout {
             Label {
                 Layout.fillWidth: true
                 text: row.text
-                color: Window.window.textPrimary
+                color: row.labelColor
                 font.pixelSize: panel.normal
                 wrapMode: Text.Wrap
             }
@@ -143,7 +144,8 @@ ColumnLayout {
             }
             ActionRow {
                 glyph: "disconnect"
-                ink: Window.window.textSecondary
+                ink: "#ff777e"
+                labelColor: ink
                 text: qsTr("Disconnect")
                 visible: panel.connected
                 enabled: !panel.busy
