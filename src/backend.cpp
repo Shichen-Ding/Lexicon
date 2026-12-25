@@ -3081,9 +3081,24 @@ void Backend::markNotebookWordOpened(const QString &word)
     emit newNotebookWordsChanged();
 }
 
+bool Backend::saveSentenceSource(const QString &source)
+{
+    const auto name = source.trimmed();
+    if (name.isEmpty() || name == "-" || name.size() > 128)
+        return false;
+    auto names = m_writingSettings.value("sentenceSources").toStringList();
+    if (!names.contains(name)) {
+        names.append(name);
+        m_writingSettings.setValue("sentenceSources", names);
+    }
+    m_writingSettings.sync();
+    return m_writingSettings.status() == QSettings::NoError;
+}
+
 QStringList Backend::sentenceSources() const
 {
-    QSet<QString> names;
+    const auto saved = m_writingSettings.value("sentenceSources").toStringList();
+    QSet<QString> names(saved.begin(), saved.end());
     for (const auto &entry : m_notebook) {
         for (const auto &sense : entry.toMap().value("senses").toList()) {
             const auto sources = sense.toMap().value("sentenceSources").toMap();

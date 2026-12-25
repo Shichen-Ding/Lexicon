@@ -1761,7 +1761,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
             import QtQuick.Controls
             ApplicationWindow {
                 visible: true
-                width: 620
+                width: 440
                 height: 450
                 SentenceNotes {
                     objectName: "notes"
@@ -1781,14 +1781,30 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         auto *name = root->findChild<QQuickItem *>("sentenceSourceName");
         auto *save = root->findChild<QQuickItem *>("saveSentenceButton");
         QVERIFY(picker && draft && name && save);
+        const auto center = [](QQuickItem *item) {
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+        };
+        QTRY_VERIFY(qAbs(center(picker).y() - center(save).y()) < 1);
+        QVERIFY(draft->height() >= 120);
         QCOMPARE(picker->property("currentText").toString(), "-");
         picker->setProperty("currentIndex", 1);
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
-        draft->setProperty("text", "A test.");
-        QVERIFY(!save->isEnabled());
+        auto *saveSource = root->findChild<QQuickItem *>("saveSourceButton");
+        QVERIFY(saveSource && !saveSource->isEnabled());
         name->setProperty("text", "Disco Elysium");
+        QVERIFY(saveSource->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(saveSource, "clicked"));
+        QVERIFY(!name->isVisible());
+        QCOMPARE(picker->property("currentText").toString(), "Disco Elysium");
+        QVERIFY(!save->isEnabled());
+        QVERIFY(backend.notebook().isEmpty());
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.sentenceSources(), QStringList{"Disco Elysium"});
+        QVERIFY(!reopened.saveSentenceSource("-"));
+        draft->setProperty("text", "A test.");
         QVERIFY(save->isEnabled());
         QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QTRY_VERIFY(!root->findChild<QQuickItem *>("sentenceSourcePicker"));
         QCOMPARE(backend.sentenceSources(), QStringList{"Disco Elysium"});
         root->setProperty("width", 300);
         auto *notes = root->findChild<QQuickItem *>("notes");
@@ -1799,7 +1815,10 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         picker = root->findChild<QQuickItem *>("sentenceSourcePicker");
         picker->setProperty("currentIndex", 0);
         QCOMPARE(picker->property("currentText").toString(), "Disco Elysium");
-        QTRY_VERIFY(picker->mapToItem(notes, QPointF(picker->width(), 0)).x() <= notes->width());
+        QTRY_VERIFY(qAbs(picker->mapToItem(notes, QPointF(picker->width(), 0)).x() - notes->width()) < 1);
+        save = root->findChild<QQuickItem *>("saveSentenceButton");
+        QVERIFY(save);
+        QTRY_VERIFY(center(picker).y() > center(save).y());
     }
 
     void sentenceSourcesFollowEditsAndStaySeparateFromDictionaries()

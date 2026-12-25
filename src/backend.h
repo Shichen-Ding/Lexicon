@@ -254,6 +254,7 @@ public:
     Q_INVOKABLE bool isNewNotebookWord(const QString &word) const;
     Q_INVOKABLE void markNotebookWordOpened(const QString &word);
     Q_INVOKABLE QStringList sentenceSources() const;
+    Q_INVOKABLE bool saveSentenceSource(const QString &source);
     Q_INVOKABLE bool saveSentence(const QString &word, const QString &partOfSpeech,
                                   const QString &definition, const QString &sentence,
                                   const QString &source = {}, const QString &attribution = {});

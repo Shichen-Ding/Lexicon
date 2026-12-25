@@ -494,10 +494,10 @@ Column {
                 Accessible.name: editor.original.length ? qsTr("Edit sentence") : placeholderText
                 wrapMode: TextEdit.Wrap
                 font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
-                topPadding: editor.original.length ? 6 : 12
-                bottomPadding: topPadding
-                implicitHeight: Math.max(editor.original.length ? 0 : 72,
-                                         contentHeight + topPadding + bottomPadding)
+                topPadding: 18
+                bottomPadding: 14
+                height: Math.max(editor.original.length ? 72 : 132,
+                                 contentHeight + topPadding + bottomPadding)
 
                 onTextChanged: {
                     if (!editor.original && notes.originalSentence === "")
@@ -511,16 +511,17 @@ Column {
                 }
             }
 
-            GridLayout {
+            Item {
+                id: footer
                 width: parent.width
-                columns: width >= actions.implicitWidth + picker.implicitWidth + columnSpacing ? 2 : 1
-                columnSpacing: 12
-                rowSpacing: 2
+                readonly property real available: width - actions.width - 12 - caption.width - picker.spacing
+                readonly property bool stacked: available < 96
+                height: stacked ? actions.height + 4 + picker.height : Math.max(actions.height, picker.height)
 
                 Row {
                     id: actions
-                    Layout.alignment: Qt.AlignLeft
-                    spacing: 8
+                    y: footer.stacked ? 0 : (footer.height - height) / 2
+                    spacing: 4
 
                     Button {
                         ClickCursor {}
@@ -566,32 +567,61 @@ Column {
                     }
                 }
 
-                RowLayout {
+                Row {
                     id: picker
-                    Layout.alignment: Qt.AlignRight
-                    Layout.maximumWidth: editor.width
-                    spacing: 6
-                    readonly property var names: backend.sentenceSources()
+                    anchors.right: parent.right
+                    y: footer.stacked ? actions.height + 4 : (footer.height - height) / 2
+                    spacing: 10
+                    property var names: backend.sentenceSources()
                     property bool creating: false
                     readonly property string value: creating ? newName.text.trim()
                         : names[choices.currentIndex] ?? ""
 
-                    ControlsImpl.IconImage {
-                        source: "qrc:/icons/wordbook.svg"
-                        sourceSize: Qt.size(17, 17)
-                        color: notes.neutralInk
+                    Row {
+                        id: caption
+                        spacing: 7
+                        anchors.verticalCenter: parent.verticalCenter
                         opacity: 0.72
-                    }
-                    Label {
-                        text: qsTr("Source")
-                        color: notes.neutralInk
-                        opacity: 0.72
+                        ControlsImpl.IconImage {
+                            source: "qrc:/icons/open-book.svg"
+                            sourceSize: Qt.size(18, 18)
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: notes.neutralInk
+                        }
+                        Label {
+                            text: qsTr("Source")
+                            color: notes.neutralInk
+                            font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                     }
                     Dropdown {
                         id: choices
                         objectName: "sentenceSourcePicker"
-                        Layout.preferredWidth: 148
-                        Layout.minimumWidth: 66
+                        width: Math.min(140, footer.stacked ? footer.width - caption.width - picker.spacing
+                                                           : footer.available)
+                        height: Math.max(42, font.pixelSize + 22)
+                        font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                        leftPadding: mirrored ? 30 : 10
+                        rightPadding: mirrored ? 10 : 30
+                        topPadding: 0
+                        bottomPadding: 0
+                        contentItem: Label {
+                            text: choices.displayText
+                            textFormat: Text.PlainText
+                            font: choices.font
+                            color: notes.neutralInk
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        chevronInset: 8
+                        chevronSize: Qt.size(16, 16)
+                        chevronColor: Qt.alpha(notes.neutralInk, 0.8)
+                        background: Rectangle {
+                            radius: 6
+                            color: Qt.alpha(notes.neutralInk, choices.hovered ? 0.09 : 0.045)
+                            border.color: choices.activeFocus ? theme.accent : Qt.alpha(notes.neutralInk, 0.16)
+                        }
                         menuWidth: Math.max(width, 252)
                         markSelection: true
                         Accessible.name: qsTr("Sentence source")
@@ -609,15 +639,53 @@ Column {
                 }
             }
 
-            TextField {
-                id: newName
-                objectName: "sentenceSourceName"
+            GridLayout {
                 visible: picker.creating
                 width: parent.width
-                maximumLength: 128
-                placeholderText: qsTr("New source name")
-                Accessible.name: placeholderText
-                onAccepted: sentence.forceActiveFocus()
+                columns: width >= saveSource.implicitWidth + 150 ? 2 : 1
+                columnSpacing: 8
+                rowSpacing: 0
+
+                TextField {
+                    id: newName
+                    objectName: "sentenceSourceName"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    maximumLength: 128
+                    placeholderText: qsTr("New source name")
+                    Accessible.name: placeholderText
+                    onTextChanged: sourceFailure.visible = false
+                    onAccepted: if (saveSource.enabled) saveSource.click()
+                }
+
+                Button {
+                    id: saveSource
+                    objectName: "saveSourceButton"
+                    Layout.alignment: Qt.AlignRight
+                    text: qsTr("Save source")
+                    enabled: picker.creating && picker.value.length > 0 && picker.value !== "-"
+                    ClickCursor {}
+                    onClicked: {
+                        const name = picker.value
+                        if (!backend.saveSentenceSource(name)) {
+                            sourceFailure.visible = true
+                            return
+                        }
+                        picker.names = backend.sentenceSources()
+                        choices.currentIndex = picker.names.indexOf(name)
+                        picker.creating = false
+                        newName.clear()
+                        sentence.forceActiveFocus()
+                    }
+                }
+            }
+
+            Label {
+                id: sourceFailure
+                width: parent.width
+                visible: false
+                text: qsTr("Could not save the source. Try again.")
+                wrapMode: Text.Wrap
             }
 
             Label {
