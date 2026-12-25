@@ -1,0 +1,1 @@
+- **Mac updates** Lexicon checks for releases with a Mac download. Windows and Arch Linux continue to receive patch releases.

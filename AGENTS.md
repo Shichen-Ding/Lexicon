@@ -1,6 +1,8 @@
 # Lexicon releases
 
 - A general request to publish Lexicon covers the Windows x64 ZIP and the Arch Linux x86-64 package.
+- Ship macOS on new minor or major versions only, starting with v0.3.0, unless explicitly requested. For patch releases, skip the Mac build, retain the versioned Mac download in README and link the existing DMG in the release notes. Never point Mac downloads at `releases/latest`.
+- For a Mac release, update the README link, manually dispatch `macos.yml` on the release commit, verify its SHA, universal slices, signature, migration and startup, and extract and verify the DMG before publishing.
 - Bump the Android package version and publish an Android APK only when the user explicitly requests an Android release. The most recent Android APK remains available on its original GitHub release.
 
 ## What’s New

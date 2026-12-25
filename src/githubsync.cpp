@@ -203,7 +203,13 @@ void Backend::checkForUpdates(bool manual)
     const auto complete = [this, process, manual](bool ok) {
         m_releaseCheck = nullptr;
         process->deleteLater();
-        const auto release = QJsonDocument::fromJson(process->readAllStandardOutput()).object();
+        // macOS returns one matching release per line, newest first across pages.
+        const auto output = process->readAllStandardOutput();
+#ifdef Q_OS_MACOS
+        const auto release = QJsonDocument::fromJson(output.left(output.indexOf('\n'))).object();
+#else
+        const auto release = QJsonDocument::fromJson(output).object();
+#endif
         m_updateAsset = {};
         const QString tag = release.value("tag_name").toString();
         static const QRegularExpression versionTag(QStringLiteral(R"(\Av([0-9]+\.[0-9]+\.[0-9]+)\z)"));
@@ -270,8 +276,19 @@ void Backend::checkForUpdates(bool manual)
         if (process->state() != QProcess::NotRunning)
             process->kill();
     });
-    process->start(gitHubExecutable(process->processEnvironment()),
-                   {"api", "--hostname", "github.com", "repos/Shichen-Ding/lexicon/releases/latest"});
+    QStringList arguments{"api", "--hostname", "github.com"};
+#ifdef Q_OS_MACOS
+    // Patch releases can omit the DMG. Keep older Mac updates discoverable.
+    arguments << "repos/Shichen-Ding/lexicon/releases?per_page=100" << "--paginate" << "--jq"
+              << R"jq(.[] | select(.draft == false and .prerelease == false
+                       and (.tag_name | test("^v[0-9]+[.][0-9]+[.][0-9]+$"))
+                       and any(.assets[]; .name == "Lexicon-macOS-universal.dmg"
+                               and .state == "uploaded" and .size > 0))
+                       | {tag_name, body} | @json)jq";
+#else
+    arguments << "repos/Shichen-Ding/lexicon/releases/latest";
+#endif
+    process->start(gitHubExecutable(process->processEnvironment()), arguments);
 }
 
 void Backend::runUpdateProcess(const QString &program, const QStringList &arguments, int timeout,

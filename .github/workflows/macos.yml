@@ -1,7 +1,6 @@
 name: macOS package
 on:
-  push:
-    branches: [main]
+  # Dispatch on the release commit before publishing a new minor or major version.
   workflow_dispatch:
 
 permissions:
