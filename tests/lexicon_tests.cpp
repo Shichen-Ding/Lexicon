@@ -454,6 +454,34 @@ private slots:
         QVERIFY(reopened.sentenceUsage().isEmpty());
     }
 
+    void developerReplaysOnlyLocalNotices()
+    {
+        QTemporaryDir dir;
+        write(dir.filePath("notebook.json"), R"([
+            {"word":"edited","created":"2020-01-01T12:00:00","updated":"2021-01-01T12:00:00","senses":[{"partOfSpeech":"noun","definition":"First","sentences":["A."]}]},
+            {"word":"latest","created":"2020-01-03T12:00:00","senses":[{"partOfSpeech":"noun","definition":"Third","sentences":["C."]}]},
+            {"word":"second","created":"2020-01-02T12:00:00","senses":[{"partOfSpeech":"noun","definition":"Second","sentences":["B."]}]}
+        ])");
+        Backend backend(dir.path());
+        const auto records = backend.notebook();
+        backend.replayCalendarUnlock();
+        QVERIFY(!backend.calendarUnlocked());
+        backend.savePracticeDraft("edited", "My draft", false, false);
+        backend.markPracticeOpened("match");
+        backend.markPracticeOpened("sentence");
+        backend.setSeenPracticeGoal(15);
+        backend.resetPracticeBadges();
+        QCOMPARE(backend.replayWordbookBadges(), 2);
+        Backend reopened(dir.path());
+        QVERIFY(reopened.openedPracticeExercises().isEmpty());
+        QCOMPARE(reopened.seenPracticeGoal(), 0);
+        QCOMPARE(reopened.sentencePractice("edited").value("draft").toString(), QString("My draft"));
+        QVERIFY(!reopened.isNewNotebookWord("edited"));
+        QVERIFY(reopened.isNewNotebookWord("latest"));
+        QVERIFY(reopened.isNewNotebookWord("second"));
+        QCOMPARE(reopened.notebook(), records);
+    }
+
     void calendarStreakCountsDistinctDaysAndStaysUnlocked()
     {
         QTemporaryDir dir;
@@ -519,6 +547,9 @@ private slots:
         Backend seen(dir.path());
         QVERIFY(seen.calendarUnlocked());
         QVERIFY(!seen.calendarNotice());
+        seen.replayCalendarUnlock();
+        QVERIFY(seen.calendarNotice());
+        QVERIFY(seen.calendarUnlocked());
     }
 
     void wordbookActivityKeepsEarlierEditDates()

@@ -1716,6 +1716,45 @@ void Backend::acknowledgeCalendar()
     emit calendarStatusChanged();
 }
 
+void Backend::replayCalendarUnlock()
+{
+    if (!m_calendarUnlocked)
+        return;
+    m_calendarSeen = false;
+    m_appearanceSettings.setValue("calendarSeen", false);
+    emit calendarStatusChanged();
+}
+
+void Backend::resetPracticeBadges()
+{
+    m_writingSettings.remove("openedPracticeExercises");
+    m_writingSettings.remove("seenPracticeGoal");
+    emit openedPracticeExercisesChanged();
+    emit seenPracticeGoalChanged();
+}
+
+int Backend::replayWordbookBadges()
+{
+    // Notebook order follows edits. Pick the two newest creations without sorting the book.
+    QList<QPair<QDateTime, QString>> latest;
+    for (const auto &value : m_notebook) {
+        const auto entry = value.toMap();
+        const auto created = QDateTime::fromString(entry.value("created").toString(), Qt::ISODateWithMs);
+        int index = 0;
+        while (index < latest.size() && latest.at(index).first >= created)
+            ++index;
+        if (index < 2) {
+            latest.insert(index, {created, entry.value("word").toString()});
+            if (latest.size() > 2)
+                latest.removeLast();
+        }
+    }
+    for (const auto &item : latest)
+        m_writingSettings.setValue(practiceKey(item.second) + "newWord", true);
+    emit newNotebookWordsChanged();
+    return latest.size();
+}
+
 int Backend::seenPracticeGoal() const
 {
     return m_writingSettings.value("seenPracticeGoal", 0).toInt();

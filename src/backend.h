@@ -198,6 +198,9 @@ public:
     int calendarDayGoal() const { return 3; }
     QVariantMap activityCounts() const;
     Q_INVOKABLE void acknowledgeCalendar();
+    Q_INVOKABLE void replayCalendarUnlock();
+    Q_INVOKABLE void resetPracticeBadges();
+    Q_INVOKABLE int replayWordbookBadges();
     int seenPracticeGoal() const;
     void setSeenPracticeGoal(int goal);
     QStringList openedPracticeExercises() const;

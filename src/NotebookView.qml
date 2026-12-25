@@ -520,7 +520,8 @@ Column {
             { label: qsTr("Appearance"), icon: "palette" },
             { label: qsTr("AI Model"), title: qsTr("Model settings"), icon: "robot" },
             { label: qsTr("Updates"), icon: "update" },
-            { label: qsTr("Dictionaries"), icon: "dictionary" }
+            { label: qsTr("Dictionaries"), icon: "dictionary" },
+            { label: qsTr("Developer"), icon: "developer" }
         ]
         onOpened: {
             settingsSections.itemAt(section)?.forceActiveFocus(Qt.OtherFocusReason)
@@ -647,6 +648,53 @@ Column {
                         font.pixelSize: Typography.scaled(20, backend.fontSizePercent, Window.window)
                         font.weight: Font.DemiBold
                         wrapMode: Text.Wrap
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === 6
+                        onVisibleChanged: if (!visible) feedback.text = ""
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Replay notifications on this device. Your saved words, sentences and streak stay intact.")
+                            color: Window.window.textSecondary
+                            wrapMode: Text.Wrap
+                        }
+                        Button {
+                            text: qsTr("Reset Practice badges")
+                            onClicked: {
+                                backend.resetPracticeBadges()
+                                feedback.text = qsTr("Unlocked exercises will show NEW until opened.")
+                            }
+                            ClickCursor {}
+                        }
+                        Button {
+                            text: qsTr("Replay Wordbook badges")
+                            enabled: backend.notebook.length > 0
+                            onClicked: {
+                                const count = backend.replayWordbookBadges()
+                                feedback.text = count === 1 ? qsTr("Marked the latest word NEW.")
+                                    : qsTr("Marked the two latest words NEW.")
+                            }
+                            ClickCursor {}
+                        }
+                        Button {
+                            text: qsTr("Replay calendar unlock")
+                            enabled: backend.calendarUnlocked
+                            onClicked: {
+                                backend.replayCalendarUnlock()
+                                feedback.text = qsTr("Open Activity Calendar to replay the unlock.")
+                            }
+                            ClickCursor {}
+                        }
+                        Label {
+                            id: feedback
+                            Layout.fillWidth: true
+                            color: theme.accent
+                            visible: text.length > 0
+                            wrapMode: Text.Wrap
+                        }
                     }
 
                     ColumnLayout {
