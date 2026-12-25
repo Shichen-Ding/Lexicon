@@ -521,7 +521,6 @@ Column {
         readonly property color navigationAccent: theme.accent
 
         property int section: 0
-        property int previousSection: 0
         property bool replayWarning: false
         readonly property bool warningVisible: section === 6 && (replayWarning || !backend.spoilersRevealed)
         onClosed: replayWarning = false
@@ -539,10 +538,7 @@ Column {
             Qt.callLater(settingsReveal.showItem)
         }
         onSectionChanged: {
-            if (section !== 6) {
-                previousSection = section
-                replayWarning = false
-            }
+            if (section !== 6) replayWarning = false
             settingsPageHint.stop()
             settingsPage.contentItem.contentY = 0
             Qt.callLater(settingsReveal.showItem)
@@ -657,13 +653,6 @@ Column {
                     SpoilerWarning {
                         Layout.fillWidth: true
                         visible: settingsDialog.warningVisible
-                        onDeclined: {
-                            if (settingsDialog.replayWarning)
-                                settingsDialog.replayWarning = false
-                            else
-                                settingsDialog.section = settingsDialog.previousSection
-                            settingsSections.itemAt(settingsDialog.section)?.forceActiveFocus()
-                        }
                         onAccepted: {
                             if (settingsDialog.replayWarning)
                                 settingsDialog.replayWarning = false
