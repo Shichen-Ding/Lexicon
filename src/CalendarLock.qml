@@ -51,14 +51,14 @@ Column {
         transformOrigin: Item.Top
         // Three swings at a constant period, with the amplitude tapering to rest.
         property real progress: 0
-        readonly property real swing: 7 * (1 - progress) ** 2 * Math.sin(6 * Math.PI * progress)
+        readonly property real swing: 9 * (1 - progress) ** 2 * Math.sin(6 * Math.PI * progress)
         rotation: gate.motionEnabled ? swing : 0
 
         SequentialAnimation {
             running: gate.visible && gate.earned && gate.motionEnabled && !releaseLock.running
             paused: running && !gate.Window.window.active
             loops: Animation.Infinite
-            NumberAnimation { target: suspension; property: "progress"; from: 0; to: 1; duration: 4080 }
+            NumberAnimation { target: suspension; property: "progress"; from: 0; to: 1; duration: 3720 }
             PauseAnimation { duration: 2600 }
         }
 
