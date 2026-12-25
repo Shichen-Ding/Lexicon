@@ -3672,11 +3672,22 @@ void Backend::reloadAppearanceSettings()
         m_pronunciationFormat = format;
         emit pronunciationFormatChanged();
     }
+    const bool revealed = m_appearanceSettings.value("spoilersRevealed", false).toBool();
+    if (revealed != m_spoilersRevealed) {
+        m_spoilersRevealed = revealed;
+        emit spoilersRevealedChanged();
+    }
     const bool animations = m_appearanceSettings.value("animationsEnabled", true).toBool();
     if (animations != m_animationsEnabled) {
         m_animationsEnabled = animations;
         emit animationsEnabledChanged();
     }
+}
+
+void Backend::revealSpoilers()
+{
+    m_appearanceSettings.setValue("spoilersRevealed", true);
+    reloadAppearanceSettings();
 }
 
 void Backend::setFontSizePercent(int percent)

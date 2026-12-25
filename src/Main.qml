@@ -146,15 +146,29 @@ ApplicationWindow {
         }
     }
 
-    Dialog {
-        id: updateCard
-        objectName: "updateCard"
+    component NoticeBackground: Rectangle {
+        color: win.surfaceColor
+        border.color: win.lineColor
+        radius: 16
+    }
+
+    UpdateNotice { id: updateCard; objectName: "updateCard" }
+    UpdateNotice {
+        id: updatePreview
+        preview: true
+        version: Qt.application.version.replace(/[0-9]+$/, n => Number(n) + 1)
+    }
+
+    component UpdateNotice: Dialog {
+        id: notice
+        property bool preview: false
+        background: NoticeBackground {}
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(405, parent.width - 24)
         modal: true
-        closePolicy: backend.installingUpdate ? Popup.NoAutoClose : Popup.CloseOnEscape
-        title: qsTr("Lexicon update available")
+        closePolicy: !preview && backend.installingUpdate ? Popup.NoAutoClose : Popup.CloseOnEscape
+        title: preview ? qsTr("Update available (preview)") : qsTr("Lexicon update available")
         property string version: ""
         property string releaseUrl: ""
         onOpened: useUpdateMirror.checked = backend.preferUpdateMirror
@@ -165,7 +179,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: qsTr("Lexicon %1 is available. You're using %2.")
-                    .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, updateCard.version))
+                    .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, notice.version))
                     .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
@@ -175,7 +189,7 @@ ApplicationWindow {
                 id: useUpdateMirror
                 Layout.fillWidth: true
                 visible: backend.canInstallUpdate
-                enabled: !backend.installingUpdate && !backend.checkingForUpdates
+                enabled: !notice.preview && !backend.installingUpdate && !backend.checkingForUpdates
                 text: qsTr("Download via GH-Proxy")
                 ClickCursor {}
             }
@@ -183,11 +197,12 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: backend.updateStatus
-                visible: text.length > 0 && text !== qsTr("Lexicon %1 is available.").arg(updateCard.version)
+                visible: !notice.preview && text.length > 0 && text !== qsTr("Lexicon %1 is available.").arg(notice.version)
                 wrapMode: Text.Wrap
             }
 
             UpdateProgress {
+                visible: !notice.preview && (backend.checkingForUpdates || backend.installingUpdate)
                 Layout.fillWidth: true
             }
         }
@@ -196,35 +211,40 @@ ApplicationWindow {
             Button {
                 ClickCursor {}
                 text: qsTr("Later")
-                enabled: !backend.installingUpdate
-                onClicked: updateCard.close()
+                enabled: notice.preview || !backend.installingUpdate
+                onClicked: notice.close()
             }
 
             Button {
                 ClickCursor {}
                 text: backend.canInstallUpdate ? qsTr("Update and restart") : qsTr("View download")
-                enabled: !backend.installingUpdate && !backend.checkingForUpdates
+                enabled: !notice.preview && !backend.installingUpdate && !backend.checkingForUpdates
                 onClicked: {
+                    if (notice.preview) return
                     if (backend.canInstallUpdate)
                         backend.installUpdate(false, useUpdateMirror.checked)
-                    else if (Qt.openUrlExternally(updateCard.releaseUrl))
-                        updateCard.close()
+                    else if (Qt.openUrlExternally(notice.releaseUrl))
+                        notice.close()
                 }
             }
         }
     }
 
-    Dialog {
-        id: whatsNewDialog
-        objectName: "whatsNewDialog"
+    WhatsNewNotice { id: whatsNewDialog; objectName: "whatsNewDialog" }
+    WhatsNewNotice { id: notesPreview; preview: true }
+
+    component WhatsNewNotice: Dialog {
+        id: notes
+        property bool preview: false
+        background: NoticeBackground {}
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(540, parent.width - 24)
         height: Math.min(420, parent.height - 24)
         modal: true
-        title: qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
+        title: preview ? qsTr("What’s New (preview)") : qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
         standardButtons: Dialog.Close
-        onClosed: backend.dismissWhatsNew()
+        onClosed: if (!preview) backend.dismissWhatsNew()
 
         contentItem: ScrollView {
             contentWidth: availableWidth
@@ -232,7 +252,8 @@ ApplicationWindow {
 
             Text {
                 width: parent.width
-                text: backend.whatsNew
+                text: backend.whatsNew || (notes.preview
+                    ? qsTr("**Sample release notes**\n\n- Match words to definitions in Practice.\n- Review your daily activity in the calendar.\n- Manage your Wordbook in Data & Sync.") : "")
                 textFormat: Text.MarkdownText
                 color: win.textPrimary
                 wrapMode: Text.Wrap
@@ -1173,6 +1194,10 @@ ApplicationWindow {
                     NotebookView {
                         id: notebook
                         onPreviewRequested: pageId => win.startPreview(pageId)
+                        onNoticeRequested: kind => {
+                            if (kind === "update") updatePreview.open()
+                            else if (kind === "notes") notesPreview.open()
+                        }
                         navigationModel: navigation
                         sentenceEditors: sharedSentenceEditors
                         headingSearchGap: win.headingSearchGap

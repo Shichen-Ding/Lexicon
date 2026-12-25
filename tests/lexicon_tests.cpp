@@ -454,6 +454,20 @@ private slots:
         QVERIFY(reopened.sentenceUsage().isEmpty());
     }
 
+    void developerSpoilersRequireOptInOncePerProfile()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QVERIFY(!backend.spoilersRevealed());
+        QSignalSpy changed(&backend, &Backend::spoilersRevealedChanged);
+        backend.revealSpoilers();
+        backend.revealSpoilers();
+        QCOMPARE(changed.size(), 1);
+        Backend reopened(dir.path());
+        QVERIFY(reopened.spoilersRevealed());
+        QVERIFY(!reopened.calendarUnlocked());
+    }
+
     void developerReplaysOnlyLocalNotices()
     {
         QTemporaryDir dir;

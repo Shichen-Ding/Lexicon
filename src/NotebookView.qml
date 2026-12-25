@@ -21,6 +21,7 @@ Column {
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal previewRequested(string page)
+    signal noticeRequested(string kind)
     signal wordLinkActivated(string word)
     signal familyRequested(string family)
     signal startFamilyRequested(string word)
@@ -520,6 +521,10 @@ Column {
         readonly property color navigationAccent: theme.accent
 
         property int section: 0
+        property int previousSection: 0
+        property bool replayWarning: false
+        readonly property bool warningVisible: section === 6 && (replayWarning || !backend.spoilersRevealed)
+        onClosed: replayWarning = false
         readonly property var sections: [
             { label: qsTr("Data & Sync"), icon: "cloud" },
             { label: qsTr("Shortcuts"), icon: "keyboard" },
@@ -534,6 +539,10 @@ Column {
             Qt.callLater(settingsReveal.showItem)
         }
         onSectionChanged: {
+            if (section !== 6) {
+                previousSection = section
+                replayWarning = false
+            }
             settingsPageHint.stop()
             settingsPage.contentItem.contentY = 0
             Qt.callLater(settingsReveal.showItem)
@@ -645,7 +654,28 @@ Column {
                     width: settingsPage.availableWidth
                     spacing: 8
 
+                    SpoilerWarning {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.warningVisible
+                        onDeclined: {
+                            if (settingsDialog.replayWarning)
+                                settingsDialog.replayWarning = false
+                            else
+                                settingsDialog.section = settingsDialog.previousSection
+                            settingsSections.itemAt(settingsDialog.section)?.forceActiveFocus()
+                        }
+                        onAccepted: {
+                            if (settingsDialog.replayWarning)
+                                settingsDialog.replayWarning = false
+                            else
+                                backend.revealSpoilers()
+                            settingsPage.contentItem.contentY = 0
+                            settingsSections.itemAt(settingsDialog.section)?.forceActiveFocus()
+                        }
+                    }
+
                     Label {
+                        visible: !settingsDialog.warningVisible
                         Layout.fillWidth: true
                         text: {
                             const section = settingsDialog.sections[settingsDialog.section]
@@ -658,7 +688,7 @@ Column {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: settingsDialog.section === 6
+                        visible: settingsDialog.section === 6 && !settingsDialog.warningVisible
                         onVisibleChanged: if (!visible) feedback.text = ""
 
                         Label {
@@ -707,6 +737,26 @@ Column {
                                 backend.replayCalendarUnlock()
                                 feedback.text = qsTr("Open Activity Calendar to replay the unlock.")
                             }
+                            ClickCursor {}
+                        }
+                        SettingsDivider {}
+                        SettingsNote { text: qsTr("Notices") }
+                        Button {
+                            text: qsTr("Replay spoiler warning")
+                            onClicked: {
+                                settingsDialog.replayWarning = true
+                                settingsPage.contentItem.contentY = 0
+                            }
+                            ClickCursor {}
+                        }
+                        Button {
+                            text: qsTr("Preview update notice")
+                            onClicked: notebook.noticeRequested("update")
+                            ClickCursor {}
+                        }
+                        Button {
+                            text: qsTr("Preview What’s New")
+                            onClicked: notebook.noticeRequested("notes")
                             ClickCursor {}
                         }
                         Label {

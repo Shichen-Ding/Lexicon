@@ -35,6 +35,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap sidebarPreferences READ sidebarPreferences WRITE setSidebarPreferences NOTIFY sidebarPreferencesChanged)
     Q_PROPERTY(QString definitionClarity READ definitionClarity WRITE setDefinitionClarity NOTIFY definitionClarityChanged)
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
+    Q_PROPERTY(bool spoilersRevealed READ spoilersRevealed NOTIFY spoilersRevealedChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
@@ -156,6 +157,8 @@ public:
     void setWordbookSortOrder(int order);
     int fontSizePercent() const { return m_fontSizePercent; }
     void setFontSizePercent(int percent);
+    bool spoilersRevealed() const { return m_spoilersRevealed; }
+    Q_INVOKABLE void revealSpoilers();
     bool animationsEnabled() const { return m_animationsEnabled; }
     void setAnimationsEnabled(bool enabled);
     QString accentOverride() const { return m_accentOverride; }
@@ -278,6 +281,7 @@ signals:
     void definitionClarityChanged();
     void pronunciationFormatChanged();
     void pronunciationEstimateFailed(const QString &word, const QString &error);
+    void spoilersRevealedChanged();
     void animationsEnabledChanged();
     void accentOverrideChanged();
     void wordbookSortOrderChanged();
@@ -435,6 +439,7 @@ private:
     };
     QHash<QString, SyncResolution> m_syncResolutions;
     int m_fontSizePercent = 100;
+    bool m_spoilersRevealed = false;
     bool m_animationsEnabled = true;
     QString m_accentOverride;
     int m_wordbookSortOrder = 0;
