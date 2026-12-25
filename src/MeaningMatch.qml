@@ -96,7 +96,7 @@ Column {
             id: card
             required property int index
             required property var modelData
-            property int revealed: 0
+            property bool revealed: false
             readonly property bool chosen: game.selected === index
             readonly property bool correct: game.submitted && index === game.question.correct
             readonly property color mark: correct ? "#91d9a4"
@@ -146,53 +146,33 @@ Column {
                             objectName: "choicePartOfSpeech"
                             Layout.alignment: Qt.AlignBaseline
                             Layout.maximumWidth: parent.width * 0.45
-                            text: card.modelData.groups[0].label
+                            text: game.question.target.pos
                         }
                         Item { Layout.fillWidth: true }
                     }
-                    Repeater {
-                        model: game.submitted ? card.modelData.groups : []
-                        delegate: Column {
-                            required property int index
-                            required property var modelData
-                            width: parent.width
-                            spacing: 4
-                            PartOfSpeech {
-                                visible: parent.index > 0
-                                width: parent.width
-                                text: parent.modelData.label
-                            }
-                            Repeater {
-                                model: parent.modelData.definitions
-                                delegate: Label {
-                                    required property string modelData
-                                    objectName: "matchDefinition"
-                                    width: parent.width
-                                    text: Typography.definitionText(modelData)
-                                    textFormat: Text.PlainText
-                                    font.pixelSize: game.small
-                                    color: Window.window.textSecondary
-                                    wrapMode: Text.Wrap
-                                }
-                            }
-                        }
+                    Label {
+                        objectName: "matchDefinition"
+                        visible: game.submitted
+                        width: parent.width
+                        text: game.submitted ? Typography.definitionText(card.modelData.definition) : ""
+                        textFormat: Text.PlainText
+                        font.pixelSize: game.small
+                        color: Window.window.textSecondary
+                        wrapMode: Text.Wrap
                     }
-                    Repeater {
-                        model: card.revealed
-                        delegate: Label {
-                            required property int index
-                            width: parent.width
-                            text: card.modelData.sentences[index]
-                            textFormat: Text.PlainText
-                            font.pixelSize: game.small
-                            color: Window.window.textSecondary
-                            wrapMode: Text.Wrap
-                            opacity: 0
-                            Component.onCompleted: opacity = 1
-                            Behavior on opacity {
-                                enabled: game.motion
-                                NumberAnimation { duration: 140 }
-                            }
+                    Label {
+                        objectName: "matchHint"
+                        visible: card.revealed
+                        width: parent.width
+                        text: card.revealed ? card.modelData.sentence : ""
+                        textFormat: Text.PlainText
+                        font.pixelSize: game.small
+                        color: Window.window.textSecondary
+                        wrapMode: Text.Wrap
+                        opacity: card.revealed ? 1 : 0
+                        Behavior on opacity {
+                            enabled: game.motion
+                            NumberAnimation { duration: 140 }
                         }
                     }
                 }
@@ -209,11 +189,11 @@ Column {
                 y: answer.topPadding + (headword.height - height) / 2
                 glyph: "lightbulb"
                 text: qsTr("Reveal a sentence for %1").arg(card.modelData.word)
-                enabled: card.revealed < card.modelData.sentences.length
+                enabled: !card.revealed
                 ink: card.revealed ? "#f7d77b" : Window.window.textSecondary
                 icon.color: enabled ? ink : Qt.alpha(ink, 0.4)
                 onClicked: {
-                    card.revealed++
+                    card.revealed = true
                     game.hints++
                     if (game.selected >= 0) choices.itemAt(game.selected).focusAnswer()
                 }

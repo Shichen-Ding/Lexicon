@@ -1786,7 +1786,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
             auto *pos = card(i)->findChild<QQuickItem *>("choicePartOfSpeech");
             QVERIFY(pos && pos->isVisible() && pos->width() > 0);
             QCOMPARE(pos->property("text").toString(), QString("noun"));
-            QVERIFY(!card(i)->findChild<QQuickItem *>("matchDefinition"));
+            QVERIFY(!card(i)->findChild<QQuickItem *>("matchDefinition")->isVisible());
         }
         QQuickItem *bulb = nullptr;
         for (auto *item : card(correct)->childItems())
@@ -1801,6 +1801,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         click(correct, 40);
         QCOMPARE(game->property("selected").toInt(), correct);
         click(wrong, 376);
+        click(wrong, 376);
         QCOMPARE(game->property("hints").toInt(), 1);
         QCOMPARE(game->property("selected").toInt(), correct);
         QTest::qWait(160);
@@ -1809,21 +1810,22 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         click(wrong, 40);
         QVERIFY(game->property("submitted").toBool());
         const auto verifyMeanings = [&] {
-            QStringList meanings;
+            const QMap<QString, QString> definitions = {
+                {"By the water.", "River edge"}, {"Deposit money.", "Financial institution"},
+                {"An oak.", "A tree"}, {"A lamp.", "Light source"}, {"Another lamp.", "Light source"}
+            };
+            const auto current = question();
             for (int i = 0; i < 3; ++i) {
-                const auto before = meanings.size();
-                const auto collect = [&](auto &&self, QQuickItem *item) -> void {
-                    const auto text = item->property("text").toString();
-                    if (item->objectName() == "matchDefinition")
-                        meanings.append(text);
-                    for (auto *child : item->childItems())
-                        self(self, child);
-                };
-                collect(collect, card(i));
-                QVERIFY(meanings.size() > before);
+                const auto labels = card(i)->findChildren<QQuickItem *>("matchDefinition");
+                QVERIFY(labels.size() == 1 && labels.first()->isVisible());
+                const auto meaning = labels.first()->property("text").toString();
+                const auto sentence = current.property("cards").property(i).property("sentence").toString();
+                QCOMPARE(meaning, definitions.value(sentence));
+                if (i == current.property("correct").toInt())
+                    QCOMPARE(meaning, current.property("target").property("sense").property("definition").toString());
+                if (card(i)->property("revealed").toBool())
+                    QCOMPARE(card(i)->findChild<QQuickItem *>("matchHint")->property("text").toString(), sentence);
             }
-            QCOMPARE(meanings.size(), 5);
-            QVERIFY(meanings.contains("Tilt sideways"));
         };
         verifyMeanings();
         QTest::qWait(100);

@@ -25,7 +25,7 @@ function buildPool(entries, frequency) {
             if (!groups.has(pos)) groups.set(pos, new Map())
             const group = groups.get(pos)
             if (!group.has(key))
-                group.set(key, { key, word: entry.word, senses: entry.senses, meanings: [], choices: [] })
+                group.set(key, { key, word: entry.word, meanings: [], choices: [] })
             const word = group.get(key)
             // Even a meaning without examples can make a distractor ambiguous.
             const meaning = { gloss, terms: keywords(gloss) }
@@ -72,16 +72,9 @@ function shuffle(items) {
     return items
 }
 
-function makeCard(word, sense, pos) {
-    // Keep the tested part of speech first and preserve saved order within each group.
-    const groups = new Map([[pos, []]])
-    for (const saved of word.senses) {
-        const label = (saved.partOfSpeech || "").trim().toLowerCase()
-        if (!groups.has(label)) groups.set(label, [])
-        groups.get(label).push(saved.definition)
-    }
-    return { word: word.word, sentences: sense.sentences,
-             groups: Array.from(groups, ([label, definitions]) => ({ label, definitions })) }
+function makeCard(word, sense) {
+    const index = Math.floor(Math.random() * sense.sentences.length)
+    return { word: word.word, definition: sense.definition, sentence: sense.sentences[index] }
 }
 
 function draw(pool, previous) {
@@ -90,7 +83,7 @@ function draw(pool, previous) {
     if (last >= 0) targets.push(targets.splice(last, 1)[0])
     for (const target of targets) {
         const answer = target.word
-        const cards = [makeCard(answer, target.sense, target.pos)]
+        const cards = [makeCard(answer, target.sense)]
         // Sample within equal ranks. Phrase and unknown tiers aren't numeric rarities.
         const ranks = []
         for (const other of target.words) {
@@ -104,7 +97,7 @@ function draw(pool, previous) {
         for (const bucket of ranks) {
             if (!bucket) continue
             for (const other of shuffle(bucket)) {
-                cards.push(makeCard(other, other.choices[0], target.pos))
+                cards.push(makeCard(other, other.choices[0]))
                 if (cards.length === choiceCount) break
             }
             if (cards.length === choiceCount) break
