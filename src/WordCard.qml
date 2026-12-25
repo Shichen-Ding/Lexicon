@@ -21,7 +21,8 @@ Rectangle {
     property bool pronunciationActive: true
     property bool previewOnly: false
     property real stripRadius: 3
-    readonly property var families: entry?.families ?? []
+    property bool wordMapEnabled: false
+    readonly property var families: wordMapEnabled ? (entry?.families ?? []) : []
     required property ModelSettings modelSettings
 
     color: "#17171b"
@@ -212,6 +213,7 @@ Rectangle {
                     }
 
                     ActionIcon {
+                        visible: card.wordMapEnabled
                         text: qsTr("Start family")
                         glyph: "wordmap"
                         onClicked: card.startFamilyRequested(card.entry.word)

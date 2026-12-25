@@ -6,7 +6,7 @@ Column {
     id: map
     spacing: 16
 
-    required property var entries
+    property var entries: []
     signal wordRequested(string word)
 
     property string selectedFamily: ""

@@ -485,8 +485,13 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
     loadWhatsNew();
     loadShortcuts();
     QVariantList records;
-    if (ready && loadRecords(NotebookStore::read(m_stateDirectory), records) && validNotebook(records))
-        setSavedRecords(records);
+    if (ready) {
+        const auto frame = NotebookStore::readFrame(m_stateDirectory);
+        if (loadRecords(NotebookStore::decode(frame), records) && validNotebook(records)) {
+            m_savedFrame = frame;
+            setSavedRecords(records);
+        }
+    }
     connect(this, &Backend::resultChanged, this, &Backend::dictionarySensesChanged);
     initGitHubSync();
     m_backupTimer.setSingleShot(true);
@@ -3525,6 +3530,7 @@ QString Backend::restoreNotebook(const QUrl &source, const QString &expectedRevi
     m_backupDeadline.stop();
     lock.unlock();
     sync.unlock();
+    m_savedFrame.clear();
     setSavedRecords(records);
     setBackupWarning({});
     return {};
@@ -3784,9 +3790,31 @@ void Backend::setSavedRecords(const QVariantList &records)
         }
     }
     if (m_notebook != notebook) {
+        QVariantList changed;
+        bool sentencesChanged = false;
+        if (m_notebook.size() == notebook.size()) {
+            for (qsizetype i = 0; i < notebook.size(); ++i) {
+                if (m_notebook.at(i) == notebook.at(i))
+                    continue;
+                const auto before = m_notebook.at(i).toMap();
+                const auto after = notebook.at(i).toMap();
+                if (before.value("word") != after.value("word")) {
+                    changed.clear();
+                    break;
+                }
+                changed.append(i);
+                const auto oldSenses = before.value("senses").toList();
+                const auto newSenses = after.value("senses").toList();
+                sentencesChanged |= oldSenses.size() != newSenses.size();
+                for (qsizetype j = 0; !sentencesChanged && j < oldSenses.size(); ++j)
+                    sentencesChanged = oldSenses.at(j).toMap().value("sentences").toStringList()
+                        != newSenses.at(j).toMap().value("sentences").toStringList();
+            }
+        }
         m_notebook = notebook;
         m_activityCounts.clear();
         if (!m_calendarUnlocked) checkCalendarStreak();
+        emit notebookRowsChanged(changed, changed.isEmpty() || sentencesChanged);
         emit notebookChanged();
     }
     emit dictionarySensesChanged();
@@ -3803,9 +3831,16 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
         return false;
 
     QVariantList updated;
-    const auto current = NotebookStore::read(m_stateDirectory);
-    if (!loadRecords(current, updated) || !validNotebook(updated))
+    // Another window or sync may have written the file. Only reuse rows when
+    // the complete compressed bytes still match under the writer lock.
+    auto frame = NotebookStore::readFrame(m_stateDirectory);
+    if (frame.isEmpty())
         return false;
+    if (frame == m_savedFrame && validNotebook(m_savedRecords)) {
+        updated = m_savedRecords;
+    } else if (!loadRecords(NotebookStore::decode(frame), updated) || !validNotebook(updated)) {
+        return false;
+    }
 
     const QVariantList previous = updated;
     if (!change(updated))
@@ -3813,11 +3848,11 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
 
     if (updated != previous) {
         if (backup == Backup::BeforeChange && !previous.isEmpty()
-            && !NotebookBackup::snapshot(m_stateDirectory, current.toJson(QJsonDocument::Compact), true)) {
+            && !NotebookBackup::snapshot(m_stateDirectory, NotebookStore::decode(frame).toJson(QJsonDocument::Compact), true)) {
             setBackupWarning(tr("Could not create a safety backup. The Wordbook was not changed."));
             return false;
         }
-        if (!NotebookStore::save(m_stateDirectory, QJsonDocument::fromVariant(updated)))
+        if (!NotebookStore::save(m_stateDirectory, QJsonDocument::fromVariant(updated), &frame))
             return false;
         m_backupTimer.start();
         if (!m_backupDeadline.isActive())
@@ -3825,6 +3860,7 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     }
 
     lock.unlock();
+    m_savedFrame = frame;
     setSavedRecords(updated);
     return true;
 }

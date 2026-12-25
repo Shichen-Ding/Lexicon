@@ -130,18 +130,19 @@ Column {
     readonly property bool searchAllFields: searchWords && searchDefinitions && searchSentences && searchTags
     readonly property bool searchAnyField: searchWords || searchDefinitions || searchSentences || searchTags
 
-    readonly property var savedEntries: Array.from(backend.notebook)
+    property var savedEntries: []
     property var savedWords: []
     property bool goldOnly: false
     readonly property int goldThreshold: 5
 
     // One pass over the senses. Null prototypes also allow words such as "constructor".
-    readonly property var sentenceIndex: {
+    property var sentenceIndex: ({ counts: {}, owners: {}, total: 0, gold: 0 })
+    function indexSentences(entries) {
         const counts = Object.create(null)
         const owners = Object.create(null)
         let total = 0
         let gold = 0
-        for (const entry of savedEntries) {
+        for (const entry of entries) {
             let count = 0
             for (const sense of entry.senses || []) {
                 for (const sentence of sense.sentences || []) {
@@ -367,22 +368,33 @@ Column {
         rarityLookup.schedule()
     }
 
-    Component.onCompleted: queueFrequencies()
-    onVisibleChanged: {
-        if (!visible)
-            finishNavigation()
-    }
-    onSavedEntriesChanged: {
-        // Changing a sentence or its source does not change the link vocabulary.
-        const words = savedEntries.map(entry => entry.word).sort()
-        if (words.length !== savedWords.length || words.some((word, i) => savedWords[i] !== word)) {
-            savedWords = words
-            queueFrequencies()
+    function refreshEntries(indices, sentencesChanged) {
+        const entries = indices.length ? savedEntries.slice() : Array.from(backend.notebook)
+        if (indices.length) {
+            const rows = backend.notebook
+            for (const index of indices)
+                entries[index] = rows[index]
+        }
+        if (sentencesChanged)
+            sentenceIndex = indexSentences(entries)
+        savedEntries = entries
+        if (!indices.length) {
+            const words = entries.map(entry => entry.word).sort()
+            if (words.length !== savedWords.length || words.some((word, i) => savedWords[i] !== word)) {
+                savedWords = words
+                queueFrequencies()
+            }
         }
     }
 
+    Component.onCompleted: refreshEntries([], true)
+    onVisibleChanged: if (!visible) finishNavigation()
+
     Connections {
         target: backend
+        function onNotebookRowsChanged(indices, sentencesChanged) {
+            notebook.refreshEntries(indices, sentencesChanged)
+        }
         function onWordFormsScanFinished(failures) {
             notebook.wordFormsRevision++
             notebook.wordFormsFailures = failures
@@ -1957,6 +1969,7 @@ Column {
             onVisibleChanged: if (visible) active = true
             Component.onCompleted: if (visible) active = true
             sourceComponent: WordCard {
+                wordMapEnabled: notebook.navigationModel.shown("wordmap")
                 onSourceChanging: wordList.rememberPosition()
                 modelSettings: notebook.modelSettings
                 radius: Window.window.searchRadius

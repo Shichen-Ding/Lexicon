@@ -1010,6 +1010,30 @@ private slots:
         QCOMPARE(pages(), defaults);
     }
 
+    void notebookEditsRespectOtherWriters()
+    {
+        QTemporaryDir dir;
+        Backend first(dir.path());
+        QVERIFY(first.saveSentence("test", "noun", "Trial", "A test."));
+        Backend second(dir.path());
+        QVERIFY(second.reviseSentence("test", "noun", "Trial", "A test.", "A test.", "Book"));
+        QVERIFY(first.saveSentence("word", "noun", "Term", "A word."));
+        QCOMPARE(first.savedSentenceSource("A test."), "Book");
+        QVERIFY(second.reviseSentence("test", "noun", "Trial", "A test.", "A test.", "Journal"));
+        QCOMPARE(second.notebook().size(), 2);
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.notebook().size(), 2);
+        QCOMPARE(reopened.savedSentenceSource("A test."), "Journal");
+
+        QFile storage(NotebookStore::path(dir.path()));
+        QVERIFY(storage.open(QIODevice::WriteOnly));
+        QCOMPARE(storage.write("broken"), 6);
+        storage.close();
+        QVERIFY(!second.saveSentence("third", "noun", "Number", "A third."));
+        QVERIFY(storage.open(QIODevice::ReadOnly));
+        QCOMPARE(storage.readAll(), QByteArray("broken"));
+    }
+
     void wordbookSentenceLinks()
     {
         QTemporaryDir dir;
@@ -1058,6 +1082,16 @@ private slots:
         QVERIFY2(view, qPrintable(notes.errorString()));
         QCOMPARE(view->property("result").toString(),
                  QStringLiteral(R"(“<a href="run">Run</a> &amp; <a href="go%20over">GO OVER</a> <a href="run">ran</a> shared <a href="go">go</a> <a href="constructor">constructor</a>.”)"));
+        const auto index = book->property("sentenceIndex").value<QJSValue>();
+        QSignalSpy changes(&backend, &Backend::notebookRowsChanged);
+        QVERIFY(backend.reviseSentence("run", "verb", "Test", sample, sample, "Book"));
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(changes.first().first().toList().size(), 2);
+        QVERIFY(!changes.first().last().toBool());
+        QVERIFY(index.strictlyEquals(book->property("sentenceIndex").value<QJSValue>()));
+        QVERIFY(backend.reviseSentence("run", "verb", "Test", sample, "New text", "Book"));
+        QVERIFY(changes.last().last().toBool());
+        QVERIFY(!index.strictlyEquals(book->property("sentenceIndex").value<QJSValue>()));
         QVERIFY(backend.saveSentence("extra", "verb", "Test", sample));
         QVERIFY(view->property("result").toString().endsWith(R"html( (<a href="extra">extra</a>))html"));
     }
@@ -1152,6 +1186,111 @@ private slots:
         QTest::qWait(350);
         QCOMPARE(book->property("selectedWord").toString(), "item25");
         QVERIFY(offset() >= 31 && offset() < list->height() - 20);
+    }
+
+    void calendarSharesHoverTipAcrossDays()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            ApplicationWindow {
+                width: 800
+                height: 460
+                ActivityCalendar { objectName: "calendar"; width: parent.width }
+            }
+        )", QUrl("qrc:/CalendarHoverTest.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *calendar = window->findChild<QQuickItem *>("calendar");
+        QVERIFY(calendar);
+        QQuickItem *graph = nullptr;
+        for (auto *item : calendar->findChildren<QQuickItem *>())
+            if (item->property("hoveredCell").isValid())
+                graph = item;
+        QVERIFY(graph);
+        const auto hovered = [&] { return graph->property("hoveredCell").value<QQuickItem *>(); };
+        const auto point = graph->mapToScene(QPointF(5, 25)).toPoint();
+        QTest::mouseMove(window, point);
+        QTRY_VERIFY(hovered());
+        auto *first = hovered();
+        const QPoint next = point + QPoint(13, 0);
+        QTest::mouseMove(window, next);
+        QTRY_VERIFY(hovered() && hovered() != first);
+        const auto label = hovered()->property("description").toString();
+        QVERIFY(!label.isEmpty());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, next);
+        QCOMPARE(calendar->property("selectedDay").toString(), label);
+        QTest::mouseMove(window, QPoint(1, 1));
+        QTRY_VERIFY(!hovered());
+    }
+
+    void optionalPagesLoadOnlyOnDemand()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        Translator translator(dir.filePath("language"), dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine, QUrl("qrc:/Main.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *pad = root->findChild<QQuickItem *>("notepadLoader");
+        auto *practice = root->findChild<QQuickItem *>("practiceLoader");
+        QVERIFY(pad && practice);
+        QVERIFY(!pad->property("item").value<QObject *>());
+        QVERIFY(!practice->property("item").value<QObject *>());
+        backend.setSidebarPreferences({{"hidden", QVariantList{"wordmap", "practice"}}});
+        root->setProperty("currentPage", "notepad");
+        QVERIFY(pad->property("item").value<QObject *>());
+        backend.setSidebarPreferences({});
+        QVERIFY(!pad->property("item").value<QObject *>());
+        QVERIFY(!practice->property("item").value<QObject *>());
+        root->setProperty("currentPage", "practice");
+        auto *session = practice->property("item").value<QObject *>();
+        QVERIFY(session);
+        QVERIFY(session->setProperty("section", "sentence"));
+        root->setProperty("currentPage", "dictionary");
+        QCOMPARE(practice->property("item").value<QObject *>(), session);
+        QCOMPARE(session->property("section").toString(), "sentence");
+        auto *loader = root->findChild<QQuickItem *>("wordMapLoader");
+        QVERIFY(loader);
+        const auto item = [&] { return loader->property("item").value<QObject *>(); };
+        QVERIFY(!item());
+        QVERIFY(QMetaObject::invokeMethod(root.data(), "startWordFamily", Q_ARG(QVariant, QVariant("test"))));
+        QCOMPARE(root->property("currentPage").toString(), "dictionary");
+        QVERIFY(!item());
+        backend.setSidebarPreferences({{"hidden", QVariantList{"notepad"}}});
+        QVERIFY(!item());
+        QVERIFY(backend.saveSentence("test", "noun", "Trial", "A test."));
+        QVERIFY(QMetaObject::invokeMethod(root.data(), "startWordFamily", Q_ARG(QVariant, QVariant("test"))));
+        QVERIFY(item());
+        QCOMPARE(item()->property("initialWord").toString(), "test");
+        QCOMPARE(item()->property("entries").value<QJSValue>().property("length").toInt(), 1);
+        root->setProperty("currentPage", "dictionary");
+        QVERIFY(item());
+        QVERIFY(item()->property("creating").toBool());
+        root->setProperty("currentPage", "wordmap");
+        backend.setSidebarPreferences({});
+        QVERIFY(!item());
+        QCOMPARE(root->property("currentPage").toString(), "dictionary");
+        backend.setSidebarPreferences({{"hidden", QVariantList{"notepad"}}});
+        QVERIFY(!item());
     }
 
     void dashboardTracksWordbookAndFitsSmallWindows()

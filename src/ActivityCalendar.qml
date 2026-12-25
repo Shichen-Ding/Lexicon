@@ -115,41 +115,49 @@ Column {
             onWidthChanged: calendar.showLatest()
             ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
 
+            // Only one day can be hovered at a time.
+            property Item hoveredCell: null
+            HoverTip {
+                parent: graph.hoveredCell ?? graph
+                visible: !!graph.hoveredCell && !graph.moving
+                text: graph.hoveredCell?.description ?? ""
+            }
+
             Repeater {
                 model: calendar.days
 
-                Item {
+                Rectangle {
+                    id: cell
                     required property int index
                     required property var modelData
                     x: Math.floor(index / 7) * calendar.cellStep
                     y: calendar.monthHeight + (index % 7) * calendar.cellStep
                     width: calendar.cellSize
                     height: calendar.cellSize
+                    radius: 2
+                    color: calendar.shade(calendar.level(modelData.count))
+                    readonly property string description: qsTr("%1 · %2 words").arg(modelData.label)
+                        .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, modelData.count))
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 2
-                        color: calendar.shade(calendar.level(parent.modelData.count))
+                    Loader {
+                        y: -cell.y
+                        active: !!cell.modelData.month
+                        sourceComponent: Label {
+                            text: cell.modelData.month
+                            font.pixelSize: Window.window?.pageWidth ? 12 : 10
+                            opacity: 0.82
+                        }
                     }
 
-                    Label {
-                        y: -parent.y
-                        visible: text.length > 0
-                        text: parent.modelData.month
-                        font.pixelSize: Window.window?.pageWidth ? 12 : 10
-                        opacity: 0.82
+                    HoverHandler {
+                        onHoveredChanged: {
+                            if (hovered)
+                                graph.hoveredCell = cell
+                            else if (graph.hoveredCell === cell)
+                                graph.hoveredCell = null
+                        }
                     }
-
-                    HoverHandler { id: dayHover }
-                    TapHandler {
-                        onTapped: calendar.selectedDay = qsTr("%1 · %2 words")
-                            .arg(parent.modelData.label).arg(Typography.emphasizedNumber(lexiconCountDigitFamily, parent.modelData.count))
-                    }
-                    HoverTip {
-                        visible: dayHover.hovered && !graph.moving
-                        text: qsTr("%1 · %2 words").arg(parent.modelData.label)
-                            .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, parent.modelData.count))
-                    }
+                    TapHandler { onTapped: calendar.selectedDay = cell.description }
                 }
             }
         }

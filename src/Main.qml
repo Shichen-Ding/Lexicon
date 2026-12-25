@@ -298,6 +298,7 @@ ApplicationWindow {
             }
 
             WordCard {
+                wordMapEnabled: navigation.shown("wordmap")
                 modelSettings: notebook.modelSettings
                 pronunciationActive: linkedWordDrawer.visible
                 sentenceEditors: sharedSentenceEditors
@@ -320,15 +321,17 @@ ApplicationWindow {
     }
 
     function openWordFamily(family) {
+        if (!navigation.shown("wordmap")) return
         linkedWordDrawer.close()
         currentPage = "wordmap"
-        wordMap.openFamily(family)
+        wordMap.item.openFamily(family)
     }
 
     function startWordFamily(word) {
+        if (!navigation.shown("wordmap")) return
         linkedWordDrawer.close()
         currentPage = "wordmap"
-        wordMap.startFamily(word)
+        wordMap.item.startFamily(word)
     }
 
     function setSentenceMode(active) {
@@ -1226,53 +1229,77 @@ ApplicationWindow {
                         sourceComponent: Dashboard { wordbook: notebook }
                     }
 
-                    WordMap {
+                    Loader {
                         id: wordMap
+                        objectName: "wordMapLoader"
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
-                        visible: win.currentPage === "wordmap"
-                        entries: visible ? notebook.savedEntries : []
-                        onWordRequested: (word) => {
-                            win.currentPage = "wordbook"
-                            notebook.openWord(word)
+                        readonly property bool available: navigation.shown("wordmap")
+                        visible: available && win.currentPage === "wordmap"
+                        // Keep an unfinished family while switching tabs. Disabling
+                        // the feature releases its page and all of its bindings.
+                        property bool visited: false
+                        onAvailableChanged: if (!available) visited = false
+                        onVisibleChanged: if (visible) visited = true
+                        active: available && (visible || visited)
+                        source: "WordMap.qml"
+                        onLoaded: item.entries = Qt.binding(() => visible ? notebook.savedEntries : [])
+
+                        Connections {
+                            target: wordMap.item
+                            function onWordRequested(word) {
+                                win.currentPage = "wordbook"
+                                notebook.openWord(word)
+                            }
                         }
                     }
 
-                    Loader {
+                    // Resolve the QML files only on first use. Keep ongoing
+                    // writing and practice sessions intact across tab changes.
+                    component SessionPage: Loader {
+                        id: session
+                        required property url pageSource
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+
+                        function loadIfNeeded() {
+                            if (visible && status === Loader.Null)
+                                setSource(pageSource, { modelSettings: notebook.modelSettings })
+                        }
+                        Component.onCompleted: loadIfNeeded()
+                        onVisibleChanged: loadIfNeeded()
+                        Connections {
+                            target: session.item
+                            function onScrollRequested(position) {
+                                const flick = scroll.contentItem
+                                flick.contentY = Math.min(session.y + position, Math.max(0, page.height - flick.height))
+                            }
+                        }
+                    }
+
+                    SessionPage {
                         id: writingNotebook
-                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
-                        x: (page.width - width) / 2
-                        y: 8
-                        visible: win.currentPage === "notepad"
-                        active: false
-                        onVisibleChanged: if (visible) active = true
-                        sourceComponent: WritingNotebook {
-                            modelSettings: notebook.modelSettings
-                            onScrollRequested: (position) => {
-                                const flick = scroll.contentItem
-                                flick.contentY = Math.min(writingNotebook.y + position, Math.max(0, page.height - flick.height))
-                            }
-                        }
+                        objectName: "notepadLoader"
+                        pageSource: "WritingNotebook.qml"
+                        readonly property bool available: navigation.shown("notepad")
+                        visible: available && win.currentPage === "notepad"
+                        onAvailableChanged: if (!available && item && !item.refiningDraft && !item.refinement) source = ""
                     }
 
-                    Loader {
+                    SessionPage {
                         id: exercises
-                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
-                        x: (page.width - width) / 2
-                        y: 8
-                        visible: win.currentPage === "practice"
-                        active: false
-                        onVisibleChanged: if (visible) active = true
-                        sourceComponent: Practice {
-                            preview: win.previewPage === "practice"
-                            viewportHeight: scroll.availableHeight - 16
-                            modelSettings: notebook.modelSettings
-                            onLookupRequested: (term) => win.lookup(term)
-                            onScrollRequested: (position) => {
-                                const flick = scroll.contentItem
-                                flick.contentY = Math.min(exercises.y + position, Math.max(0, page.height - flick.height))
-                            }
+                        objectName: "practiceLoader"
+                        pageSource: "Practice.qml"
+                        visible: win.currentPage === "practice" && (navigation.shown("practice") || win.previewPage === "practice")
+                        onLoaded: {
+                            item.preview = Qt.binding(() => win.previewPage === "practice")
+                            item.viewportHeight = Qt.binding(() => scroll.availableHeight - 16)
+                        }
+                        Connections {
+                            target: exercises.item
+                            function onLookupRequested(term) { win.lookup(term) }
                         }
                     }
 

@@ -220,14 +220,28 @@ QJsonDocument NotebookStore::decode(const QByteArray &frame)
     return value.isArray() ? QJsonDocument(value.toArray()) : QJsonDocument{};
 }
 
-QJsonDocument NotebookStore::read(const QString &state)
+QByteArray NotebookStore::readFrame(const QString &state)
 {
-    return active(state) ? decode(contents(path(state))) : QJsonDocument{};
+    return active(state) ? contents(path(state)) : QByteArray{};
 }
 
-bool NotebookStore::save(const QString &state, const QJsonDocument &records)
+QJsonDocument NotebookStore::read(const QString &state)
 {
-    return active(state) && replace(path(state), encode(records));
+    return decode(readFrame(state));
+}
+
+bool NotebookStore::save(const QString &state, const QJsonDocument &records, QByteArray *written)
+{
+    if (!active(state))
+        return false;
+    auto frame = encode(records);
+    if (!replace(path(state), frame))
+        return false;
+    if (written) {
+        frame.squeeze();
+        *written = frame;
+    }
+    return true;
 }
 
 bool NotebookStore::prepare(const QString &state, bool (*valid)(const QVariantList &))

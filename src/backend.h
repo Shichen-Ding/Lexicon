@@ -294,6 +294,8 @@ signals:
     void historyChanged();
     void shortcutsChanged();
     void notebookChanged();
+    // Empty indices mean the word order or membership changed.
+    void notebookRowsChanged(const QVariantList &indices, bool sentencesChanged);
     void sentenceTimelineReady(const QVariantList &rows, int skipped);
     void newNotebookWordsChanged();
     void calendarStatusChanged();
@@ -474,6 +476,7 @@ private:
     bool m_storageUpgraded = false;
     QString m_backupWarning;
     QVariantList m_savedRecords;
+    QByteArray m_savedFrame;
 
     QString frequencyKey(const QString &term) const;
     QSettings m_savedFrequencies;
