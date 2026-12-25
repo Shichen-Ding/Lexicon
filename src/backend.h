@@ -54,6 +54,7 @@ class Backend : public QObject {
     Q_PROPERTY(int wordPronunciationRevision READ wordPronunciationRevision NOTIFY wordPronunciationRevisionChanged)
     Q_PROPERTY(bool storageUpgraded MEMBER m_storageUpgraded CONSTANT)
     Q_PROPERTY(QString backupWarning READ backupWarning NOTIFY backupWarningChanged)
+    Q_PROPERTY(int seenPracticeGoal READ seenPracticeGoal WRITE setSeenPracticeGoal NOTIFY seenPracticeGoalChanged)
     Q_PROPERTY(QStringList openedPracticeExercises READ openedPracticeExercises NOTIFY openedPracticeExercisesChanged)
     Q_PROPERTY(QVariantList notebook READ notebook NOTIFY notebookChanged)
     Q_PROPERTY(bool checkingForUpdates READ checkingForUpdates NOTIFY updateCheckChanged)
@@ -186,6 +187,8 @@ public:
     Q_INVOKABLE QString cachedSentenceLinks(const QString &key, const QString &signature) const;
     Q_INVOKABLE void cacheSentenceLinks(const QString &key, const QString &signature, const QString &text);
     bool refiningWriting() const { return m_writingReply != nullptr; }
+    int seenPracticeGoal() const;
+    void setSeenPracticeGoal(int goal);
     QStringList openedPracticeExercises() const;
     Q_INVOKABLE void markPracticeOpened(const QString &exercise);
     Q_INVOKABLE QString nextPracticeWord(const QStringList &skip) const;
@@ -269,6 +272,7 @@ signals:
     void shortcutsChanged();
     void notebookChanged();
     void newNotebookWordsChanged();
+    void seenPracticeGoalChanged();
     void openedPracticeExercisesChanged();
     void backupWarningChanged();
     void dictionarySensesChanged();

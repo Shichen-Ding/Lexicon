@@ -477,7 +477,11 @@ ApplicationWindow {
                 color: win.lineColor
             }
 
-            PracticeStatus { id: practiceStatus }
+            PracticeStatus {
+                id: practiceStatus
+                readonly property bool showingNotice: notify && win.currentPage === "practice"
+                onShowingNoticeChanged: if (showingNotice) backend.seenPracticeGoal = pendingGoal
+            }
             readonly property bool motionEnabled: backend.animationsEnabled
                 && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
 
@@ -624,7 +628,7 @@ ApplicationWindow {
                         width: win.navigationButtonSize
                         height: railItems.pitch - railItems.gap
                         readonly property bool hasNewPractice: modelData.page === "practice"
-                            && (practiceStatus.newSentence || practiceStatus.newMatch)
+                            && practiceStatus.notify
                         property real lift: 0
                         // Opposite padding offsets move only the icon, keeping its hit area fixed.
                         topPadding: 6 - lift
@@ -634,10 +638,9 @@ ApplicationWindow {
                                 && win.active && !navigationRail.dragging && !railButton.selected
                             loops: Animation.Infinite
                             onRunningChanged: if (!running) railButton.lift = 0
-                            PauseAnimation { duration: 1200 }
-                            NumberAnimation { target: railButton; property: "lift"; to: 4; duration: 155; easing.type: Easing.OutQuad }
-                            NumberAnimation { target: railButton; property: "lift"; to: 0; duration: 155; easing.type: Easing.InQuad }
-                            PauseAnimation { duration: 5500 }
+                            NumberAnimation { target: railButton; property: "lift"; to: 5; duration: 150; easing.type: Easing.OutQuad }
+                            NumberAnimation { target: railButton; property: "lift"; to: 0; duration: 150; easing.type: Easing.InQuad }
+                            PauseAnimation { duration: 1300 }
                         }
                         Rectangle {
                             visible: railButton.hasNewPractice && !navigationRail.motionEnabled

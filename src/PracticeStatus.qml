@@ -8,4 +8,6 @@ QtObject {
     readonly property bool matchUnlocked: recorded >= matchGoal
     readonly property bool newSentence: sentenceUnlocked && !backend.openedPracticeExercises.includes("sentence")
     readonly property bool newMatch: matchUnlocked && !backend.openedPracticeExercises.includes("match")
+    readonly property int pendingGoal: newMatch ? matchGoal : newSentence ? sentenceGoal : 0
+    readonly property bool notify: pendingGoal > backend.seenPracticeGoal
 }

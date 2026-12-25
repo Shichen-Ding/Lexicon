@@ -1806,6 +1806,10 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(backend.saveSentence("word4", "noun", "Meaning", "Example."));
         QVERIFY(!sentence->isVisible());
         QVERIFY(sentenceBadge->isVisible() && !matchBadge->isVisible());
+        QCOMPARE(sentenceBadge->property("color").value<QColor>(), QColor(theme.accent()));
+        backend.setSeenPracticeGoal(5);
+        QVERIFY(sentenceBadge->isVisible());
+        QVERIFY(backend.openedPracticeExercises().isEmpty());
         QTest::qWait(50);
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
         QCOMPARE(window->property("selected").toString(), QString("sentence"));
@@ -1819,11 +1823,16 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(backend.saveSentence("last", "noun", "Final word", "Last example."));
         QTRY_VERIFY(!lock->isVisible());
         QVERIFY(matchBadge->isVisible() && !sentenceBadge->isVisible());
+        QCOMPARE(matchBadge->property("color").value<QColor>(), QColor(theme.accent()));
+        QCOMPARE(backend.seenPracticeGoal(), 5);
+        backend.setSeenPracticeGoal(15);
+        QVERIFY(matchBadge->isVisible());
         QTest::qWait(50);
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
         QCOMPARE(window->property("selected").toString(), QString("match"));
         QVERIFY(!matchBadge->isVisible());
         Backend reopened(dir.path());
+        QCOMPARE(reopened.seenPracticeGoal(), 15);
         QCOMPARE(reopened.openedPracticeExercises(), (QStringList{"sentence", "match"}));
         QVERIFY(backend.deleteNotebookWord("last"));
         QVERIFY(lock->isVisible());

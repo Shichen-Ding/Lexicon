@@ -115,7 +115,7 @@ Column {
                 visible: option.fresh
                 text: qsTr("NEW")
                 font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                color: "#ff6262"
+                color: theme.accent
                 Layout.minimumWidth: implicitWidth
             }
             Item { Layout.fillWidth: true }

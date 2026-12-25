@@ -1652,6 +1652,19 @@ QString practiceKey(const QString &word)
 }
 }
 
+int Backend::seenPracticeGoal() const
+{
+    return m_writingSettings.value("seenPracticeGoal", 0).toInt();
+}
+
+void Backend::setSeenPracticeGoal(int goal)
+{
+    if (goal <= seenPracticeGoal())
+        return;
+    m_writingSettings.setValue("seenPracticeGoal", goal);
+    emit seenPracticeGoalChanged();
+}
+
 QStringList Backend::openedPracticeExercises() const
 {
     return m_writingSettings.value("openedPracticeExercises").toStringList();
