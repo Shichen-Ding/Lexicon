@@ -70,13 +70,13 @@ Column {
 
     function stepWord(delta) {
         let next = wordList.selectionIndex
-        if (next < 0 || (useRarityFolds && foldedRarity[listRows[next].tier]))
+        if (next < 0 || (useGroupFolds && foldedGroups[listRows[next].groupKey]))
             next = delta > 0 ? -1 : listRows.length
         do {
             next += delta
             if (next < 0 || next >= listRows.length)
                 return
-        } while (useRarityFolds && foldedRarity[listRows[next].tier])
+        } while (useGroupFolds && foldedGroups[listRows[next].groupKey])
 
         rapidNavigation = repeatWindow.running
         repeatWindow.restart()
@@ -98,23 +98,25 @@ Column {
     }
 
     readonly property bool sortByRarity: order.currentIndex === 3
-    readonly property int rarityNameInset: 24
-    readonly property int rarityHeadingHeight: 31
-    readonly property int raritySectionGap: 16
-    readonly property int raritySectionCount: sortByRarity ? words.filter(item => item.sectionStart).length : 0
-    property var foldedRarity: ({})
+    readonly property bool sortBySource: order.currentIndex === 5
+    readonly property bool grouped: sortByRarity || sortBySource
+    readonly property int groupNameInset: 24
+    readonly property int groupHeadingHeight: 31
+    readonly property int groupSectionGap: 16
+    readonly property int groupSectionCount: grouped ? words.filter(item => item.sectionStart).length : 0
+    property var foldedGroups: ({})
     // Section headings are unavailable in compact mode. Keep every matching
     // word reachable and restore the saved folds when the list returns.
-    readonly property bool useRarityFolds: sortByRarity && !compactNavigation
-    readonly property var listRows: useRarityFolds
-        ? words.filter(row => row.sectionStart || !foldedRarity[row.tier]) : words
-    readonly property int visibleWordCount: useRarityFolds
-        ? listRows.filter(row => !foldedRarity[row.tier]).length : listRows.length
+    readonly property bool useGroupFolds: grouped && !compactNavigation
+    readonly property var listRows: useGroupFolds
+        ? words.filter(row => row.sectionStart || !foldedGroups[row.groupKey]) : words
+    readonly property int visibleWordCount: useGroupFolds
+        ? listRows.filter(row => !foldedGroups[row.groupKey]).length : listRows.length
 
-    function toggleRarity(tier) {
-        const updated = Object.assign({}, foldedRarity)
-        updated[tier] = !updated[tier]
-        foldedRarity = updated
+    function toggleGroup(key) {
+        const updated = Object.assign({}, foldedGroups)
+        updated[key] = !updated[key]
+        foldedGroups = updated
     }
 
     property int frequencyRevision: 0
@@ -255,7 +257,55 @@ Column {
     readonly property int wordListGap: 18
     readonly property real wordListWidth: Math.min(186, width * 0.32)
 
+    function compareNames(a, b) {
+        return a.toLocaleLowerCase().localeCompare(b.toLocaleLowerCase()) || a.localeCompare(b)
+    }
+
+    function primarySource(entry) {
+        const counts = new Map()
+        let best = ""
+        let highest = 0
+        for (const sense of entry.senses || []) {
+            if (!sense.sentenceSources)
+                continue
+            for (const name of Object.values(sense.sentenceSources)) {
+                const count = (counts.get(name) || 0) + 1
+                counts.set(name, count)
+                if (count > highest || (count === highest && compareNames(name, best) < 0)) {
+                    best = name
+                    highest = count
+                }
+            }
+        }
+        return best
+    }
+
+    function sourceRows(entries) {
+        const groups = new Map()
+        for (const entry of entries) {
+            const name = primarySource(entry)
+            if (!groups.has(name))
+                groups.set(name, [])
+            groups.get(name).push(entry)
+        }
+        const names = Array.from(groups.keys()).sort((a, b) =>
+            !a ? 1 : !b ? -1 : compareNames(a, b))
+        const rows = []
+        for (const name of names) {
+            const group = groups.get(name)
+            group.sort((a, b) => compareNames(a.word, b.word))
+            group.forEach((entry, index) => rows.push({
+                word: entry.word, sourceEntry: entry, groupKey: "source:" + name,
+                sourceName: name || "-", groupCount: group.length, sectionStart: index === 0
+            }))
+        }
+        return rows
+    }
+
     readonly property var words: {
+        if (sortBySource)
+            return sourceRows(matchingEntries)
+
         const entries = matchingEntries.slice()
         if (order.currentIndex === 1)
             entries.sort((a, b) => (b.created || "").localeCompare(a.created || ""))
@@ -280,8 +330,8 @@ Column {
             return ranked.map((item, i) => ({
                 word: item.word,
                 sourceEntry: item.sourceEntry,
-                tier: item.tier,
-                tierCount: tierCounts[item.tier],
+                groupKey: item.tier,
+                groupCount: tierCounts[item.tier],
                 sectionStart: i === 0 || ranked[i - 1].tier !== item.tier
             }))
         }
@@ -1215,54 +1265,62 @@ Column {
         }
     }
 
-    component RarityHeading: Item {
-        id: rarityHeading
+    component GroupHeading: Item {
+        id: groupHeading
         required property var row
         property int topPadding: 0
         width: parent.width
-        height: notebook.rarityHeadingHeight + topPadding
+        height: notebook.groupHeadingHeight + topPadding
 
         RowLayout {
             id: categoryHeading
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.topMargin: rarityHeading.topPadding
-            height: notebook.rarityHeadingHeight - 3
+            anchors.topMargin: groupHeading.topPadding
+            height: notebook.groupHeadingHeight - 3
             spacing: 4
 
             ToolButton {
                 ClickCursor {}
-                readonly property bool folded: !!notebook.foldedRarity[rarityHeading.row?.tier]
+                readonly property bool folded: !!notebook.foldedGroups[groupHeading.row?.groupKey]
                 text: folded ? "+" : "−"
                 hoverEnabled: true
                 Material.foreground: hovered ? "#ffffff" : "#b8b8c4"
                 font.pixelSize: Typography.scaled(Math.round(Typography.sectionLabelSize * 1.2), backend.fontSizePercent, Window.window)
                 leftPadding: 0
                 rightPadding: 0
-                Layout.preferredWidth: notebook.rarityNameInset - categoryHeading.spacing
+                Layout.preferredWidth: notebook.groupNameInset - categoryHeading.spacing
                 Layout.preferredHeight: parent.height
                 Accessible.name: folded
                     ? qsTr("Expand %1").arg(categoryLabel.text)
                     : qsTr("Collapse %1").arg(categoryLabel.text)
-                onClicked: notebook.toggleRarity(rarityHeading.row.tier)
+                onClicked: notebook.toggleGroup(groupHeading.row.groupKey)
             }
 
             Label {
                 id: categoryLabel
                 Layout.minimumWidth: 0
-                Layout.maximumWidth: Math.max(0, categoryHeading.width - notebook.rarityNameInset
-                    - rarityCount.implicitWidth - categoryHeading.spacing - 3)
-                text: rarityHeading.row?.tier !== undefined ? Frequency.label(rarityHeading.row.tier) : ""
-                color: rarityHeading.row?.tier !== undefined ? Frequency.color(rarityHeading.row.tier) : "#9898a2"
+                Layout.maximumWidth: Math.max(0, categoryHeading.width - notebook.groupNameInset
+                    - groupCountLabel.implicitWidth - categoryHeading.spacing - 3)
+                text: groupHeading.row?.sourceName ?? (groupHeading.row?.groupKey !== undefined
+                    ? Frequency.label(groupHeading.row.groupKey) : "")
+                textFormat: Text.PlainText
+                HoverHandler { id: headingHover }
+                HoverTip {
+                    visible: headingHover.hovered && categoryLabel.truncated
+                    text: categoryLabel.text
+                }
+                color: groupHeading.row?.sourceName !== undefined ? theme.accent
+                    : groupHeading.row?.groupKey !== undefined ? Frequency.color(groupHeading.row.groupKey) : "#9898a2"
                 font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
 
             Label {
-                id: rarityCount
-                text: rarityHeading.row?.tier !== undefined ? qsTr("(%1)").arg(rarityHeading.row.tierCount) : ""
+                id: groupCountLabel
+                text: groupHeading.row?.groupKey !== undefined ? qsTr("(%1)").arg(groupHeading.row.groupCount) : ""
                 color: "#9898a2"
                 font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
                 Layout.rightMargin: 3
@@ -1307,8 +1365,8 @@ Column {
                 : notebook.sideBySide ? wordPanels.height : reservedHeight
                 + Math.min(Math.max(0, wordPanels.height - reservedHeight) * 0.38,
                     Math.max(wordList.contentHeight, notebook.visibleWordCount * wordList.resultHeight
-                        + notebook.raritySectionCount * notebook.rarityHeadingHeight
-                        + Math.max(0, notebook.raritySectionCount - 1) * notebook.raritySectionGap) + statusGap)
+                        + notebook.groupSectionCount * notebook.groupHeadingHeight
+                        + Math.max(0, notebook.groupSectionCount - 1) * notebook.groupSectionGap) + statusGap)
             Layout.alignment: Qt.AlignTop
 
             GridLayout {
@@ -1461,7 +1519,7 @@ Column {
                         leftPadding: mirrored ? indicatorInset + indicator.width + indicatorGap : leadingPadding
                         rightPadding: mirrored ? leadingPadding : indicatorInset + indicator.width + indicatorGap
                         font: notebookSearch.font
-                        model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity"), qsTr("Sentence count")]
+                        model: [qsTr("Recently"), qsTr("Date"), qsTr("A-Z"), qsTr("Rarity"), qsTr("Sentence count"), qsTr("Source")]
                         Accessible.name: qsTr("Sort words")
                         HoverTip { visible: order.hovered && !order.popup.visible; text: order.displayText }
 
@@ -1537,14 +1595,14 @@ Column {
                 reuseItems: true
                 model: notebook.listRows
                 reveal.continuous: notebook.rapidNavigation
-                reveal.topInset: notebook.sortByRarity && !currentItem?.modelData.sectionStart ? notebook.rarityHeadingHeight : 0
+                reveal.topInset: notebook.grouped && !currentItem?.modelData.sectionStart ? notebook.groupHeadingHeight : 0
 
                 // The inline heading takes over as its group reaches the top.
-                RarityHeading {
-                    id: pinnedRarity
+                GroupHeading {
+                    id: pinnedGroup
                     z: 3
                     width: wordList.width
-                    readonly property Item first: notebook.sortByRarity && wordList.count
+                    readonly property Item first: notebook.grouped && wordList.count
                         ? wordList.itemAt(1, wordList.contentY + 0.5) : null
                     row: first?.modelData
                     visible: !!row && (!row.sectionStart || first.y + first.headingGap < wordList.contentY)
@@ -1598,15 +1656,15 @@ Column {
                     required property var modelData
                     required property int index
                     width: ListView.view.width
-                    readonly property int headingGap: index > 0 ? notebook.raritySectionGap : 0
+                    readonly property int headingGap: index > 0 ? notebook.groupSectionGap : 0
                     readonly property bool selectionVisible: wordItem.visible
                     readonly property real selectionX: Math.max(1, (wordItem.leftPadding - 3) / 2)
                     readonly property real selectionY: wordItem.y + wordItem.contentItem.y + listContent.y
                         + (listHeadword.height - selectionHeight) / 2
                     readonly property real selectionHeight: Math.max(22, listHeadword.height + 2)
 
-                    RarityHeading {
-                        visible: notebook.sortByRarity && listRow.modelData.sectionStart === true
+                    GroupHeading {
+                        visible: notebook.grouped && listRow.modelData.sectionStart === true
                         row: listRow.modelData
                         topPadding: listRow.headingGap
                     }
@@ -1623,8 +1681,8 @@ Column {
                         }
                         Accessible.name: fresh ? qsTr("%1, new").arg(text) : text
                         verticalPadding: 6
-                        leftPadding: notebook.sortByRarity ? notebook.rarityNameInset : padding
-                        visible: !notebook.sortByRarity || !notebook.foldedRarity[listRow.modelData.tier]
+                        leftPadding: notebook.grouped ? notebook.groupNameInset : padding
+                        visible: !notebook.grouped || !notebook.foldedGroups[listRow.modelData.groupKey]
                         width: parent.width
                         height: Math.max(listRow.ListView.view.resultHeight, implicitHeight)
                         text: listRow.modelData.word

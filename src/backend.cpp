@@ -3881,7 +3881,7 @@ void Backend::setAccentOverride(const QString &color)
 
 void Backend::setWordbookSortOrder(int order)
 {
-    if (order < 0 || order > 4 || order == m_wordbookSortOrder)
+    if (order < 0 || order > 5 || order == m_wordbookSortOrder)
         return;
 
     m_wordbookSortOrder = order;
@@ -3904,7 +3904,7 @@ void Backend::loadState()
             m_appearanceSettings.setValue(key, root.value(key).toVariant());
     }
     const int sortOrder = root.value("wordbookSortOrder").toInt();
-    if (sortOrder >= 0 && sortOrder <= 4)
+    if (sortOrder >= 0 && sortOrder <= 5)
         m_wordbookSortOrder = sortOrder;
 
     for (const auto &value : root.value("disabledDictionaries").toArray())

@@ -234,6 +234,9 @@ private slots:
 
         Backend reopened(dir.path());
         QCOMPARE(reopened.wordbookSortOrder(), 4);
+        reopened.setWordbookSortOrder(5);
+        reopened.setWordbookSortOrder(6);
+        QCOMPARE(Backend(dir.path()).wordbookSortOrder(), 5);
         reopened.setWordbookSortOrder(1);
         QCOMPARE(Backend(dir.path()).wordbookSortOrder(), 1);
     }
@@ -993,6 +996,50 @@ private slots:
         QCOMPARE(pages().size(), 7);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
         QCOMPARE(pages(), defaults);
+    }
+
+    void wordbookGroupsBySentenceSource()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        Translator translator(dir.filePath("language"), dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine, QUrl("qrc:/Main.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        QVERIFY(backend.saveSentence("zinc", "noun", "Element", "One.", {}, "Journal"));
+        QVERIFY(backend.saveSentence("zinc", "noun", "Metal", "Two.", {}, "Book"));
+        QVERIFY(backend.saveSentence("alpha", "noun", "Letter", "Three.", {}, "Book"));
+        QVERIFY(backend.saveSentence("absent", "adjective", "Missing", "Four."));
+        QVERIFY(backend.saveSentence("beta", "noun", "Letter", "Five.", {}, "Journal"));
+        backend.setWordbookSortOrder(5);
+        root->setProperty("currentPage", "wordbook");
+        auto *sort = root->findChild<QQuickItem *>("wordbookSort");
+        QVERIFY(sort);
+        QCOMPARE(sort->property("currentText").toString(), "Source");
+        auto *book = sort->parentItem();
+        while (book && !book->property("listRows").isValid())
+            book = book->parentItem();
+        QVERIFY(book);
+        const auto rows = [&] { return book->property("words").value<QJSValue>(); };
+        QCOMPARE(rows().property("length").toInt(), 4);
+        QCOMPARE(rows().property(0).property("word").toString(), "alpha");
+        QCOMPARE(rows().property(0).property("groupCount").toInt(), 2);
+        QCOMPARE(rows().property(1).property("word").toString(), "zinc");
+        QCOMPARE(rows().property(1).property("sourceName").toString(), "Book");
+        QCOMPARE(rows().property(2).property("sourceName").toString(), "Journal");
+        QCOMPARE(rows().property(3).property("sourceName").toString(), "-");
+        QVERIFY(backend.saveSentence("zinc", "noun", "Metal", "Six.", {}, "Journal"));
+        QCOMPARE(rows().property(2).property("word").toString(), "zinc");
+        QCOMPARE(rows().property(2).property("sourceName").toString(), "Journal");
+        backend.setWordbookSortOrder(3);
+        QVERIFY(rows().property(0).property("groupKey").isNumber());
     }
 
     void dashboardTracksWordbookAndFitsSmallWindows()
