@@ -106,7 +106,8 @@
         <file>ActivityCalendar.qml</file>
         <file>CalendarLock.qml</file>
         <file>icons/unlock.svg</file>
-        <file>icons/unlock-filled.svg</file>
+        <file>icons/lock-shackle.svg</file>
+        <file>icons/lock-body.svg</file>
         <file>icons/lock-filled.svg</file>
         <file>ModelSettings.qml</file>
         <file>WritingFeedback.qml</file>

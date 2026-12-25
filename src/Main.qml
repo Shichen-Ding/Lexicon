@@ -669,9 +669,9 @@ ApplicationWindow {
                             selectionInk: Qt.alpha(win.accentColor, 0.16)
                             radius: Math.max(11, Math.min(14, theme.radius))
                         }
-                        icon.source: calendar && backend.calendarNotice ? "qrc:/icons/unlock.svg"
-                            : "qrc:/icons/" + (calendar && !backend.calendarUnlocked ? "lock" : modelData.page)
-                              + (selected ? "-filled.svg" : ".svg")
+                        readonly property bool showLock: calendar && (!backend.calendarUnlocked || backend.calendarNotice)
+                        icon.source: "qrc:/icons/" + (showLock ? "lock" : modelData.page)
+                            + (selected ? "-filled.svg" : ".svg")
                         icon.color: selected || (moving && !calendar) ? win.accentColor : idleColor
                         Behavior on icon.color {
                             enabled: navigationRail.motionEnabled
@@ -1195,7 +1195,7 @@ ApplicationWindow {
                         active: visible
                         sourceComponent: showCalendar ? calendarView : calendarLock
                         Component { id: calendarView; ActivityCalendar {} }
-                        Component { id: calendarLock; CalendarLock {} }
+                        Component { id: calendarLock; CalendarLock { motionEnabled: navigationRail.motionEnabled } }
                     }
 
                     Column {

@@ -9,6 +9,10 @@ Column {
     id: gate
     spacing: 22
     property bool previewLocked: false
+    property bool motionEnabled: false
+    property real detailsOpacity: 1
+    onMotionEnabledChanged: if (!motionEnabled && releaseLock.running) releaseLock.complete()
+    onVisibleChanged: if (!visible && releaseLock.running) releaseLock.complete()
     readonly property bool earned: !previewLocked && backend.calendarUnlocked
     readonly property color muted: Window.window.textSecondary
     readonly property int goal: backend.calendarDailyGoal
@@ -39,14 +43,54 @@ Column {
         onTriggered: gate.today = new Date()
     }
 
-    ControlsImpl.IconImage {
+    Item {
         anchors.horizontalCenter: parent.horizontalCenter
-        source: gate.earned ? "qrc:/icons/unlock-filled.svg" : "qrc:/icons/lock-filled.svg"
-        sourceSize: Qt.size(76, 76)
-        color: gate.earned ? theme.accent : Qt.alpha(gate.muted, 0.45)
+        width: 76
+        height: width
+        Item {
+            id: padlock
+            width: parent.width
+            height: width
+            readonly property color ink: gate.earned ? theme.accent : Qt.alpha(gate.muted, 0.45)
+            ControlsImpl.IconImage {
+                source: "qrc:/icons/lock-shackle.svg"
+                sourceSize: Qt.size(padlock.width, padlock.height)
+                color: padlock.ink
+                transform: Rotation {
+                    id: hinge
+                    // The right leg enters the body at (16.5, 10) in the SVG view box.
+                    origin.x: padlock.width * 16.5 / 24
+                    origin.y: padlock.height * 10 / 24
+                }
+            }
+            ControlsImpl.IconImage {
+                source: "qrc:/icons/lock-body.svg"
+                sourceSize: Qt.size(padlock.width, padlock.height)
+                color: padlock.ink
+            }
+        }
+    }
+
+    SequentialAnimation {
+        id: releaseLock
+        ParallelAnimation {
+            NumberAnimation { target: gate; property: "detailsOpacity"; to: 0; duration: 150 }
+            NumberAnimation { target: hinge; property: "angle"; to: 48; duration: 220; easing.type: Easing.OutBack }
+        }
+        PauseAnimation { duration: 70 }
+        ParallelAnimation {
+            NumberAnimation { target: padlock; property: "y"; to: 190; duration: 380; easing.type: Easing.InQuad }
+            NumberAnimation { target: padlock; property: "rotation"; to: -14; duration: 380 }
+            SequentialAnimation {
+                PauseAnimation { duration: 200 }
+                NumberAnimation { target: padlock; property: "opacity"; to: 0; duration: 180 }
+            }
+        }
+        onFinished: backend.acknowledgeCalendar()
     }
 
     Label {
+        opacity: gate.detailsOpacity
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         text: qsTr("Record at least %1 words a day\nfor %2 consecutive days.").arg(gate.goal).arg(gate.days)
@@ -57,6 +101,7 @@ Column {
     }
 
     Row {
+        opacity: gate.detailsOpacity
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 12
         Accessible.role: Accessible.StaticText
@@ -85,7 +130,8 @@ Column {
     Button {
         id: unlock
         objectName: gate.previewLocked ? "previewCalendarButton" : "unlockCalendar"
-        enabled: gate.earned
+        opacity: gate.detailsOpacity
+        enabled: gate.earned && !releaseLock.running
         visible: gate.earned
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, Math.max(190, implicitWidth))
@@ -104,7 +150,10 @@ Column {
             border.color: Window.window.textPrimary
         }
         Keys.onReturnPressed: click()
-        onClicked: backend.acknowledgeCalendar()
+        onClicked: {
+            if (gate.motionEnabled) releaseLock.start()
+            else backend.acknowledgeCalendar()
+        }
         ClickCursor {}
     }
 
