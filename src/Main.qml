@@ -245,24 +245,18 @@ ApplicationWindow {
         modal: true
         title: nextRelease ? qsTr("What’s New in the next release")
             : qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
-        standardButtons: Dialog.Close
-        onAboutToShow: notesScroll.contentItem.contentY = 0
+        header: null
+        padding: 18
+        onAboutToShow: tour.restart()
         onClosed: if (!preview) backend.dismissWhatsNew()
 
-        contentItem: ScrollView {
-            id: notesScroll
-            contentWidth: availableWidth
-            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-
-            Text {
-                width: parent.width
-                text: notes.preview
-                    ? (backend.releaseNotesPreview(notes.nextRelease) || qsTr("No changes announced yet."))
-                    : backend.whatsNew
-                textFormat: Text.MarkdownText
-                color: win.textPrimary
-                wrapMode: Text.Wrap
-            }
+        contentItem: ReleaseTour {
+            id: tour
+            title: notes.title
+            markdown: !notes.preview ? backend.whatsNew
+                : backend.releaseNotesPreview(notes.nextRelease) || qsTr("No changes announced yet.")
+            motionEnabled: navigationRail.motionEnabled
+            onFinished: notes.close()
         }
     }
 

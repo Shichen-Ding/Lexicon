@@ -48,6 +48,8 @@
         <file>SettingsCard.qml</file>
         <file>SettingsAction.qml</file>
         <file>DeveloperSettings.qml</file>
+        <file>ReleaseTour.qml</file>
+        <file>ReleaseDemo.qml</file>
         <file>DataSyncSettings.qml</file>
         <file>icons/update.svg</file>
         <file>icons/edit.svg</file>
