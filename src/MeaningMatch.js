@@ -1,6 +1,8 @@
 .pragma library
 .import "Frequency.js" as Frequency
 
+const choiceCount = 3
+
 function normalize(text) {
     return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
 }
@@ -38,7 +40,7 @@ function buildPool(entries, frequency) {
     const pool = []
     for (const [pos, group] of groups) {
         const words = Array.from(group.values()).filter(w => w.choices.length)
-        if (words.length < 4) continue
+        if (words.length < choiceCount) continue
         for (const word of words) {
             word.choices.sort((a, b) => b.sentences.length - a.sentences.length)
             for (const sense of word.choices)
@@ -103,11 +105,11 @@ function draw(pool, previous) {
             if (!bucket) continue
             for (const other of shuffle(bucket)) {
                 cards.push(makeCard(other, other.choices[0], target.pos))
-                if (cards.length === 4) break
+                if (cards.length === choiceCount) break
             }
-            if (cards.length === 4) break
+            if (cards.length === choiceCount) break
         }
-        if (cards.length === 4) {
+        if (cards.length === choiceCount) {
             shuffle(cards)
             return { target, cards, correct: cards.findIndex(c => c.word === answer.word) }
         }

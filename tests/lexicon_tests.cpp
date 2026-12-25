@@ -1740,7 +1740,6 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(backend.saveSentence("bank", "verb", "Tilt sideways", "The plane banked."));
         QVERIFY(backend.saveSentence("bank", "noun", "Financial institution", "Deposit money."));
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
-        QVERIFY(backend.saveSentence("shoe", "noun", "Foot covering", "A shoe."));
         QVERIFY(backend.saveSentence("run", "verb", "Move fast", "I run."));
         QQmlEngine engine;
         engine.rootContext()->setContextProperty("backend", &backend);
@@ -1751,7 +1750,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
             import QtQuick.Controls
             ApplicationWindow {
                 width: 400
-                height: 650
+                height: 540
                 property color surfaceColor: "black"
                 property color textSecondary: "gray"
                 property int searchRadius: 8
@@ -1770,20 +1769,20 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(backend.saveSentence("lamp", "noun", "Light source", "A lamp."));
         QVERIFY(backend.saveSentence("lamp", "noun", "Light source", "Another lamp."));
         const auto q = question();
-        QCOMPARE(q.property("cards").property("length").toInt(), 4);
+        QCOMPARE(q.property("cards").property("length").toInt(), 3);
         const int correct = q.property("correct").toInt();
-        const int wrong = (correct + 1) % 4;
+        const int wrong = (correct + 1) % 3;
         const auto card = [&](int index) -> QQuickItem * {
             for (auto *item : game->childItems())
                 if (item->property("index").toInt() == index && item->property("revealed").isValid())
                     return item;
             return nullptr;
         };
-        QTRY_VERIFY(card(3) && card(3)->y() > card(2)->y());
+        QTRY_VERIFY(card(2) && card(2)->y() > card(1)->y());
         const auto click = [&](int index, int x) {
             QTest::mouseClick(window, Qt::LeftButton, {}, card(index)->mapToScene(QPointF(x, 21)).toPoint());
         };
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 3; ++i) {
             auto *pos = card(i)->findChild<QQuickItem *>("choicePartOfSpeech");
             QVERIFY(pos && pos->isVisible() && pos->width() > 0);
             QCOMPARE(pos->property("text").toString(), QString("noun"));
@@ -1811,7 +1810,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(game->property("submitted").toBool());
         const auto verifyMeanings = [&] {
             QStringList meanings;
-            for (int i = 0; i < 4; ++i) {
+            for (int i = 0; i < 3; ++i) {
                 const auto before = meanings.size();
                 const auto collect = [&](auto &&self, QQuickItem *item) -> void {
                     const auto text = item->property("text").toString();
@@ -1823,7 +1822,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
                 collect(collect, card(i));
                 QVERIFY(meanings.size() > before);
             }
-            QCOMPARE(meanings.size(), 6);
+            QCOMPARE(meanings.size(), 5);
             QVERIFY(meanings.contains("Tilt sideways"));
         };
         verifyMeanings();
@@ -1834,8 +1833,9 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(game->property("submitted").toBool());
         auto *next = game->findChild<QQuickItem *>("nextMeaning");
         QVERIFY(next && next->isVisible());
+        QVERIFY(next->mapToScene(next->boundingRect().bottomRight()).y() <= window->height());
         QTest::mouseClick(window, Qt::LeftButton, {}, next->mapToScene(next->boundingRect().center()).toPoint());
-        QTRY_VERIFY(card(3) && card(3)->y() > card(2)->y());
+        QTRY_VERIFY(card(2) && card(2)->y() > card(1)->y());
         QCOMPARE(game->property("selected").toInt(), -1);
         QCOMPARE(card(correct)->property("revealed").toInt(), 0);
         click(question().property("correct").toInt(), 40);
@@ -1844,6 +1844,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(game->property("solved").toBool());
         QVERIFY(next->isVisible());
         verifyMeanings();
+        QVERIFY(next->mapToScene(next->boundingRect().bottomRight()).y() <= window->height());
         QTest::mouseClick(window, Qt::LeftButton, {}, next->mapToScene(next->boundingRect().center()).toPoint());
         QCOMPARE(game->property("selected").toInt(), -1);
         QCOMPARE(game->property("hints").toInt(), 2);

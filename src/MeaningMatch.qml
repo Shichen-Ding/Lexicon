@@ -55,7 +55,7 @@ Column {
     Label {
         width: parent.width
         visible: !game.question
-        text: qsTr("Save sentences for four words with distinct meanings and the same part of speech to play.")
+        text: qsTr("Save sentences for three words with distinct meanings and the same part of speech to play.")
         font.pixelSize: game.normal
         wrapMode: Text.Wrap
         color: Window.window.textSecondary
