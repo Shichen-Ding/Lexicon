@@ -82,7 +82,6 @@ ComboBox {
                     icon.height: 16
                     icon.color: hovered || visualFocus ? theme.accent : control.Material.foreground
                     Accessible.name: qsTr("Rename %1").arg(option.text)
-                    HoverTip { visible: parent.hovered; text: parent.Accessible.name }
                     ClickCursor {}
                     onClicked: {
                         control.popup.close()
@@ -96,7 +95,8 @@ ComboBox {
                 sourceSize: Qt.size(16, 16)
                 color: parent.color
                 anchors.verticalCenter: parent.verticalCenter
-                x: control.mirrored ? editAction.width : parent.width - width - editAction.width
+                readonly property int inset: editAction.active ? editAction.width + 6 : 0
+                x: control.mirrored ? inset : parent.width - width - inset
             }
             font: option.font
             color: control.Material.foreground
