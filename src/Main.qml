@@ -52,6 +52,23 @@ ApplicationWindow {
     }
 
     property string currentPage: "dictionary"
+    property string previewPage: ""
+    property string previewOrigin: ""
+
+    function startPreview(page) {
+        if (!previewPage) previewOrigin = currentPage
+        previewPage = page
+        currentPage = page
+        scroll.contentItem.contentY = 0
+        exitPreview.forceActiveFocus(Qt.OtherFocusReason)
+    }
+
+    function finishPreview() {
+        currentPage = previewOrigin
+        previewPage = ""
+        notebook.openSettings(6)
+    }
+
     property bool sentenceMode: false
     property bool analyzingSentence: false
     property string submittedSentence: ""
@@ -449,6 +466,7 @@ ApplicationWindow {
     }
 
     onCurrentPageChanged: {
+        if (previewPage && currentPage !== previewPage) previewPage = ""
         backend.clearSuggestions()
         scroll.contentItem.contentY = 0
         if (currentPage === "wordbook" && !notebook.settingsOpen)
@@ -479,7 +497,7 @@ ApplicationWindow {
 
             PracticeStatus {
                 id: practiceStatus
-                readonly property bool showingNotice: notify && win.currentPage === "practice"
+                readonly property bool showingNotice: notify && !win.previewPage && win.currentPage === "practice"
                 onShowingNoticeChanged: if (showingNotice) backend.seenPracticeGoal = pendingGoal
             }
             readonly property bool motionEnabled: backend.animationsEnabled
@@ -669,7 +687,7 @@ ApplicationWindow {
                             selectionInk: Qt.alpha(win.accentColor, 0.16)
                             radius: Math.max(11, Math.min(14, theme.radius))
                         }
-                        readonly property bool showLock: calendar && (!backend.calendarUnlocked || backend.calendarNotice)
+                        readonly property bool showLock: calendar && (win.previewPage === "calendar" || !backend.calendarUnlocked || backend.calendarNotice)
                         icon.source: "qrc:/icons/" + (showLock ? "lock" : modelData.page)
                             + (selected ? "-filled.svg" : ".svg")
                         icon.color: selected || (moving && !calendar) ? win.accentColor : idleColor
@@ -1064,6 +1082,29 @@ ApplicationWindow {
                 }
             }
 
+            RowLayout {
+                visible: !!win.previewPage
+                Layout.preferredWidth: Math.min(win.pageWidth, scroll.availableWidth - 2 * win.pageMargin)
+                Layout.fillWidth: false
+                Layout.alignment: Qt.AlignHCenter
+                PageHeading {
+                    Layout.fillWidth: true
+                    page: win.previewPage
+                    title: win.previewPage === "practice" ? qsTr("Practice") : qsTr("Calendar preview")
+                }
+                Button {
+                    id: exitPreview
+                    objectName: "exitPreview"
+                    flat: true
+                    text: qsTr("Exit preview")
+                    font.pixelSize: Typography.scaled(14, backend.fontSizePercent, win)
+                    Material.foreground: theme.accent
+                    onClicked: win.finishPreview()
+                    Keys.onReturnPressed: click()
+                    ClickCursor {}
+                }
+            }
+
             ScrollView {
                 id: scroll
                 Layout.fillWidth: true
@@ -1109,7 +1150,8 @@ ApplicationWindow {
                 Item {
                     id: page
                     width: scroll.availableWidth
-                    height: win.usesPanelScrolling ? scroll.availableHeight
+                    height: win.previewPage ? preview.y + preview.height + 8
+                        : win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
                            : win.currentPage === "practice" ? exercises.height
                            : win.currentPage === "calendar" ? activityCalendar.height + activityCalendar.y - 8
@@ -1117,8 +1159,20 @@ ApplicationWindow {
                            : win.sentenceMode ? (win.analyzingSentence ? 0 : analysisResults.height) : contentColumn.height)
                           + 8
 
+                    Loader {
+                        id: preview
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: win.previewPage === "calendar" ? Math.max(8, (scroll.availableHeight - height) / 2) : 8
+                        active: !!win.previewPage
+                        sourceComponent: win.previewPage === "practice" ? practicePreview : calendarPreview
+                        Component { id: practicePreview; PracticeDemo {} }
+                        Component { id: calendarPreview; CalendarLock { previewLocked: true } }
+                    }
+
                     NotebookView {
                         id: notebook
+                        onPreviewRequested: pageId => win.startPreview(pageId)
                         navigationModel: navigation
                         sentenceEditors: sharedSentenceEditors
                         headingSearchGap: win.headingSearchGap
@@ -1172,7 +1226,7 @@ ApplicationWindow {
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
-                        visible: win.currentPage === "practice"
+                        visible: !win.previewPage && win.currentPage === "practice"
                         active: false
                         onVisibleChanged: if (visible) active = true
                         sourceComponent: Practice {
@@ -1191,7 +1245,7 @@ ApplicationWindow {
                         x: (page.width - width) / 2
                         readonly property bool showCalendar: backend.calendarUnlocked && !backend.calendarNotice
                         y: showCalendar ? 8 : Math.max(16, (scroll.availableHeight - height) / 2)
-                        visible: win.currentPage === "calendar"
+                        visible: !win.previewPage && win.currentPage === "calendar"
                         active: visible
                         sourceComponent: showCalendar ? calendarView : calendarLock
                         Component { id: calendarView; ActivityCalendar {} }

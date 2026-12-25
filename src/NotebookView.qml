@@ -20,6 +20,7 @@ Column {
     readonly property int listWordSize: Typography.sectionLabelSize + 1
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
+    signal previewRequested(string page)
     signal wordLinkActivated(string word)
     signal familyRequested(string family)
     signal startFamilyRequested(string word)
@@ -81,6 +82,11 @@ Column {
         selectedWord = listRows[next].word
         backend.markNotebookWordOpened(selectedWord)
         Qt.callLater(wordList.reveal.showItem)
+    }
+
+    function startPreview(page) {
+        settingsDialog.close()
+        previewRequested(page)
     }
 
     function openSettings(section) {
@@ -493,34 +499,6 @@ Column {
         wrapMode: Text.Wrap
     }
 
-    PracticeDemo { id: practiceDemo }
-
-    Dialog {
-        id: calendarDemo
-        objectName: "calendarDemo"
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        title: qsTr("Locked calendar preview")
-        standardButtons: Dialog.Close
-        width: Math.min(560, parent.width - 24)
-        height: Math.min(440, parent.height - 24)
-        background: Rectangle {
-            color: Window.window.color
-            border.color: Window.window.lineColor
-            radius: 16
-        }
-        contentItem: ScrollView {
-            id: demoScroll
-            clip: true
-            contentWidth: availableWidth
-            CalendarLock {
-                width: demoScroll.availableWidth
-                previewLocked: true
-            }
-        }
-    }
-
     Dialog {
         id: settingsDialog
         objectName: "settingsDialog"
@@ -691,7 +669,7 @@ Column {
                         }
                         Button {
                             text: qsTr("Preview Practice locks")
-                            onClicked: practiceDemo.open()
+                            onClicked: notebook.startPreview("practice")
                             ClickCursor {}
                         }
                         Button {
@@ -719,7 +697,7 @@ Column {
                         }
                         Button {
                             text: qsTr("Preview locked calendar")
-                            onClicked: calendarDemo.open()
+                            onClicked: notebook.startPreview("calendar")
                             ClickCursor {}
                         }
                         Button {
