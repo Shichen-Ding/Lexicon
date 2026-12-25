@@ -1,6 +1,8 @@
-- **Dictionary** now puts meanings with your saved sentences first. Expand each part of speech separately. The word and current section stay in view as you scroll.
-- **Dictionary tabs** can be reordered, hidden or restored with the pencil. Click a pronunciation to switch between IPA and simplified spelling for the current word.
-- **Wordbook** keeps definitions readable during rapid keyboard navigation and reduces work during scrolling. In compact view, use Left and Right to browse and click the counter to switch between all words and Gold.
-- **Windows** workspace titles no longer repeat the app name.
-
-**Upgrading from 0.1.x?** Close older windows, back up your profile and preserve your private GitHub notebook commit before first launch. Older versions cannot open an upgraded profile. Read the [upgrade and offline recovery guide](https://github.com/Shichen-Ding/lexicon/blob/v0.2.2/docs/storage-v2.md).
+- **Meaning Match** Match a definition to one of three words in Practice. Use your saved sentences as hints.
+- **Unlockables** Don’t take them for granted. Some surprises have to be earned.
+- **Practice goals** Collect words to unlock exercises. Check Practice to see your next goal.
+- **New badges** Spot something new in Wordbook or Practice? Open it to clear the badge.
+- **Data & Sync** GitHub sync, imports, exports and backups now share a home in Settings.
+- **Experimental features** Experimental features are now hidden by default. Bring back Wordmap and Notepad in Settings → Appearance.
+- **Developer previews** Missed a surprise? Replay badges, unlocks and this tour in Settings → Developer.
+- **Upgrading from 0.1.x?** Close older windows, back up your profile and preserve your private GitHub notebook commit before first launch. Older versions cannot open an upgraded profile. Read the [upgrade and offline recovery guide](https://github.com/Shichen-Ding/lexicon/blob/v0.2.3/docs/storage-v2.md).
