@@ -2,15 +2,13 @@
 
 > **Upgrading from v0.1.x?** Version 0.2.0 introduced a new local storage format. Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Versions before 0.2.0 cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
 
-Lexicon is an open-source English dictionary and personal wordbook for macOS, Windows and Arch Linux, including Omarchy. Look up a word, pick the meaning you encountered, and save the sentence you found it in.
+Lexicon is an open-source English dictionary, Wordbook and practice app for Windows, macOS and Arch Linux. Save a sentence alongside the meaning you encountered, then practise with your own examples.
 
-When a plane **takes off** and a career **takes off**, the same phrase means two different things. Lexicon keeps those examples under separate definitions so you can revisit each meaning in context.
+A plane **takes off** from a runway. A career **takes off** after a big break. Lexicon keeps these sentences under separate meanings of *take off*, so each hint in Meaning Match fits the definition you’re learning.
 
-[Download for desktop](#get-lexicon) · [Build from source](#build) · [Report an issue](https://github.com/Shichen-Ding/lexicon/issues)
+[Download](#get-lexicon) · [Get started](#save-your-first-sentence) · [Practice](#practice) · [Sync and backups](#sync-and-backups) · [Build](#build) · [Report an issue](https://github.com/Shichen-Ding/lexicon/issues)
 
 ![Wordbook showing “take off” with three examples under the first meaning and two under the second](screenshot.png)
-
-*Wordbook with sample sentences.*
 
 ## Get Lexicon
 
@@ -25,24 +23,50 @@ Windows and Arch Linux receive patch releases. macOS follows minor and major rel
 
 [Desktop v0.2.3 release notes](https://github.com/Shichen-Ding/lexicon/releases/tag/v0.2.3) · Check your installed version under **Settings → Updates**.
 
-## What you can do on desktop
+## Save your first sentence
 
-- **Compare definitions.** Switch between Wiktionary, Free Dictionary, WordNet and Cambridge without retyping your search. Use the pencil to reorder, hide or restore dictionary tabs. Click a pronunciation to switch formats for the current word.
-- **Browse meanings.** Dictionary shows meanings with saved sentences first for each part of speech. Select **Show more** to see the rest.
-- **Clarify a definition.** Hover over a dictionary definition and select the wand. Choose Precise, Accessible or Simple under **Settings → Dictionaries**. Use Undo to restore the original definition.
-- **Build your Wordbook.** Save sentences by meaning, follow links to words you already know and search your notes by word, definition, sentence or tag. The headword and actions stay in view as you scroll.
-- **Find words you keep meeting.** Sort by rarity or sentence count. A word turns Gold after five saved sentences. Click **Gold** to see just those words. In compact view, click the counter to toggle Gold and use Left or Right to browse.
-- **Try Meaning Match.** Pick the word that fits a definition. Reveal a saved sentence for a hint, then review all three meanings.
-- **Look up a whole sentence.** Use the sparkle beside the search field to ask your configured AI model to identify expressions and explain what they mean in context. Open a term to compare dictionary entries.
-- **Make it yours.** Adjust font size, animations, accent color and keyboard shortcuts in Settings. On Omarchy, Lexicon can follow the system accent and Hyprland window rounding.
+1. Open **Dictionary**, search for *take off* and choose the meaning that describes a plane leaving the ground.
+2. Select **+** by that definition, enter “The plane took off at dawn.” and choose **Save sentence**.
+3. Open **Wordbook** and select *take off*. Expand **My sentences** to revisit the example. Use **+** to add another.
 
-Dictionary lookups and suggestions use online services. Your Wordbook is stored locally. GitHub sync and AI are optional. To use AI features, configure DeepSeek or a custom provider under **Settings → AI Model**. Text you submit for analysis or writing feedback goes to that provider.
+Dictionary lookups and suggestions use online services. Your Wordbook stays on your device unless you choose to sync or export it. You can save sentences and play Meaning Match without an AI account.
 
-### Practice and sidebar customization
+## Practice
 
-Open **Practice** for **Essay Writing** and to see your next goal. Record five distinct words for **Sentence Writing** and 15 more for **Meaning Match**. Your previous exercises and drafts are available there. **My usage** is in Sentence Writing. The experimental **Notepad** and **Wordmap** pages are hidden by default. Enable them in **Settings → Appearance**.
+Open **Practice** to see your next goal. Each distinct word or phrase counts once, even when you save several sentences for it.
 
-Drag a sidebar icon up or down to reorder it. Drop it on the red trash can to hide the shortcut while keeping your data. Press Escape to cancel, or select **Undo** after hiding. Restore shortcuts or reset the sidebar under **Settings → Appearance → Sidebar**.
+| Exercise | Available after | How it works |
+| --- | --- | --- |
+| Essay Writing | Immediately | Save drafts, work through guided questions and compare revisions. |
+| Sentence Writing | 5 distinct words | Choose a word or draw one at random. Write from memory, then check **Hint**, **Meaning** or **Examples**. |
+| Meaning Match | 20 distinct words | Match a definition to one of three words from your Wordbook. |
+
+After Sentence Writing opens, the counter starts at **0/15** for the next 15 words. A **NEW** badge marks an exercise until you open it.
+
+### Play Meaning Match
+
+Select a word, then click it again or press **Enter** to submit. You can change your selection first. Each lightbulb reveals one sentence for that choice. After you answer, review the meanings and choose **Next** when you’re ready.
+
+If you’ve reached the goal but there’s no question yet, save sentences for at least three words with the same part of speech and distinct meanings. For example, try three nouns such as *apple*, *chair* and *river*.
+
+### Writing feedback
+
+Configure DeepSeek or a custom provider in **Settings → AI Model** for sentence checks, essay guidance and other AI tools. The provider receives the text you submit for analysis. In Sentence Writing, review suggestions, apply or undo edits, and revisit attempts in **History** or **My usage**. Practice history stays on this device and does not count toward Gold. Essay guidance is experimental. Treat IELTS band estimates as practice feedback.
+
+## Dictionary and Wordbook
+
+- **Compare sources.** Switch between Wiktionary, Free Dictionary, WordNet and Cambridge. Use the pencil to reorder, hide or restore tabs. Meanings with saved sentences appear first within each part of speech.
+- **Explore a sentence.** The sparkle beside the search field asks your configured AI model to identify expressions in context. The wand beside a definition can rephrase it. Choose Precise, Accessible or Simple under **Settings → Dictionaries**.
+- **Find saved words.** Search by word, definition, sentence or tag. Sort by date, alphabetical order, rarity or sentence count. A **NEW** badge marks newly recorded words until you open them.
+- **Review Gold words.** Save five sentences for one word to turn it Gold. Select **Gold** to filter the list. In compact view, click the counter to toggle the filter and use **←** or **→** to browse.
+
+### Customize the sidebar
+
+Drag an icon to reorder it or drop it on the red trash can to hide the shortcut while keeping your data. Press **Esc** to cancel or **Undo** to restore a hidden shortcut. Open **Settings → Appearance → Sidebar** to restore shortcuts or enable the experimental **Wordmap** and **Notepad** pages, which are hidden by default.
+
+Appearance also controls font size, accent color and animations. With animations off, a dot on Practice signals a new exercise. On Omarchy, Lexicon can follow the system accent and Hyprland window rounding.
+
+To replay the interactive release tour, open **Settings → Developer → Notices** and select **What’s New** for your version. Developer previews can reveal surprises. Skip this section if you’d like to discover them as you go.
 
 ### Pronunciation on desktop
 
@@ -50,40 +74,25 @@ Choose **Settings → Dictionaries → Pronunciation** for IPA (default), Simpli
 
 Offline US pronunciations use [CMUdict](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690) ([license](src/cmudict/LICENSE)). “US · by word” combines individual dictionary readings, so connected speech or a different sense may sound different. Missing readings can use enabled dictionary services. If those fail, **Estimate pronunciation with AI** sends the headword to your configured provider only when clicked. Estimates are labeled and cached separately.
 
-### Sentence practice and saved examples
+## Sync and backups
 
-Open **Practice → Sentence Writing** to practise a Wordbook word from memory. Switch between Hint, Meaning and Examples without moving the editor or losing your draft. Check your sentence with your configured AI provider, see an outlined green check or orange exclamation mark, try concrete revisions and revisit attempts in History. Practice history stays on this device and does not count toward Gold.
+Open **Settings → Data & Sync**. **Cloud sync** connects your devices through GitHub. **Local data** lets you import, export or restore a Wordbook offline.
 
-Each definition now has its own collapsible **My sentences** section. The first opens by default. Use **+** beside a heading to add another example. Word cards show rarity in a thin strip above the word, and Appearance offers seven softer accent presets plus System.
+### Connect GitHub
 
-## Still in development
+1. The Windows ZIP includes GitHub CLI. On Arch Linux, install `github-cli`. On macOS, install GitHub CLI (`gh`).
+2. Select **Connect GitHub** and then **Sign in with GitHub**. Lexicon uses the active GitHub CLI account or opens browser sign-in.
+3. Connect your other devices using the same account. Lexicon creates a private `lexicon-notebook` repository if needed.
 
-The dictionary and Wordbook are the best places to start. Three areas are less mature and may change substantially.
+Lexicon syncs your Wordbook and recent lookups at startup, after notebook edits and once a minute while open. Choose **Sync now** to check immediately. Offline changes wait until GitHub is reachable. **Disconnect** stops sync on this device and keeps your Wordbook and GitHub CLI session.
 
-- **Wordmap** lets you group saved words into families. Creating and managing those groups is still a work in progress.
-- **Essay guidance** is experimental. A model proposes a topic, adapts questions to your draft and offers edits you can accept or undo. You can compare original and revised drafts. Guidance quality varies by model, and any IELTS band estimate is only a practice aid.
-- **Android** is an early companion app with Dictionary, Wordbook and Calendar views. It trails the desktop release and lacks the full desktop feature set, including Wordmap and Notepad.
+If devices disagree about a word, choose which version to keep. When a sync would remove many words or sentences, **Review removals** shows what would change on each side. Cancel to leave the changes pending.
 
-## Notebook sync
+With Git on your PATH, Lexicon keeps a shallow local cache and transfers changes incrementally. If Git is unavailable or a fetch fails, Lexicon uses the full-file GitHub API. Recent lookups sync separately. The private repository keeps previous versions in its commit history. The sync format is compact JSON and supports notebooks up to 100 MiB. Update all devices before syncing notebooks over 1 MiB.
 
-Install GitHub CLI (`github-cli` on Arch), then open **Settings → Data & Sync → Connect GitHub** and choose **Sign in with GitHub**.
-Lexicon uses the active GitHub CLI account or prompts you to open GitHub for browser sign-in.
-It creates a private `lexicon-notebook` repository in that account if needed. Connect
-on each device with the same account to download the notebook automatically.
+### Move a Wordbook manually
 
-Lexicon syncs your Wordbook and recent lookups at startup, after local notebook edits, and once a minute while open.
-**Sync now** checks immediately. If the same word was edited or deleted on both
-devices, choose which version to keep. Offline changes stay local until sync can
-reach GitHub. **Disconnect** stops sync on that device and preserves the notebook and GitHub CLI session.
-With Git installed and on your PATH, Lexicon fetches a shallow copy of the private repository on first sync.
-Later syncs reuse the local Git cache and can transfer compressed differences for Wordbook edits.
-An unchanged Wordbook needs no upload. GitHub CLI handles sign-in. If Git is unavailable or the fetch fails,
-Lexicon falls back to the full-file API. Recent lookups still sync separately through the API.
-The notebook format is unchanged, so devices can use either method.
-
-GitHub retains previous snapshots in the repository's commit history. Version 0.1.14 and later use compact JSON and support notebooks up to 100 MiB. Update all devices before syncing notebooks over 1 MiB.
-
-You can also move notebook data manually under **Settings → Data & Sync** using **Export wordbook** and **Import wordbook**.
+Choose **Export wordbook** on the source device and **Import wordbook** on the destination to merge entries. The experimental Android v0.1.10 companion supports Dictionary, Wordbook and Calendar. Use **Import Wordbook** in the mobile Wordbook view to bring in an export.
 
 ### Local Wordbook backups
 
@@ -124,7 +133,7 @@ the definition card follows.
 
 ## Build
 
-On Arch Linux or Omarchy, use `qmake6`, `make`, a C++ compiler, Brotli (`brotli`), MessagePack C (`msgpack-c`), Zstandard (`zstd`) and Qt 6 with Qt Quick Controls. From the repository root, run the following commands.
+On Arch Linux or Omarchy, use `qmake6`, `make`, a C++17 compiler, Brotli (`brotli`), MessagePack C (`msgpack-c`), Zstandard (`zstd`) and Qt 6 with Qt Quick Controls. Packaging also requires CMake and the Arch packaging tools. From the repository root, run the following commands.
 
 ```sh
 bin/build     # build/lexicon
@@ -132,13 +141,19 @@ bin/test      # build and run the offscreen tests
 bin/install   # makepkg -fsi, then it is in the launcher
 ```
 
-## How it is put together
+## Source guide
 
-`src/backend.{h,cpp}` asks a source for a word and holds the answer;
-`src/dictionary.{h,cpp}` turns each source's JSON into one shape (entries,
-senses, examples, synonyms); `src/Main.qml` and its components only draw and
-take keys. `src/theme.{h,cpp}` and `src/translator.{h,cpp}` follow the desktop,
-and their watching code follows Omacut (MIT, David Heinemeier Hansson).
+| Area | Files |
+| --- | --- |
+| Desktop and Android interfaces | [Main.qml](src/Main.qml), [Mobile.qml](src/Mobile.qml) |
+| Lookups and dictionary sources | [backend.cpp](src/backend.cpp), [dictionary.cpp](src/dictionary.cpp) |
+| Wordbook and saved examples | [NotebookView.qml](src/NotebookView.qml), [SentenceNotes.qml](src/SentenceNotes.qml) |
+| Practice and question generation | [Practice.qml](src/Practice.qml), [MeaningMatch.js](src/MeaningMatch.js) |
+| Local storage, backups and sync | [notebookstore.cpp](src/notebookstore.cpp), [notebookbackup.cpp](src/notebookbackup.cpp), [githubsync.cpp](src/githubsync.cpp) |
+
+The local Wordbook uses MessagePack compressed with Zstandard. See the [storage and recovery guide](docs/storage-v2.md) for the file layout, migration and offline recovery commands.
+
+The desktop theme and translation watchers in [theme.cpp](src/theme.cpp) and [translator.cpp](src/translator.cpp) follow Omacut (MIT, David Heinemeier Hansson).
 
 ## Dictionary sources
 
@@ -149,8 +164,8 @@ Word data comes from [Wiktionary](https://en.wiktionary.org/) through
 [Datamuse API](https://www.datamuse.com/api/). Cambridge definitions are fetched
 through the [unofficial Cambridge Dictionary API](https://github.com/chenelias/cambridge-dictionary-api),
 whose phrase coverage can differ from Cambridge’s website. Each source keeps its own
-licence; the footer link in the window opens the source's page.
+licence. The footer link in the window opens the source's page.
 
 ## Licence
 
-MIT. See `LICENSE`.
+[MIT](LICENSE).
