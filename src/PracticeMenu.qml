@@ -27,6 +27,7 @@ Column {
     component ExerciseLock: Rectangle {
         id: lock
         required property int goal
+        required property int progress
         required property string title
         required property string instruction
         required property string progressName
@@ -65,7 +66,7 @@ Column {
                     radius: 2
                     color: Qt.alpha(Window.window.textSecondary, 0.16)
                     Rectangle {
-                        width: parent.width * Math.min(1, menu.recorded / lock.goal)
+                        width: parent.width * Math.min(1, lock.progress / lock.goal)
                         height: parent.height
                         radius: parent.radius
                         color: Qt.alpha(Window.window.textSecondary, 0.65)
@@ -75,7 +76,7 @@ Column {
             Label {
                 id: count
                 objectName: lock.progressName
-                text: menu.recorded + "/" + lock.goal
+                text: lock.progress + "/" + lock.goal
                 font: requirement.font
                 color: Window.window.textSecondary
             }
@@ -146,6 +147,7 @@ Column {
         objectName: "sentenceWritingLock"
         visible: !menu.sentenceUnlocked
         goal: status.sentenceGoal
+        progress: menu.recorded
         title: qsTr("Sentence Writing")
         instruction: qsTr("Record %1 distinct words").arg(goal)
         progressName: "sentenceProgress"
@@ -153,9 +155,10 @@ Column {
     ExerciseLock {
         objectName: "meaningMatchLock"
         visible: menu.sentenceUnlocked && !menu.matchUnlocked
-        goal: status.matchGoal
+        goal: status.matchWords
+        progress: Math.max(0, menu.recorded - status.sentenceGoal)
         title: qsTr("Meaning Match")
-        instruction: qsTr("Record sentences for %1 distinct words").arg(goal)
+        instruction: qsTr("Record sentences for %1 additional distinct words").arg(goal)
         progressName: "matchProgress"
     }
     ExerciseOption {

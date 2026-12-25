@@ -483,7 +483,7 @@ private slots:
         backend.savePracticeDraft("edited", "My draft", false, false);
         backend.markPracticeOpened("match");
         backend.markPracticeOpened("sentence");
-        backend.setSeenPracticeGoal(15);
+        backend.setSeenPracticeGoal(20);
         backend.resetPracticeBadges();
         QCOMPARE(backend.replayWordbookBadges(), 2);
         Backend reopened(dir.path());
@@ -1879,7 +1879,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(backend.writingDraft(), draft);
     }
 
-    void practiceUnlocksAndReordersAtFiveAndFifteenWords()
+    void practiceUnlocksAndReordersAtFiveAndTwentyWords()
     {
         QTemporaryDir dir;
         Backend backend(dir.path());
@@ -1926,7 +1926,11 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(menu);
         menu->setProperty("previewCount", 5);
         QVERIFY(sentenceBadge->isVisible() && lock->isVisible());
+        QCOMPARE(count->property("text").toString(), QString("0/15"));
         menu->setProperty("previewCount", 15);
+        QVERIFY(lock->isVisible() && !matchBadge->isVisible());
+        QCOMPARE(count->property("text").toString(), QString("10/15"));
+        menu->setProperty("previewCount", 20);
         QVERIFY(matchBadge->isVisible() && sentenceBadge->isVisible());
         QTest::qWait(50);
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
@@ -1951,7 +1955,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(sentenceBadge->isVisible());
         QVERIFY(backend.openedPracticeExercises().isEmpty());
         QVERIFY(lock->isVisible());
-        QCOMPARE(count->property("text").toString(), QString("5/15"));
+        QCOMPARE(count->property("text").toString(), QString("0/15"));
         QTRY_COMPARE(lock->y(), 0);
         QTRY_VERIFY(sentenceBadge->mapToScene(QPointF()).y() > lock->height());
         QTest::mouseClick(window, Qt::LeftButton, {},
@@ -1959,7 +1963,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(window->property("selected").toString(), QString("sentence"));
         QVERIFY(!sentenceBadge->isVisible());
         QCOMPARE(backend.openedPracticeExercises(), QStringList{"sentence"});
-        for (int i = 5; i < 14; ++i)
+        for (int i = 5; i < 19; ++i)
             QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
         QCOMPARE(count->property("text").toString(), QString("14/15"));
         QTest::mouseClick(window, Qt::LeftButton, {}, lock->mapToScene(lock->boundingRect().center()).toPoint());
@@ -1969,14 +1973,14 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(matchBadge->isVisible() && !sentenceBadge->isVisible());
         QCOMPARE(matchBadge->property("color").value<QColor>(), QColor(theme.accent()));
         QCOMPARE(backend.seenPracticeGoal(), 5);
-        backend.setSeenPracticeGoal(15);
+        backend.setSeenPracticeGoal(20);
         QVERIFY(matchBadge->isVisible());
         QTest::qWait(50);
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
         QCOMPARE(window->property("selected").toString(), QString("match"));
         QVERIFY(!matchBadge->isVisible());
         Backend reopened(dir.path());
-        QCOMPARE(reopened.seenPracticeGoal(), 15);
+        QCOMPARE(reopened.seenPracticeGoal(), 20);
         QCOMPARE(reopened.openedPracticeExercises(), (QStringList{"sentence", "match"}));
         QVERIFY(backend.deleteNotebookWord("last"));
         QVERIFY(lock->isVisible());

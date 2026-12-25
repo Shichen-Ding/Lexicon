@@ -2,7 +2,8 @@ import QtQuick
 
 QtObject {
     readonly property int sentenceGoal: 5
-    readonly property int matchGoal: 15
+    readonly property int matchWords: 15
+    readonly property int matchGoal: sentenceGoal + matchWords
     readonly property int recorded: backend.notebook.length
     readonly property bool sentenceUnlocked: recorded >= sentenceGoal
     readonly property bool matchUnlocked: recorded >= matchGoal
