@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
-import QtQuick.Controls.impl as ControlsImpl
 import QtQuick.Layouts
 import "Typography.js" as Typography
 
@@ -29,50 +28,15 @@ Column {
         title: qsTr("Practice")
     }
 
-    Repeater {
-        model: workspace.exercises
-        delegate: ItemDelegate {
-            id: option
-            required property var modelData
-            visible: !workspace.section
-            width: parent.width
-            padding: 16
-            hoverEnabled: true
-            Accessible.name: modelData.title
-            Accessible.description: modelData.description
-            onClicked: workspace.section = modelData.id
-            text: modelData.title
-            Keys.onReturnPressed: click()
-            ClickCursor {}
-
-            background: Rectangle {
-                radius: Window.window.searchRadius
-                color: option.hovered || option.down || option.visualFocus
-                    ? Qt.tint(Window.window.surfaceColor, Qt.alpha(theme.accent, 0.09))
-                    : Window.window.surfaceColor
-                border.color: option.visualFocus ? theme.accent : "transparent"
-            }
-
-            contentItem: RowLayout {
-                spacing: 14
-                ControlsImpl.IconImage {
-                    source: "qrc:/icons/" + option.modelData.icon + ".svg"
-                    sourceSize: Qt.size(22, 22)
-                    color: theme.accent
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: option.modelData.title
-                    font.pixelSize: Typography.scaled(17, backend.fontSizePercent, Window.window)
-                    wrapMode: Text.Wrap
-                }
-                ControlsImpl.IconImage {
-                    source: "qrc:/icons/chevron-right.svg"
-                    sourceSize: Qt.size(17, 17)
-                    color: Window.window.textSecondary
-                    mirror: Qt.application.layoutDirection === Qt.RightToLeft
-                }
-            }
+    PracticeMenu {
+        id: menu
+        width: parent.width
+        visible: !workspace.section
+        exercises: workspace.exercises
+        onChosen: section => workspace.section = section
+        onMatchUnlockedChanged: {
+            if (!matchUnlocked && workspace.section === "match")
+                workspace.section = ""
         }
     }
 
@@ -142,7 +106,7 @@ Column {
 
     Loader {
         width: parent.width
-        active: workspace.section === "match"
+        active: workspace.section === "match" && menu.matchUnlocked
         visible: active
         sourceComponent: MeaningMatch {
             onAdvanced: workspace.scrollRequested(0)

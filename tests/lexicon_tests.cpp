@@ -1731,6 +1731,57 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(backend.writingDraft(), draft);
     }
 
+    void meaningMatchUnlocksAtFifteenRecordedWords()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            ApplicationWindow {
+                width: 320
+                height: 400
+                property color surfaceColor: "black"
+                property color textSecondary: "gray"
+                property int searchRadius: 8
+                property string selected: ""
+                PracticeMenu {
+                    width: parent.width
+                    exercises: [{ id: "match", title: "Meaning Match", icon: "list", description: "Match" }]
+                    onChosen: section => selected = section
+                }
+            }
+        )", QUrl("qrc:/MenuTest.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *lock = window->findChild<QQuickItem *>("meaningMatchLock");
+        auto *count = window->findChild<QQuickItem *>("matchProgress");
+        QVERIFY(lock && count && lock->isVisible());
+        QCOMPARE(count->property("text").toString(), QString("0/15"));
+        for (int i = 0; i < 14; ++i)
+            QVERIFY(backend.saveSentence(QString("word%1").arg(i), "noun", "Meaning", "Example."));
+        QVERIFY(backend.saveSentence("word0", "verb", "Another meaning", "Second example."));
+        QCOMPARE(count->property("text").toString(), QString("14/15"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
+        QVERIFY(window->property("selected").toString().isEmpty());
+        QVERIFY(backend.saveSentence("last", "noun", "Final word", "Last example."));
+        QTRY_VERIFY(!lock->isVisible());
+        QTest::qWait(50);
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(30, 25));
+        QCOMPARE(window->property("selected").toString(), QString("match"));
+        QVERIFY(backend.deleteNotebookWord("last"));
+        QVERIFY(lock->isVisible());
+        QCOMPARE(count->property("text").toString(), QString("14/15"));
+    }
+
     void meaningMatchUsesSavedSensesAndReviewsMistakes()
     {
         QTemporaryDir dir;
