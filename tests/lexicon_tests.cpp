@@ -1069,11 +1069,16 @@ private slots:
             const auto previousOffset = offset();
             QVERIFY(previousOffset > 0 && previousOffset < list->height());
             QVERIFY(QMetaObject::invokeMethod(list, "rememberPosition"));
+            QSignalSpy replacements(list, SIGNAL(currentItemChanged()));
+            QSignalSpy scrolls(list, SIGNAL(contentYChanged()));
             const QString name = order == 0 ? "Book" : "Journal";
             QVERIFY(backend.reviseSentence("item25", "noun", "Item", "Sample 25.", "Sample 25.", name));
             QTest::qWait(350);
             QCOMPARE(list->property("currentIndex").toInt(), index);
             QVERIFY(qAbs(offset() - previousOffset) < 2);
+            QVERIFY(replacements.isValid() && scrolls.isValid());
+            QCOMPARE(replacements.count(), 0);
+            QCOMPARE(scrolls.count(), 0);
         }
 
         backend.setWordbookSortOrder(5);
@@ -1975,6 +1980,44 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 2)));
         draft->setProperty("text", "Another test. ");
         QCOMPARE(picker->property("currentText").toString(), "-");
+    }
+
+    void sentenceTimelineSeparatesLegacyCluesFromTextEdits()
+    {
+        QTemporaryDir dir;
+        const QByteArray records = R"([{"word":"older","created":"2024-01-01T00:00:00Z",
+            "updated":"2024-05-01T00:00:00Z","senses":[{"definition":"Earlier",
+            "partOfSpeech":"adjective","sentences":["Old example.","Second example."]}]}])";
+        write(dir.filePath("notebook.json"), records);
+        auto earlier = records;
+        earlier.replace("2024-05", "2024-02").replace(",\"Second example.\"", "");
+        QVERIFY(QDir(dir.path()).mkpath("backups"));
+        QVERIFY(NotebookBackup::write(dir.filePath("backups/daily-2024-02-01.json.br"), earlier));
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentence("new", "adjective", "Recent", "New example."));
+        QVERIFY(backend.reviseSentence("new", "adjective", "Recent", "New example.", "Edited."));
+        const auto before = backend.notebook();
+        QSignalSpy ready(&backend, &Backend::sentenceTimelineReady);
+        backend.loadSentenceTimeline();
+        QTRY_COMPARE(ready.count(), 1);
+        const auto rows = ready.takeFirst().first().toList();
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows[0].toMap().value("sentence").toString(), "Edited.");
+        QCOMPARE(rows[0].toMap().value("kind").toString(), "sentence");
+        QCOMPARE(rows[1].toMap().value("kind").toString(), "word");
+        QCOMPARE(rows[2].toMap().value("kind").toString(), "backup");
+        QCOMPARE(rows[2].toMap().value("time").toDateTime().toUTC().date(), QDate(2024, 2, 1));
+        QCOMPARE(backend.notebook(), before);
+        QVERIFY(backend.reviseSentence("new", "adjective", "Recent", "Edited.", "Edited.", "Game"));
+        Backend reopened(dir.path());
+        QSignalSpy reloaded(&reopened, &Backend::sentenceTimelineReady);
+        reopened.loadSentenceTimeline();
+        QTRY_COMPARE(reloaded.count(), 1);
+        const auto first = reloaded.takeFirst().first().toList().first().toMap();
+        QCOMPARE(first.value("time"), rows[0].toMap().value("time"));
+        QCOMPARE(first.value("source").toString(), "Game");
+        QVERIFY(reopened.deleteSentence("new", "adjective", "Recent", "Edited."));
+        QCOMPARE(reopened.notebook().size(), 1);
     }
 
     void renameSourceUpdatesEveryCopyAndDefault()

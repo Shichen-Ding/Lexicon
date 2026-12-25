@@ -51,6 +51,7 @@
         <file>SettingsCard.qml</file>
         <file>SettingsAction.qml</file>
         <file>DeveloperSettings.qml</file>
+        <file>SentenceTimeline.qml</file>
         <file>ReleaseTour.qml</file>
         <file>ReleaseDemo.qml</file>
         <file>DataSyncSettings.qml</file>

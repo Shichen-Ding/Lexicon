@@ -10,6 +10,7 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Gui Qml Quick QuickControls2 Network S
 qt_add_executable(Lexicon MANUAL_FINALIZATION
     src/main.cpp
     src/backend.cpp
+    src/sentencetimeline.cpp
     src/notebookbackup.cpp
     src/notebookstore.cpp
     src/backend.h

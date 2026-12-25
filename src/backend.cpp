@@ -3299,6 +3299,7 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
                 shareSentenceSource(updated, example, name);
             return true;
         };
+        const bool newText = !example.isEmpty() && !sentences.contains(example);
         if (!original.isEmpty()) {
             const qsizetype sentenceIndex = sentences.indexOf(original);
             if (sentenceIndex < 0)
@@ -3318,6 +3319,15 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
         } else if (source.isEmpty() || entry.value("source") == source) {
             return propagate();
         }
+        auto times = sense.value("sentenceUpdated").toMap();
+        if (!original.isEmpty())
+            times.remove(original);
+        if (newText)
+            times.insert(example, QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+        if (times.isEmpty())
+            sense.remove("sentenceUpdated");
+        else
+            sense["sentenceUpdated"] = times;
         if (!example.isEmpty()) {
             if (name.isEmpty())
                 sources.remove(example);
@@ -3381,6 +3391,18 @@ bool Backend::validNotebook(const QVariantList &entries)
                 || sense.value("partOfSpeech").typeId() != QMetaType::QString
                 || sense.value("sentences").typeId() != QMetaType::QVariantList)
                 return false;
+            if (sense.contains("sentenceUpdated")) {
+                const auto field = sense.value("sentenceUpdated");
+                if (field.typeId() != QMetaType::QVariantMap)
+                    return false;
+                const auto times = field.toMap();
+                const auto sentences = sense.value("sentences").toStringList();
+                for (auto it = times.cbegin(); it != times.cend(); ++it) {
+                    if (!sentences.contains(it.key()) || it.value().typeId() != QMetaType::QString
+                        || !QDateTime::fromString(it.value().toString(), Qt::ISODate).isValid())
+                        return false;
+                }
+            }
             if (sense.contains("sentenceSources")) {
                 const auto field = sense.value("sentenceSources");
                 if (field.typeId() != QMetaType::QVariantMap)
@@ -3563,6 +3585,14 @@ bool Backend::importNotebook(const QUrl &source)
                 }
                 if (!sources.isEmpty())
                     sense["sentenceSources"] = sources;
+                auto times = sense.value("sentenceUpdated").toMap();
+                const auto incomingTimes = incomingSense.value("sentenceUpdated").toMap();
+                for (auto it = incomingTimes.cbegin(); it != incomingTimes.cend(); ++it) {
+                    if (!times.contains(it.key()))
+                        times.insert(it.key(), it.value());
+                }
+                if (!times.isEmpty())
+                    sense["sentenceUpdated"] = times;
                 for (const auto &sentence : incomingSense.value("sentences").toStringList()) {
                     if (!sentences.contains(sentence))
                         sentences.append(sentence);
@@ -3706,6 +3736,7 @@ bool Backend::deleteNotebookWord(const QString &word)
                 continue;
             sense.remove("recorded");
             sense.remove("sentenceSources");
+            sense.remove("sentenceUpdated");
             sense["sentences"] = QStringList{};
             rewrites.append(sense);
         }

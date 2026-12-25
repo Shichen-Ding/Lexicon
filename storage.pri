@@ -1,5 +1,5 @@
 HEADERS += $$PWD/src/notebookbackup.h $$PWD/src/notebookstore.h
-SOURCES += $$PWD/src/notebookbackup.cpp $$PWD/src/notebookstore.cpp
+SOURCES += $$PWD/src/sentencetimeline.cpp $$PWD/src/notebookbackup.cpp $$PWD/src/notebookstore.cpp
 
 LEXICON_STORAGE = $$(STORAGE_ROOT)
 !isEmpty(LEXICON_STORAGE) {

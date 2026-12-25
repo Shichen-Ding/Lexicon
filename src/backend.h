@@ -253,6 +253,7 @@ public:
     Q_INVOKABLE bool copySentence(const QString &sentence) const;
     Q_INVOKABLE bool isNewNotebookWord(const QString &word) const;
     Q_INVOKABLE void markNotebookWordOpened(const QString &word);
+    Q_INVOKABLE void loadSentenceTimeline();
     Q_INVOKABLE QStringList sentenceSources() const;
     Q_INVOKABLE QString lastSentenceSource();
     Q_INVOKABLE QString savedSentenceSource(const QString &sentence) const;
@@ -295,6 +296,7 @@ signals:
     void historyChanged();
     void shortcutsChanged();
     void notebookChanged();
+    void sentenceTimelineReady(const QVariantList &rows, int skipped);
     void newNotebookWordsChanged();
     void calendarStatusChanged();
     void seenPracticeGoalChanged();
@@ -467,6 +469,7 @@ private:
     QVariantMap m_shortcuts;
     QStringList m_phraseMatches;
     QVariantList m_notebook;
+    bool m_loadingTimeline = false;
     QTimer m_backupTimer;
     QTimer m_backupDeadline;
     bool m_storageUpgraded = false;

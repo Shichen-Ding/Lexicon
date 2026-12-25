@@ -727,6 +727,7 @@ Column {
 
                     DeveloperSettings {
                         Layout.fillWidth: true
+                        onSourceChanging: wordList.rememberPosition()
                         visible: settingsDialog.section === 6 && !settingsDialog.warningVisible
                         onPreviewRequested: page => notebook.startPreview(page)
                         onNoticeRequested: kind => notebook.noticeRequested(kind)
@@ -1594,7 +1595,17 @@ Column {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems: true
-                model: notebook.listRows
+                // Keep the delegates alive when only sentence metadata changed.
+                readonly property var incomingRows: notebook.listRows
+                onIncomingRowsChanged: {
+                    if (sourceAnchor && model && model.length === incomingRows.length
+                        && incomingRows.every((row, i) => row.word === model[i].word
+                            && row.groupKey === model[i].groupKey && row.groupCount === model[i].groupCount))
+                        return
+                    if (sourceAnchor)
+                        sourceAnchor.rebuilt = true
+                    model = incomingRows
+                }
                 reveal.continuous: notebook.rapidNavigation
                 reveal.topInset: notebook.grouped && !currentItem?.modelData.sectionStart ? notebook.groupHeadingHeight : 0
 
@@ -1635,34 +1646,40 @@ Column {
                         return
                     notebook.selectedWord = notebook.entry.word
                     const offset = currentItem.y + currentItem.selectionY - contentY
-                    sourceAnchor = { word: notebook.selectedWord, offset: offset }
+                    sourceAnchor = { word: notebook.selectedWord, offset: offset, rebuilt: false }
                     reveal.cancel()
                     Qt.callLater(restorePosition)
                 }
 
                 function restorePosition() {
                     const anchor = sourceAnchor
-                    sourceAnchor = null
-                    if (!visible || !anchor || notebook.entry?.word !== anchor.word)
+                    if (!visible || !anchor || notebook.entry?.word !== anchor.word || !anchor.rebuilt) {
+                        sourceAnchor = null
                         return
+                    }
                     if (notebook.useGroupFolds) {
                         const row = notebook.words.find(item => item.word === anchor.word)
                         if (row && notebook.foldedGroups[row.groupKey])
                             notebook.toggleGroup(row.groupKey)
                     }
                     syncSelection()
-                    if (currentIndex < 0)
+                    if (currentIndex < 0) {
+                        sourceAnchor = null
                         return
+                    }
                     reveal.cancel()
                     forceLayout()
                     positionViewAtIndex(currentIndex, ListView.Center)
                     forceLayout()
-                    if (!currentItem)
+                    if (!currentItem) {
+                        sourceAnchor = null
                         return
+                    }
                     const inset = notebook.grouped ? notebook.groupHeadingHeight : 0
                     const offset = Math.max(inset, Math.min(anchor.offset, height - currentItem.selectionHeight))
                     const target = currentItem.y + currentItem.selectionY - offset
                     contentY = Math.max(originY, Math.min(target, originY + contentHeight - height))
+                    sourceAnchor = null
                 }
 
                 onSelectionIndexChanged: syncSelection()
@@ -1686,7 +1703,7 @@ Column {
                     color: theme.accent
 
                     Behavior on y {
-                        enabled: wordList.reveal.motionEnabled && wordList.visible
+                        enabled: wordList.reveal.motionEnabled && wordList.visible && !wordList.sourceAnchor
                         SmoothedAnimation { duration: 120; velocity: -1; reversingMode: SmoothedAnimation.Immediate }
                     }
                 }
