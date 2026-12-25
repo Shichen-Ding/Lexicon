@@ -1,3 +1,4 @@
+- **Performance** Lexicon uses less memory for offline pronunciation, loads settings and exercises on demand, and links sentences faster in large Wordbooks.
 - **Sentence timeline** In Developer settings, search by date or text to recover missing sources. Older sentences show word-level clues from local records and backups.
 - **Sentence sources** New sentences start with your last source. Click the book icon to update matching sentences, reselect the checked source to close the picker, or use the pencil to rename a source everywhere. Changing a source keeps the word in place in Recently.
 - **Dashboard** See your vocabulary, saved sentences, Gold words and total active days together in the sidebar’s new Dashboard.

@@ -10,8 +10,11 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QUrl>
-#ifdef Q_OS_WIN
 #include <QTimer>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+#ifdef Q_OS_WIN
 #include <windows.h>
 #endif
 
@@ -152,6 +155,16 @@ int main(int argc, char *argv[])
 #endif
     if (engine.rootObjects().isEmpty())
         return 1;
+
+#ifdef __GLIBC__
+    // Rebuilding a large Wordbook leaves free pages in the allocator. Return
+    // them once a burst of edits settles, outside the save and navigation paths.
+    QTimer reclaimPages;
+    reclaimPages.setSingleShot(true);
+    reclaimPages.setInterval(5000);
+    QObject::connect(&backend, &Backend::notebookChanged, &reclaimPages, [&] { reclaimPages.start(); });
+    QObject::connect(&reclaimPages, &QTimer::timeout, [] { malloc_trim(0); });
+#endif
 
     WindowInputObserver inputObserver;
     engine.rootObjects().constFirst()->installEventFilter(&inputObserver);

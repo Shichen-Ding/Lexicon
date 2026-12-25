@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QRegularExpression>
 #include <QSet>
+#include <algorithm>
 
 namespace {
 struct Phone {
@@ -131,22 +132,53 @@ QString arpabet(const QByteArray &line)
     return render(phones, true);
 }
 
+// Keep the resource in one buffer. A line offset costs four bytes, and
+// variants in CMUdict are not always in bytewise alphabetical order.
+class PronunciationIndex
+{
+public:
+    PronunciationIndex()
+    {
+        QFile file(":/cmudict/cmudict.dict");
+        if (!file.open(QIODevice::ReadOnly))
+            return;
+        data = file.readAll();
+        offsets.reserve(data.count('\n') + 1);
+        for (qsizetype start = 0; start < data.size();) {
+            offsets.append(quint32(start));
+            const auto end = data.indexOf('\n', start);
+            if (end < 0)
+                break;
+            start = end + 1;
+        }
+        std::sort(offsets.begin(), offsets.end(), [this](quint32 a, quint32 b) {
+            return headword(a) < headword(b);
+        });
+    }
+
+    QByteArray value(QByteArrayView key) const
+    {
+        const auto it = std::lower_bound(offsets.begin(), offsets.end(), key,
+            [this](quint32 offset, QByteArrayView target) { return headword(offset) < target; });
+        if (it == offsets.end() || headword(*it) != key)
+            return {};
+        const auto start = *it + key.size() + 1;
+        return data.mid(start, data.indexOf('\n', start) - start).trimmed();
+    }
+
+private:
+    QByteArrayView headword(quint32 offset) const
+    {
+        return QByteArrayView(data).sliced(offset, data.indexOf(' ', offset) - offset);
+    }
+
+    QByteArray data;
+    QList<quint32> offsets;
+};
+
 QStringList lookup(const QString &word)
 {
-    // Index the bundled dictionary once. Convert only the requested entries.
-    static const auto index = [] {
-        QHash<QByteArray, QByteArray> entries;
-        QFile file(":/cmudict/cmudict.dict");
-        if (file.open(QIODevice::ReadOnly)) {
-            while (!file.atEnd()) {
-                const auto line = file.readLine().trimmed();
-                const auto space = line.indexOf(' ');
-                if (space > 0)
-                    entries.insert(line.left(space), line.mid(space+1));
-            }
-        }
-        return entries;
-    }();
+    static const PronunciationIndex index;
     const auto key = word.toUtf8();
     QStringList result;
     for (int n = 1; ; ++n) {

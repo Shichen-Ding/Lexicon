@@ -307,7 +307,6 @@ ApplicationWindow {
                 entry: linkedWordDrawer.entry ?? null
                 wordsBySentence: notebook.wordsBySentence
                 linkTargets: notebook.linkTargets
-                linkSignature: notebook.linkSignature
                 onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
                 onDeleteRequested: (word) => notebook.confirmDelete(word)
                 onFamilyRequested: (family) => win.openWordFamily(family)
@@ -1524,7 +1523,6 @@ ApplicationWindow {
                                     addBesideDefinition: true
                                     wordsBySentence: notebook.wordsBySentence
                                     linkTargets: notebook.linkTargets
-                                    linkSignature: notebook.linkSignature
                                     onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
                                     readonly property var savedSense: backend.dictionarySenses.find(sense =>
                                         !sense.partOfSpeech && sense.definition === definition)
@@ -1699,7 +1697,6 @@ ApplicationWindow {
                                     ? win.sentenceLookup.meaning : ""
                                 contextSentence: win.sentenceLookup?.sentence ?? ""
                                 linkTargets: notebook.linkTargets
-                                linkSignature: notebook.linkSignature
                                 onWordLinkActivated: (word) => linkedWordDrawer.showWord(word)
                                 foreground: win.textPrimary
                                 hint: win.textSecondary

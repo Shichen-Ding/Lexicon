@@ -24,7 +24,6 @@ Column {
     }
     property var wordsBySentence: null
     property var linkTargets: null
-    property string linkSignature: ""
     property var highlightDefinition: null
     property var highlightSentence: null
     property bool expanded: true
@@ -46,7 +45,7 @@ Column {
 
     function linkedSentence(sentence) {
         const quoted = qsTr("“%1”").arg(sentence)
-        return linkedText(quoted, Array.from(wordsBySentence?.get(sentence) || []), "sentence")
+        return linkedText(quoted, wordsBySentence?.[sentence] || [], "sentence")
     }
 
     function linkedDefinition(definitionText) {
@@ -63,30 +62,34 @@ Column {
     function linkedText(text, sharedWords, kind) {
         const highlightText = kind === "sentence" ? highlightSentence : highlightDefinition
         const currentWord = word.toLowerCase()
-        const key = kind === "sentence" ? JSON.stringify([currentWord, text])
-                                        : JSON.stringify([kind, currentWord, text])
-        const signature = JSON.stringify(["word-forms-v1", linkSignature, sharedWords])
         const renderText = highlightText || escapeText
-        const cached = highlightText ? "" : backend.cachedSentenceLinks(key, signature)
-        if (cached)
-            return cached
-
-        if (!linkTargets?.size)
+        if (!linkTargets?.longest)
             return renderText(text)
 
-        const alternatives = Array.from(linkTargets.keys()).sort((a, b) => b.length - a.length)
-        const pattern = alternatives.map(target => target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-        const matches = new RegExp("\\b(?:" + pattern.join("|") + ")\\b", "gi")
+        // Try the longest whole phrase first. The work depends on the displayed
+        // text, without compiling a regular expression containing the Wordbook.
+        const boundaries = []
+        text.replace(/\b/g, (_, index) => { boundaries.push(index); return "" })
         const linkedWords = new Set()
         let result = ""
         let offset = 0
-        let match
-        while ((match = matches.exec(text)) !== null) {
-            result += renderText(text.slice(offset, match.index))
-            const target = linkTargets.get(match[0].toLowerCase())
-            linkedWords.add(target)
-            result += target.toLowerCase() === currentWord ? renderText(match[0]) : wordLink(target, match[0], renderText)
-            offset = matches.lastIndex
+        for (let i = 0; i + 1 < boundaries.length; ++i) {
+            const start = boundaries[i]
+            let end = i + 1
+            while (end + 1 < boundaries.length && boundaries[end + 1] - start <= linkTargets.longest)
+                ++end
+            for (; end > i; --end) {
+                const label = text.slice(start, boundaries[end])
+                const target = linkTargets.words[label.toLowerCase()]
+                if (!target)
+                    continue
+                result += renderText(text.slice(offset, start))
+                linkedWords.add(target)
+                result += target.toLowerCase() === currentWord ? renderText(label) : wordLink(target, label, renderText)
+                offset = boundaries[end]
+                i = end - 1
+                break
+            }
         }
         result += renderText(text.slice(offset))
         const otherLinks = sharedWords
@@ -94,8 +97,6 @@ Column {
             .map(target => wordLink(target, target))
         if (otherLinks.length)
             result += " (" + otherLinks.join(", ") + ")"
-        if (!highlightText)
-            backend.cacheSentenceLinks(key, signature, result)
         return result
     }
 
@@ -719,7 +720,8 @@ Column {
                             if (manual)
                                 return
                             const text = sentence.text.trim()
-                            const known = text && (notes.sentenceEditors.wordsBySentence?.has(text) ?? true)
+                            const indexByText = notes.sentenceEditors.wordsBySentence
+                            const known = text && (!indexByText || indexByText[text])
                             const name = editor.original ? notes.attribution(editor.original)
                                 : (known && backend.savedSentenceSource(text)) || picker.lastSource
                             const index = picker.names.indexOf(name)

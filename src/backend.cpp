@@ -1633,19 +1633,6 @@ void Backend::scanNextWordForm()
     });
 }
 
-QString Backend::cachedSentenceLinks(const QString &key, const QString &signature) const
-{
-    const auto hash = QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex();
-    const auto cached = m_savedLinks.value("sentences/" + QString::fromLatin1(hash)).toStringList();
-    return cached.size() == 2 && cached.first() == signature ? cached.last() : QString{};
-}
-
-void Backend::cacheSentenceLinks(const QString &key, const QString &signature, const QString &text)
-{
-    const auto hash = QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex();
-    m_savedLinks.setValue("sentences/" + QString::fromLatin1(hash), QStringList{signature, text});
-}
-
 namespace {
 QString practiceKey(const QString &word)
 {
@@ -1657,7 +1644,8 @@ QString practiceKey(const QString &word)
 // A word contributes at most once per local day, including historical edits.
 QVariantMap Backend::activityCounts() const
 {
-    QVariantMap counts;
+    if (!m_activityCounts.isEmpty()) return m_activityCounts;
+    auto &counts = m_activityCounts;
     for (const auto &value : m_notebook) {
         const auto entry = value.toMap();
         const auto dates = entry.value("activityDates").toStringList();
@@ -3797,6 +3785,7 @@ void Backend::setSavedRecords(const QVariantList &records)
     }
     if (m_notebook != notebook) {
         m_notebook = notebook;
+        m_activityCounts.clear();
         if (!m_calendarUnlocked) checkCalendarStreak();
         emit notebookChanged();
     }

@@ -9,12 +9,7 @@ Column {
     spacing: 16
 
     readonly property int labelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-    readonly property int sentenceTotal: {
-        let total = 0
-        for (const count of wordbook.sentenceCounts.values())
-            total += count
-        return total
-    }
+    readonly property int sentenceTotal: wordbook.sentenceIndex.total
     readonly property int activeDays: Object.keys(backend.activityCounts).length
 
     PageHeading {

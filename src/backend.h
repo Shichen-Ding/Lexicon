@@ -193,8 +193,6 @@ public:
     Q_INVOKABLE bool requestWordPronunciation(const QString &word);
     Q_INVOKABLE void cancelWordPronunciation(const QString &word = {});
     int wordPronunciationRevision() const { return m_pronunciationRevision; }
-    Q_INVOKABLE QString cachedSentenceLinks(const QString &key, const QString &signature) const;
-    Q_INVOKABLE void cacheSentenceLinks(const QString &key, const QString &signature, const QString &text);
     bool refiningWriting() const { return m_writingReply != nullptr; }
     bool calendarUnlocked() const { return m_calendarUnlocked; }
     bool calendarNotice() const { return m_calendarUnlocked && !m_calendarSeen; }
@@ -469,6 +467,7 @@ private:
     QVariantMap m_shortcuts;
     QStringList m_phraseMatches;
     QVariantList m_notebook;
+    mutable QVariantMap m_activityCounts;
     bool m_loadingTimeline = false;
     QTimer m_backupTimer;
     QTimer m_backupDeadline;

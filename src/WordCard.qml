@@ -9,7 +9,6 @@ Rectangle {
     required property QtObject sentenceEditors
     required property var wordsBySentence
     required property var linkTargets
-    required property string linkSignature
     property var highlightDefinition: null
     property var highlightSentence: null
     property color deleteColor: "#ff777e"
@@ -327,7 +326,6 @@ Rectangle {
                         sentenceSources: meaning.modelData.sentenceSources ?? ({})
                         wordsBySentence: card.wordsBySentence
                         linkTargets: card.linkTargets
-                        linkSignature: card.linkSignature
                         highlightDefinition: card.highlightDefinition
                         highlightSentence: card.highlightSentence
                         onWordLinkActivated: (word) => card.wordLinkActivated(word)

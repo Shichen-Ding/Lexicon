@@ -117,28 +117,40 @@ Column {
         }
     }
 
-    SentencePractice {
+    // Keep started exercises alive so switching sections preserves drafts.
+    component ExerciseLoader: Loader {
+        required property string sectionName
         width: parent.width
-        visible: workspace.displayedSection === "sentence"
-        modelSettings: workspace.modelSettings
-        onLookupRequested: term => workspace.lookupRequested(term)
+        visible: workspace.displayedSection === sectionName
+        active: false
+        onVisibleChanged: if (visible) active = true
+        Component.onCompleted: if (visible) active = true
     }
 
-    SentenceUsage {
-        width: parent.width
-        visible: workspace.displayedSection === "usage"
-    }
-
-    StructuredExercise {
-        id: essay
-        width: parent.width
-        visible: workspace.displayedSection === "essay"
-        modelSettings: workspace.modelSettings
-        onScrollRequested: position => {
-            if (visible)
-                workspace.scrollRequested(essay.y + position)
+    ExerciseLoader {
+        sectionName: "sentence"
+        sourceComponent: SentencePractice {
+            modelSettings: workspace.modelSettings
+            onLookupRequested: term => workspace.lookupRequested(term)
         }
-        onLookupRequested: term => workspace.lookupRequested(term)
+    }
+
+    ExerciseLoader {
+        sectionName: "usage"
+        sourceComponent: SentenceUsage {}
+    }
+
+    ExerciseLoader {
+        id: essay
+        sectionName: "essay"
+        sourceComponent: StructuredExercise {
+            modelSettings: workspace.modelSettings
+            onScrollRequested: position => {
+                if (visible)
+                    workspace.scrollRequested(essay.y + position)
+            }
+            onLookupRequested: term => workspace.lookupRequested(term)
+        }
     }
 
     Item {

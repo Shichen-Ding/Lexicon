@@ -878,6 +878,18 @@ private slots:
         QCOMPARE(restored.notebook().size(), 2);
     }
 
+    void offlinePronunciationIndex()
+    {
+        bool composed = false;
+        QCOMPARE(Pronunciation::offline("read", composed).size(), 2);
+        QVERIFY(!composed);
+        QVERIFY(!Pronunciation::offline("a’s", composed).isEmpty());
+        QVERIFY(!Pronunciation::offline("zywicki", composed).isEmpty());
+        QVERIFY(Pronunciation::offline("zzzzzzzzzzz", composed).isEmpty());
+        QVERIFY(!Pronunciation::offline("read books", composed).isEmpty());
+        QVERIFY(composed);
+    }
+
     void wordbookPronunciationsCacheDistinctFormsAcrossRestarts()
     {
         QTemporaryDir dir;
@@ -996,6 +1008,58 @@ private slots:
         QCOMPARE(pages().size(), 7);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
         QCOMPARE(pages(), defaults);
+    }
+
+    void wordbookSentenceLinks()
+    {
+        QTemporaryDir dir;
+        QSettings cache(dir.filePath("notebook-links.ini"), QSettings::IniFormat);
+        cache.setValue("forms/run", QStringList{"ran", "shared", "go"});
+        cache.setValue("forms/go", QStringList{"shared"});
+        cache.sync();
+        Backend backend(dir.path());
+        const QString sample = "Run & GO OVER ran shared go constructor.";
+        for (const auto *word : {"go", "go over", "constructor"})
+            QVERIFY(backend.saveSentence(word, "noun", "Test", "Example."));
+        for (const auto *word : {"run", "other"})
+            QVERIFY(backend.saveSentence(word, "verb", "Test", sample));
+        Theme theme(dir.path());
+        Translator translator(dir.filePath("language"), dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine, QUrl("qrc:/Main.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *book = root->findChild<QQuickItem *>("wordbookSort");
+        while (book && !book->property("listRows").isValid())
+            book = book->parentItem();
+        QVERIFY(book);
+        QQmlContext context(engine.rootContext());
+        context.setContextProperty("testBook", book);
+        context.setContextProperty("sampleText", sample);
+        QQmlComponent notes(&engine);
+        notes.setData(R"(
+            import QtQuick
+            SentenceNotes {
+                word: "other"
+                definition: "Test"
+                definitionContent: Text {}
+                sentenceEditors: QtObject { property var activeAddition }
+                wordsBySentence: testBook.wordsBySentence
+                linkTargets: testBook.linkTargets
+                readonly property string result: linkedSentence(sampleText)
+            }
+        )", QUrl("qrc:/LinkTest.qml"));
+        QScopedPointer<QObject> view(notes.create(&context));
+        QVERIFY2(view, qPrintable(notes.errorString()));
+        QCOMPARE(view->property("result").toString(),
+                 QStringLiteral(R"(“<a href="run">Run</a> &amp; <a href="go%20over">GO OVER</a> <a href="run">ran</a> shared <a href="go">go</a> <a href="constructor">constructor</a>.”)"));
+        QVERIFY(backend.saveSentence("extra", "verb", "Test", sample));
+        QVERIFY(view->property("result").toString().endsWith(R"html( (<a href="extra">extra</a>))html"));
     }
 
     void wordbookGroupsBySentenceSource()

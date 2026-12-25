@@ -59,7 +59,7 @@ Column {
 
     function openWord(word) {
         finishNavigation()
-        if (goldOnly && !(sentenceCounts.get(word) >= goldThreshold))
+        if (goldOnly && !(sentenceCounts[word] >= goldThreshold))
             goldOnly = false
         if (!matchingEntries.some(entry => entry.word === word))
             notebookSearch.clear()
@@ -131,51 +131,67 @@ Column {
     readonly property bool searchAnyField: searchWords || searchDefinitions || searchSentences || searchTags
 
     readonly property var savedEntries: Array.from(backend.notebook)
-    readonly property var savedWords: savedEntries.map(entry => entry.word).sort()
-    readonly property var sentenceCounts: new Map(savedEntries.map(entry => [entry.word,
-        (entry.senses || []).reduce((total, sense) => total + (sense.sentences || []).length, 0)]))
+    property var savedWords: []
     property bool goldOnly: false
     readonly property int goldThreshold: 5
-    readonly property int goldCount: Array.from(sentenceCounts.values())
-        .filter(count => count >= goldThreshold).length
+
+    // One pass over the senses. Null prototypes also allow words such as "constructor".
+    readonly property var sentenceIndex: {
+        const counts = Object.create(null)
+        const owners = Object.create(null)
+        let total = 0
+        let gold = 0
+        for (const entry of savedEntries) {
+            let count = 0
+            for (const sense of entry.senses || []) {
+                for (const sentence of sense.sentences || []) {
+                    ++count
+                    const words = owners[sentence]
+                    if (!words)
+                        owners[sentence] = [entry.word]
+                    else if (words[words.length - 1] !== entry.word)
+                        words.push(entry.word)
+                }
+            }
+            counts[entry.word] = count
+            total += count
+            if (count >= goldThreshold)
+                ++gold
+        }
+        return { counts, owners, total, gold }
+    }
+    readonly property var sentenceCounts: sentenceIndex.counts
+    readonly property var wordsBySentence: sentenceIndex.owners
+    readonly property int goldCount: sentenceIndex.gold
     property int wordFormsRevision: 0
     property int wordFormsFailures: 0
 
     readonly property var linkTargets: {
         wordFormsRevision
-        const exact = new Map(savedWords.map(word => [word.toLowerCase(), word]))
-        const forms = new Map()
+        // Exact headwords win. Inflections shared by several words are ambiguous.
+        const targets = Object.create(null)
+        let longest = 0
+        for (const word of savedWords) {
+            const key = word.toLowerCase()
+            if (targets[key] === undefined)
+                targets[key] = word
+            longest = Math.max(longest, key.length)
+        }
         for (const word of savedWords) {
             for (const form of backend.savedWordForms(word)) {
                 const key = form.toLowerCase()
-                if (!key || exact.has(key))
+                if (!key)
                     continue
-                if (!forms.has(key))
-                    forms.set(key, word)
-                else if (forms.get(key) !== word)
-                    forms.set(key, null)
-            }
-        }
-        for (const [form, word] of forms) {
-            if (word)
-                exact.set(form, word)
-        }
-        return exact
-    }
-    readonly property string linkSignature: Qt.md5(JSON.stringify(Array.from(linkTargets)))
-
-    readonly property var wordsBySentence: {
-        const index = new Map()
-        for (const entry of savedEntries) {
-            for (const sense of entry.senses || []) {
-                for (const sentence of sense.sentences || []) {
-                    if (!index.has(sentence))
-                        index.set(sentence, new Set())
-                    index.get(sentence).add(entry.word)
+                const existing = targets[key]
+                if (existing === undefined) {
+                    targets[key] = word
+                    longest = Math.max(longest, key.length)
+                } else if (existing && existing !== word && existing.toLowerCase() !== key) {
+                    targets[key] = null
                 }
             }
         }
-        return index
+        return { words: targets, longest: longest }
     }
 
     readonly property string query: notebookSearch.text.trim()
@@ -244,7 +260,7 @@ Column {
 
     readonly property var matchingEntries: {
         const candidates = goldOnly
-            ? savedEntries.filter(entry => sentenceCounts.get(entry.word) >= goldThreshold)
+            ? savedEntries.filter(entry => sentenceCounts[entry.word] >= goldThreshold)
             : savedEntries
         return searchPattern
             ? candidates.filter(entry => (searchWords && searchPattern.test(entry.word)) || matchingText(entry))
@@ -314,7 +330,7 @@ Column {
             entries.sort((a, b) => a.word.toLocaleLowerCase().localeCompare(b.word.toLocaleLowerCase()))
 
         if (order.currentIndex === 4)
-            entries.sort((a, b) => sentenceCounts.get(b.word) - sentenceCounts.get(a.word))
+            entries.sort((a, b) => sentenceCounts[b.word] - sentenceCounts[a.word])
 
         if (sortByRarity) {
             frequencyRevision
@@ -353,12 +369,17 @@ Column {
 
     Component.onCompleted: queueFrequencies()
     onVisibleChanged: {
-        if (visible)
-            queueFrequencies()
-        else
+        if (!visible)
             finishNavigation()
     }
-    onSavedEntriesChanged: queueFrequencies()
+    onSavedEntriesChanged: {
+        // Changing a sentence or its source does not change the link vocabulary.
+        const words = savedEntries.map(entry => entry.word).sort()
+        if (words.length !== savedWords.length || words.some((word, i) => savedWords[i] !== word)) {
+            savedWords = words
+            queueFrequencies()
+        }
+    }
 
     Connections {
         target: backend
@@ -700,16 +721,19 @@ Column {
                     width: settingsPage.availableWidth
                     spacing: 8
 
-                    SpoilerWarning {
+                    Loader {
                         Layout.fillWidth: true
                         visible: settingsDialog.warningVisible
-                        onAccepted: {
-                            if (settingsDialog.replayWarning)
-                                settingsDialog.replayWarning = false
-                            else
-                                backend.revealSpoilers()
-                            settingsPage.contentItem.contentY = 0
-                            settingsSections.itemAt(settingsDialog.section)?.forceActiveFocus()
+                        active: settingsDialog.visible && visible
+                        sourceComponent: SpoilerWarning {
+                            onAccepted: {
+                                if (settingsDialog.replayWarning)
+                                    settingsDialog.replayWarning = false
+                                else
+                                    backend.revealSpoilers()
+                                settingsPage.contentItem.contentY = 0
+                                settingsSections.itemAt(settingsDialog.section)?.forceActiveFocus()
+                            }
                         }
                     }
 
@@ -725,33 +749,39 @@ Column {
                         wrapMode: Text.Wrap
                     }
 
-                    DeveloperSettings {
+                    Loader {
                         Layout.fillWidth: true
-                        onSourceChanging: wordList.rememberPosition()
                         visible: settingsDialog.section === 6 && !settingsDialog.warningVisible
-                        onPreviewRequested: page => notebook.startPreview(page)
-                        onNoticeRequested: kind => notebook.noticeRequested(kind)
-                        onReplayWarning: {
-                            settingsDialog.replayWarning = true
-                            settingsPage.contentItem.contentY = 0
+                        active: settingsDialog.visible && visible
+                        sourceComponent: DeveloperSettings {
+                            onSourceChanging: wordList.rememberPosition()
+                            onPreviewRequested: page => notebook.startPreview(page)
+                            onNoticeRequested: kind => notebook.noticeRequested(kind)
+                            onReplayWarning: {
+                                settingsDialog.replayWarning = true
+                                settingsPage.contentItem.contentY = 0
+                            }
                         }
                     }
 
-                    DataSyncSettings {
-                        visible: settingsDialog.section === 0
+                    Loader {
                         Layout.fillWidth: true
-                        canExport: notebook.entry !== null && !notebook.fetchingRarity
-                        transferStatus: notebook.fetchingRarity ? qsTr("Fetching word rarity…") : notebook.transferStatus
-                        onSyncRequested: {
-                            if (backend.githubSyncEnabled || Qt.platform.os === "windows")
-                                backend.syncWithGitHub()
-                            else
-                                githubConnectDialog.open()
+                        visible: settingsDialog.section === 0
+                        active: settingsDialog.visible && visible
+                        sourceComponent: DataSyncSettings {
+                            canExport: notebook.entry !== null && !notebook.fetchingRarity
+                            transferStatus: notebook.fetchingRarity ? qsTr("Fetching word rarity…") : notebook.transferStatus
+                            onSyncRequested: {
+                                if (backend.githubSyncEnabled || Qt.platform.os === "windows")
+                                    backend.syncWithGitHub()
+                                else
+                                    githubConnectDialog.open()
+                            }
+                            onReviewRequested: lossDialog.open()
+                            onImportRequested: importDialog.open()
+                            onExportRequested: downloadDialog.open()
+                            onRestoreRequested: restoreDialog.open()
                         }
-                        onReviewRequested: lossDialog.open()
-                        onImportRequested: importDialog.open()
-                        onExportRequested: downloadDialog.open()
-                        onRestoreRequested: restoreDialog.open()
                     }
                     ModelSettings {
                         id: modelSettings
@@ -760,306 +790,317 @@ Column {
                         onSetupRequested: notebook.openSettings(3)
                     }
 
-                    ColumnLayout {
+                    Loader {
                         Layout.fillWidth: true
                         visible: settingsDialog.section === 4
-
-                        SettingsCheckBox {
-                            contentItem: OptionLabel {}
-                            verticalPadding: 6
-                            Layout.fillWidth: true
-                            text: qsTr("Auto update in the background")
-                            checked: backend.automaticUpdates
-                            onToggled: backend.automaticUpdates = checked
-                        }
-
-                        RadioPreference {
-                            Layout.topMargin: 6
-                            title: qsTr("Update download source")
-                            options: [
-                                { label: qsTr("GitHub"), value: false },
-                                { label: qsTr("GH-Proxy mirror"), value: true }
-                            ]
-                            value: backend.preferUpdateMirror
-                            onSelected: choice => backend.preferUpdateMirror = choice
-                        }
-
-                        SettingsDivider {}
-
-                        Button {
-                            id: checkUpdates
-                            Layout.maximumWidth: settingsPage.availableWidth
-                            Layout.alignment: Qt.AlignLeft
-                            flat: true
-                            leftPadding: 0
-                            rightPadding: 0
-                            verticalPadding: 6
-                            topInset: 0
-                            bottomInset: 0
-                            text: qsTr("Check for updates")
-                            enabled: !backend.checkingForUpdates && !backend.installingUpdate && !backend.updatePending
-                            onClicked: backend.checkForUpdates(true)
-                            ClickCursor {}
-
-                            background: null
-                            contentItem: RowLayout {
-                                spacing: 7
-                                ControlsImpl.IconImage {
-                                    source: "qrc:/icons/update.svg"
-                                    sourceSize: Qt.size(18, 18)
-                                    color: checkLabel.color
-                                }
-                                Label {
-                                    id: checkLabel
-                                    Layout.fillWidth: true
-                                    text: checkUpdates.text
-                                    color: checkUpdates.enabled ? theme.accent : checkUpdates.Material.hintTextColor
-                                    font.underline: checkUpdates.hovered || checkUpdates.visualFocus
-                                    wrapMode: Text.Wrap
-                                }
-                            }
-                        }
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Current version: %1").arg(Qt.application.version)
-                            wrapMode: Text.Wrap
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            FontMetrics {
-                                id: statusMetrics
-                                font: updateMessage.font
-                            }
-                            ControlsImpl.IconImage {
-                                Layout.alignment: Qt.AlignTop
-                                Layout.topMargin: Math.max(0, (statusMetrics.height - implicitHeight) / 2)
-                                visible: backend.showUpdateStatus && backend.upToDate
-                                source: "qrc:/icons/natural.svg"
-                                sourceSize: Qt.size(updateMessage.font.pixelSize, updateMessage.font.pixelSize)
-                                color: "#81C995"
-                                Accessible.ignored: true
-                            }
-                            Label {
-                                id: updateMessage
-                                Layout.fillWidth: true
-                                // Reserve a second line for wrapped status text in narrow settings windows.
-                                Layout.minimumHeight: Math.ceil(statusMetrics.height) * 2
-                                verticalAlignment: Text.AlignTop
-                                text: backend.showUpdateStatus ? backend.updateStatus : ""
-                                wrapMode: Text.Wrap
-                            }
-                        }
-
-                        UpdateProgress {
-                            visible: backend.installingUpdate
-                            Layout.fillWidth: true
-                        }
-                    }
-
-                    ColumnLayout {
-                        visible: settingsDialog.section === 5
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        Repeater {
-                            model: backend.sources
+                        active: settingsDialog.visible && visible
+                        sourceComponent: ColumnLayout {
 
                             SettingsCheckBox {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                verticalPadding: 6
                                 contentItem: OptionLabel {}
-                                text: modelData.name
-                                checked: backend.enabledSources.some(source => source.id === modelData.id)
-                                enabled: !checked || backend.enabledSources.length > 1
-                                onToggled: backend.setDictionaryEnabled(modelData.id, checked)
-                            }
-                        }
-
-                        SettingsDivider {}
-
-                        RadioPreference {
-                            title: qsTr("Pronunciation")
-                            options: [
-                                { label: qsTr("IPA"), value: 0 },
-                                { label: qsTr("Simplified"), value: 1 },
-                                { label: qsTr("Both"), value: 2 }
-                            ]
-                            value: backend.pronunciationFormat
-                            onSelected: choice => backend.pronunciationFormat = choice
-                        }
-
-                        RadioPreference {
-                            Layout.topMargin: 6
-                            title: qsTr("AI clarification")
-                            options: [
-                                { label: qsTr("Precise"), value: "precise" },
-                                { label: qsTr("Accessible"), value: "accessible" },
-                                { label: qsTr("Simple"), value: "simple" }
-                            ]
-                            value: backend.definitionClarity
-                            onSelected: choice => backend.definitionClarity = choice
-                        }
-
-                        SettingsNote {
-                            text: backend.definitionClarity === "precise"
-                                ? qsTr("Uses more advanced words when they make the meaning clearer.")
-                                : backend.definitionClarity === "simple"
-                                ? qsTr("Uses basic words and short sentences.")
-                                : qsTr("Uses familiar, everyday words and avoids jargon.")
-                        }
-                    }
-
-                    ShortcutSettings {
-                        Layout.fillWidth: true
-                        visible: settingsDialog.section === 1
-                    }
-
-                    ColumnLayout {
-                        visible: settingsDialog.section === 2
-                        Layout.fillWidth: true
-
-                        Label {
-                            text: qsTr("Accent color")
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            Rectangle {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
-                                radius: 4
-                                color: theme.accent
-                                border.color: "#777781"
-                            }
-
-                            Dropdown {
+                                verticalPadding: 6
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                Accessible.name: qsTr("Accent color")
-                                textRole: "label"
-                                valueRole: "color"
-                                model: [
-                                    { label: qsTr("System"), color: "" },
-                                    { label: qsTr("Rose"), color: "#EBBCBA" },
-                                    { label: qsTr("Sand"), color: "#E5C890" },
-                                    { label: qsTr("Leaf"), color: "#A7C080" },
-                                    { label: qsTr("Teal"), color: "#81C8BE" },
-                                    { label: qsTr("Steel blue"), color: "#81A1C1" },
-                                    { label: qsTr("Lavender"), color: "#C4A7E7" },
-                                    { label: qsTr("Peach"), color: "#EF9F76" }
-                                ]
-                                currentValue: backend.accentOverride
-                                onActivated: backend.accentOverride = currentValue
+                                text: qsTr("Auto update in the background")
+                                checked: backend.automaticUpdates
+                                onToggled: backend.automaticUpdates = checked
                             }
-                        }
 
-                        Label {
-                            Layout.topMargin: 8
-                            text: qsTr("Font size")
-                        }
+                            RadioPreference {
+                                Layout.topMargin: 6
+                                title: qsTr("Update download source")
+                                options: [
+                                    { label: qsTr("GitHub"), value: false },
+                                    { label: qsTr("GH-Proxy mirror"), value: true }
+                                ]
+                                value: backend.preferUpdateMirror
+                                onSelected: choice => backend.preferUpdateMirror = choice
+                            }
 
-                        Slider {
-                            id: fontSizeSlider
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            from: 70
-                            to: 130
-                            stepSize: 10
-                            snapMode: Slider.SnapAlways
-                            value: backend.fontSizePercent
-                            onMoved: backend.fontSizePercent = Math.round(value)
-                            Accessible.name: qsTr("Font size")
-                            Accessible.description: qsTr("Default size is 100 percent.")
-                            ClickCursor {}
+                            SettingsDivider {}
 
-                            background: Item {
-                                x: fontSizeSlider.leftPadding
-                                y: (fontSizeSlider.height - height) / 2
-                                width: fontSizeSlider.availableWidth
-                                implicitHeight: 12
+                            Button {
+                                id: checkUpdates
+                                Layout.maximumWidth: settingsPage.availableWidth
+                                Layout.alignment: Qt.AlignLeft
+                                flat: true
+                                leftPadding: 0
+                                rightPadding: 0
+                                verticalPadding: 6
+                                topInset: 0
+                                bottomInset: 0
+                                text: qsTr("Check for updates")
+                                enabled: !backend.checkingForUpdates && !backend.installingUpdate && !backend.updatePending
+                                onClicked: backend.checkForUpdates(true)
+                                ClickCursor {}
 
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    x: fontSizeSlider.handle.width / 2
-                                    width: Math.max(0, parent.width - fontSizeSlider.handle.width)
-                                    height: 2
-                                    color: "#7a7a84"
-                                }
-
-                                Repeater {
-                                    id: fontSizeTicks
-                                    model: (fontSizeSlider.to - fontSizeSlider.from) / fontSizeSlider.stepSize + 1
-
-                                    Rectangle {
-                                        required property int index
-                                        readonly property bool defaultTick:
-                                            fontSizeSlider.from + index * fontSizeSlider.stepSize === 100
-                                        x: fontSizeSlider.handle.width / 2
-                                            + index * (parent.width - fontSizeSlider.handle.width) / (fontSizeTicks.count - 1) - width / 2
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 2
-                                        height: defaultTick ? 12 : 8
-                                        color: defaultTick ? theme.accent : "#90909b"
+                                background: null
+                                contentItem: RowLayout {
+                                    spacing: 7
+                                    ControlsImpl.IconImage {
+                                        source: "qrc:/icons/update.svg"
+                                        sourceSize: Qt.size(18, 18)
+                                        color: checkLabel.color
+                                    }
+                                    Label {
+                                        id: checkLabel
+                                        Layout.fillWidth: true
+                                        text: checkUpdates.text
+                                        color: checkUpdates.enabled ? theme.accent : checkUpdates.Material.hintTextColor
+                                        font.underline: checkUpdates.hovered || checkUpdates.visualFocus
+                                        wrapMode: Text.Wrap
                                     }
                                 }
                             }
-                        }
 
-                        Label {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: qsTr("Default")
-                            color: backend.fontSizePercent === 100 ? theme.accent : "#9898a2"
-                        }
-
-                        Switch {
-                            objectName: "animationsSwitch"
-                            ClickCursor {}
-                            Layout.topMargin: 8
-                            text: qsTr("Animations")
-                            Accessible.description: qsTr("Animate changes between words.")
-                            checked: backend.animationsEnabled
-                            onToggled: backend.animationsEnabled = checked
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 8
                             Label {
                                 Layout.fillWidth: true
-                                text: qsTr("Sidebar")
+                                text: qsTr("Current version: %1").arg(Qt.application.version)
+                                wrapMode: Text.Wrap
                             }
-                            Button {
-                                flat: true
-                                text: qsTr("Reset sidebar")
-                                onClicked: notebook.navigationModel.reset()
-                                ClickCursor {}
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+
+                                FontMetrics {
+                                    id: statusMetrics
+                                    font: updateMessage.font
+                                }
+                                ControlsImpl.IconImage {
+                                    Layout.alignment: Qt.AlignTop
+                                    Layout.topMargin: Math.max(0, (statusMetrics.height - implicitHeight) / 2)
+                                    visible: backend.showUpdateStatus && backend.upToDate
+                                    source: "qrc:/icons/natural.svg"
+                                    sourceSize: Qt.size(updateMessage.font.pixelSize, updateMessage.font.pixelSize)
+                                    color: "#81C995"
+                                    Accessible.ignored: true
+                                }
+                                Label {
+                                    id: updateMessage
+                                    Layout.fillWidth: true
+                                    // Reserve a second line for wrapped status text in narrow settings windows.
+                                    Layout.minimumHeight: Math.ceil(statusMetrics.height) * 2
+                                    verticalAlignment: Text.AlignTop
+                                    text: backend.showUpdateStatus ? backend.updateStatus : ""
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+
+                            UpdateProgress {
+                                visible: backend.installingUpdate
+                                Layout.fillWidth: true
                             }
                         }
-                        Repeater {
-                            model: notebook.navigationModel.ordered
-                            SettingsCheckBox {
-                                id: sidebarOption
-                                required property var modelData
-                                Layout.fillWidth: true
-                                text: modelData.page === "calendar" && (!backend.calendarUnlocked || backend.calendarNotice)
-                                    ? "???" : modelData.label
-                                Accessible.name: text === "???" ? qsTr("Locked feature") : text
-                                Accessible.description: modelData.experimental ? qsTr("Experimental") : ""
-                                contentItem: OptionLabel {
-                                    textFormat: Text.StyledText
-                                    text: sidebarOption.text + (sidebarOption.modelData.experimental
-                                        ? ' &nbsp; <font color="' + theme.accent + '" size="-1">'
-                                          + qsTr("Experimental") + '</font>' : "")
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === 5
+                        active: settingsDialog.visible && visible
+                        sourceComponent: ColumnLayout {
+                            spacing: 2
+
+                            Repeater {
+                                model: backend.sources
+
+                                SettingsCheckBox {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    verticalPadding: 6
+                                    contentItem: OptionLabel {}
+                                    text: modelData.name
+                                    checked: backend.enabledSources.some(source => source.id === modelData.id)
+                                    enabled: !checked || backend.enabledSources.length > 1
+                                    onToggled: backend.setDictionaryEnabled(modelData.id, checked)
                                 }
-                                checked: notebook.navigationModel.shown(modelData.page)
-                                enabled: !checked || notebook.navigationModel.visiblePages.length > 1
-                                onToggled: notebook.navigationModel.setVisible(modelData.page, checked)
+                            }
+
+                            SettingsDivider {}
+
+                            RadioPreference {
+                                title: qsTr("Pronunciation")
+                                options: [
+                                    { label: qsTr("IPA"), value: 0 },
+                                    { label: qsTr("Simplified"), value: 1 },
+                                    { label: qsTr("Both"), value: 2 }
+                                ]
+                                value: backend.pronunciationFormat
+                                onSelected: choice => backend.pronunciationFormat = choice
+                            }
+
+                            RadioPreference {
+                                Layout.topMargin: 6
+                                title: qsTr("AI clarification")
+                                options: [
+                                    { label: qsTr("Precise"), value: "precise" },
+                                    { label: qsTr("Accessible"), value: "accessible" },
+                                    { label: qsTr("Simple"), value: "simple" }
+                                ]
+                                value: backend.definitionClarity
+                                onSelected: choice => backend.definitionClarity = choice
+                            }
+
+                            SettingsNote {
+                                text: backend.definitionClarity === "precise"
+                                    ? qsTr("Uses more advanced words when they make the meaning clearer.")
+                                    : backend.definitionClarity === "simple"
+                                    ? qsTr("Uses basic words and short sentences.")
+                                    : qsTr("Uses familiar, everyday words and avoids jargon.")
+                            }
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === 1
+                        active: settingsDialog.visible && visible
+                        sourceComponent: ShortcutSettings {}
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === 2
+                        active: settingsDialog.visible && visible
+                        sourceComponent: ColumnLayout {
+
+                            Label {
+                                text: qsTr("Accent color")
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+
+                                Rectangle {
+                                    Layout.preferredWidth: 20
+                                    Layout.preferredHeight: 20
+                                    radius: 4
+                                    color: theme.accent
+                                    border.color: "#777781"
+                                }
+
+                                Dropdown {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Accessible.name: qsTr("Accent color")
+                                    textRole: "label"
+                                    valueRole: "color"
+                                    model: [
+                                        { label: qsTr("System"), color: "" },
+                                        { label: qsTr("Rose"), color: "#EBBCBA" },
+                                        { label: qsTr("Sand"), color: "#E5C890" },
+                                        { label: qsTr("Leaf"), color: "#A7C080" },
+                                        { label: qsTr("Teal"), color: "#81C8BE" },
+                                        { label: qsTr("Steel blue"), color: "#81A1C1" },
+                                        { label: qsTr("Lavender"), color: "#C4A7E7" },
+                                        { label: qsTr("Peach"), color: "#EF9F76" }
+                                    ]
+                                    currentValue: backend.accentOverride
+                                    onActivated: backend.accentOverride = currentValue
+                                }
+                            }
+
+                            Label {
+                                Layout.topMargin: 8
+                                text: qsTr("Font size")
+                            }
+
+                            Slider {
+                                id: fontSizeSlider
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                from: 70
+                                to: 130
+                                stepSize: 10
+                                snapMode: Slider.SnapAlways
+                                value: backend.fontSizePercent
+                                onMoved: backend.fontSizePercent = Math.round(value)
+                                Accessible.name: qsTr("Font size")
+                                Accessible.description: qsTr("Default size is 100 percent.")
+                                ClickCursor {}
+
+                                background: Item {
+                                    x: fontSizeSlider.leftPadding
+                                    y: (fontSizeSlider.height - height) / 2
+                                    width: fontSizeSlider.availableWidth
+                                    implicitHeight: 12
+
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        x: fontSizeSlider.handle.width / 2
+                                        width: Math.max(0, parent.width - fontSizeSlider.handle.width)
+                                        height: 2
+                                        color: "#7a7a84"
+                                    }
+
+                                    Repeater {
+                                        id: fontSizeTicks
+                                        model: (fontSizeSlider.to - fontSizeSlider.from) / fontSizeSlider.stepSize + 1
+
+                                        Rectangle {
+                                            required property int index
+                                            readonly property bool defaultTick:
+                                                fontSizeSlider.from + index * fontSizeSlider.stepSize === 100
+                                            x: fontSizeSlider.handle.width / 2
+                                                + index * (parent.width - fontSizeSlider.handle.width) / (fontSizeTicks.count - 1) - width / 2
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 2
+                                            height: defaultTick ? 12 : 8
+                                            color: defaultTick ? theme.accent : "#90909b"
+                                        }
+                                    }
+                                }
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: qsTr("Default")
+                                color: backend.fontSizePercent === 100 ? theme.accent : "#9898a2"
+                            }
+
+                            Switch {
+                                objectName: "animationsSwitch"
+                                ClickCursor {}
+                                Layout.topMargin: 8
+                                text: qsTr("Animations")
+                                Accessible.description: qsTr("Animate changes between words.")
+                                checked: backend.animationsEnabled
+                                onToggled: backend.animationsEnabled = checked
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.topMargin: 8
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Sidebar")
+                                }
+                                Button {
+                                    flat: true
+                                    text: qsTr("Reset sidebar")
+                                    onClicked: notebook.navigationModel.reset()
+                                    ClickCursor {}
+                                }
+                            }
+                            Repeater {
+                                model: notebook.navigationModel.ordered
+                                SettingsCheckBox {
+                                    id: sidebarOption
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    text: modelData.page === "calendar" && (!backend.calendarUnlocked || backend.calendarNotice)
+                                        ? "???" : modelData.label
+                                    Accessible.name: text === "???" ? qsTr("Locked feature") : text
+                                    Accessible.description: modelData.experimental ? qsTr("Experimental") : ""
+                                    contentItem: OptionLabel {
+                                        textFormat: Text.StyledText
+                                        text: sidebarOption.text + (sidebarOption.modelData.experimental
+                                            ? ' &nbsp; <font color="' + theme.accent + '" size="-1">'
+                                              + qsTr("Experimental") + '</font>' : "")
+                                    }
+                                    checked: notebook.navigationModel.shown(modelData.page)
+                                    enabled: !checked || notebook.navigationModel.visiblePages.length > 1
+                                    onToggled: notebook.navigationModel.setVisible(modelData.page, checked)
+                                }
                             }
                         }
                     }
@@ -1569,7 +1610,7 @@ Column {
                     const current = notebook.entry?.word
                     notebook.goldOnly = !notebook.goldOnly
                     if (notebook.goldOnly && notebook.listRows.length
-                            && !(notebook.sentenceCounts.get(current) >= notebook.goldThreshold))
+                            && !(notebook.sentenceCounts[current] >= notebook.goldThreshold))
                         notebook.selectedWord = notebook.listRows[0].word
                 }
                 onStep: delta => notebook.stepWord(delta)
@@ -1750,7 +1791,7 @@ Column {
                                 : wordItem.highlighted ? Qt.alpha(theme.accent, 0.13)
                                 : wordItem.hovered ? Qt.alpha(theme.accent, 0.06) : "transparent"
                         }
-                        readonly property bool isGold: notebook.sentenceCounts.get(listRow.modelData.word)
+                        readonly property bool isGold: notebook.sentenceCounts[listRow.modelData.word]
                             >= notebook.goldThreshold
                         readonly property color headwordColor: isGold
                             ? (highlighted ? "#f7d77b" : "#c7a14e")
@@ -1906,30 +1947,35 @@ Column {
             }
         }
 
-        WordCard {
-            onSourceChanging: wordList.rememberPosition()
-            modelSettings: notebook.modelSettings
-            visible: notebook.entry !== null
-            radius: Window.window.searchRadius
-            stripRadius: radius
-            pronunciationActive: notebook.visible
-            sentenceEditors: notebook.sentenceEditors
+        Loader {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignTop
-            previewOnly: notebook.rapidNavigation
-            entry: notebook.entry ?? null
-            wordsBySentence: notebook.wordsBySentence
-            linkTargets: notebook.linkTargets
-            linkSignature: notebook.linkSignature
-            highlightDefinition: notebook.searchPattern && notebook.searchDefinitions ? notebook.highlightedText : null
-            highlightSentence: notebook.searchPattern && notebook.searchSentences ? notebook.highlightedText : null
-            deleteColor: notebook.deleteColor
-            onLookupRequested: (word) => notebook.lookupRequested(word)
-            onDeleteRequested: (word) => notebook.confirmDelete(word)
-            onWordLinkActivated: (word) => notebook.wordLinkActivated(word)
-            onFamilyRequested: (family) => notebook.familyRequested(family)
-            onStartFamilyRequested: (word) => notebook.startFamilyRequested(word)
+            visible: notebook.entry !== null
+            // Preserve the editor after the first visit.
+            active: false
+            onVisibleChanged: if (visible) active = true
+            Component.onCompleted: if (visible) active = true
+            sourceComponent: WordCard {
+                onSourceChanging: wordList.rememberPosition()
+                modelSettings: notebook.modelSettings
+                radius: Window.window.searchRadius
+                stripRadius: radius
+                pronunciationActive: notebook.visible
+                sentenceEditors: notebook.sentenceEditors
+                previewOnly: notebook.rapidNavigation
+                entry: notebook.entry ?? null
+                wordsBySentence: notebook.wordsBySentence
+                linkTargets: notebook.linkTargets
+                highlightDefinition: notebook.searchPattern && notebook.searchDefinitions ? notebook.highlightedText : null
+                highlightSentence: notebook.searchPattern && notebook.searchSentences ? notebook.highlightedText : null
+                deleteColor: notebook.deleteColor
+                onLookupRequested: (word) => notebook.lookupRequested(word)
+                onDeleteRequested: (word) => notebook.confirmDelete(word)
+                onWordLinkActivated: (word) => notebook.wordLinkActivated(word)
+                onFamilyRequested: (family) => notebook.familyRequested(family)
+                onStartFamilyRequested: (word) => notebook.startFamilyRequested(word)
+            }
         }
 
         Label {

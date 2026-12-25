@@ -20,7 +20,6 @@ Column {
     property color accent: theme.accent
 
     property var linkTargets: null
-    property string linkSignature: ""
     signal lookupRequested(string word)
     signal wordLinkActivated(string word)
 
@@ -241,7 +240,6 @@ Column {
                             .replace(/(\bpast )particle(?= of\b)/gi, "$1participle")
 
                         linkTargets: root.linkTargets
-                        linkSignature: root.linkSignature
                         width: parent.width - (definitionNumber.visible ? 36 : 0)
                         word: root.word
                         addBesideDefinition: true
