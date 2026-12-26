@@ -205,14 +205,15 @@ Pane {
                     color: Window.window.textSecondary
                     wrapMode: Text.Wrap
                 }
-                ComboBox {
+                Dropdown {
                     id: sourcePicker
                     objectName: "tourSource"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     model: [qsTr("Study group"), qsTr("Podcast"), qsTr("Personal writing"), "-"]
+                    markSelection: true
+                    chevronColor: Window.window.textSecondary
                     Accessible.name: qsTr("Sample sentence source")
-                    ClickCursor {}
                 }
             }
             Label {

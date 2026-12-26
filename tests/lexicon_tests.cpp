@@ -1359,7 +1359,34 @@ private slots:
         auto *picker = tour->findChild<QQuickItem *>("tourSource");
         auto *result = tour->findChild<QQuickItem *>("tourSourceResult");
         QVERIFY(picker && result);
-        picker->setProperty("currentIndex", 1);
+        auto *preview = qobject_cast<QQuickWindow *>(window.data());
+        QVERIFY(preview);
+        preview->show();
+        QTRY_VERIFY(preview->isExposed());
+        auto *popup = picker->property("popup").value<QObject *>();
+        QVERIFY(popup && QMetaObject::invokeMethod(popup, "open"));
+        QTRY_VERIFY(popup->property("opened").toBool());
+        const auto podcastRow = [&]() -> QQuickItem * {
+            QList<QQuickItem *> items{preview->contentItem()};
+            while (!items.isEmpty()) {
+                auto *item = items.takeLast();
+                if (item->property("text").toString() == "Podcast" && item->property("hovered").isValid())
+                    return item;
+                items.append(item->childItems());
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(podcastRow());
+        auto *row = podcastRow();
+        const auto point = row->mapToScene(row->boundingRect().center()).toPoint();
+        QTest::mouseMove(preview, point);
+        QTRY_VERIFY(row->property("hovered").toBool());
+        auto *background = row->property("background").value<QObject *>();
+        QVERIFY(background && picker->property("optionHoverColor").isValid());
+        QTRY_COMPARE(background->property("color"), picker->property("optionHoverColor"));
+        QCOMPARE(picker->property("currentIndex").toInt(), 0);
+        QTest::mouseClick(preview, Qt::LeftButton, {}, point);
+        QTRY_COMPARE(picker->property("currentIndex").toInt(), 1);
         QVERIFY(result->property("text").toString().contains("Podcast"));
         picker->setProperty("currentIndex", 3);
         QVERIFY(result->property("text").toString().contains("Unspecified"));
