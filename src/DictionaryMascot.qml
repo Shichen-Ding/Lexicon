@@ -7,12 +7,16 @@ Canvas {
     required property color ink
     required property bool motionEnabled
     property real earShift: 0
+    signal tickled()
 
     property var testTime: null
     onTestTimeChanged: if (visible) refreshClock()
     property date localTime: new Date()
     readonly property int hour: localTime.getHours()
     readonly property bool sleeping: hour >= 22 || hour < 7
+    readonly property string greeting: sleeping ? qsTr("It's getting late.")
+        : hour < 12 ? qsTr("Goood meowning~")
+        : hour < 19 ? qsTr("Good afternoon~") : qsTr("Evening~")
     readonly property bool lit: hour >= 19 && hour < 22
     readonly property bool festive: localTime.getMonth() === 11 && localTime.getDate() >= 24
 
@@ -25,7 +29,7 @@ Canvas {
         const now = new Date()
         localTime = now
         const next = new Date(now.getTime())
-        next.setHours(hour < 7 ? 7 : hour < 19 ? 19 : hour < 22 ? 22 : 24, 0, 0, 0)
+        next.setHours(hour < 7 ? 7 : hour < 12 ? 12 : hour < 19 ? 19 : hour < 22 ? 22 : 24, 0, 0, 0)
         boundary.interval = Math.max(1, next.getTime() - now.getTime())
         boundary.restart()
     }
@@ -63,8 +67,10 @@ Canvas {
     onMotionEnabledChanged: if (!motionEnabled) wiggle.stop()
 
     TapHandler {
-        enabled: cat.motionEnabled
-        onTapped: if (!wiggle.running) wiggle.start()
+        onTapped: {
+            if (cat.motionEnabled && !wiggle.running) wiggle.start()
+            cat.tickled()
+        }
     }
 
     SequentialAnimation on earShift {

@@ -248,7 +248,10 @@ ApplicationWindow {
         header: null
         padding: 18
         onAboutToShow: tour.restart()
-        onClosed: if (!preview) backend.dismissWhatsNew()
+        onClosed: if (!preview) {
+            backend.dismissWhatsNew()
+            dialogue.welcome()
+        }
 
         contentItem: ReleaseTour {
             id: tour
@@ -848,8 +851,38 @@ ApplicationWindow {
         }
 
         Timer {
-            id: greeting
+            id: dialogue
+            objectName: "mascotDialogue"
             interval: 4000
+            property string kind
+            property int replyIndex: -1
+            readonly property var replies: [
+                qsTr("Me is here!"), qsTr("What's up?"), qsTr("Hello?"),
+                qsTr("Excuse me?"), qsTr("Meow!"), qsTr("It's me!!")
+            ]
+            readonly property string line: kind === "reply" ? replies[replyIndex]
+                : kind === "purr" ? qsTr("(Purring)") : mascot.greeting
+
+            function welcome() {
+                if (mascot.visible && !search.field.text && !running) {
+                    kind = "welcome"
+                    start()
+                }
+            }
+
+            function answer() {
+                if (running && kind === "reply") return
+                replyIndex = (replyIndex + 1) % replies.length
+                kind = "reply"
+                restart()
+            }
+
+            function tickle(chance) {
+                if (!running && chance < 1 / 7) {
+                    kind = "purr"
+                    start()
+                }
+            }
         }
 
         DictionaryMascot {
@@ -882,11 +915,12 @@ ApplicationWindow {
 
             Rectangle {
                 objectName: "mascotGreeting"
-                visible: greeting.running
+                visible: dialogue.running
                 readonly property real headX: mascot.width * (mascot.sleeping ? 90 : 85) / 155
                 width: Math.min(message.implicitWidth + 26, win.width - navigationRail.width - 16)
                 height: message.implicitHeight + 14
-                x: Math.max(navigationRail.width + 8 - mascot.x, headX - width / 2)
+                x: Math.min(win.width - mascot.x - width - 8,
+                            Math.max(navigationRail.width + 8 - mascot.x, headX - width / 2))
                 y: -height - 6
                 radius: 14
                 color: mascot.accent
@@ -904,13 +938,17 @@ ApplicationWindow {
                 Text {
                     id: message
                     anchors.centerIn: parent
-                    text: qsTr("Me is here!")
+                    width: parent.width - 26
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
+                    text: dialogue.line
                     color: mascot.ink
                     font.pixelSize: Typography.scaled(15, backend.fontSizePercent, win)
                     font.weight: Font.Medium
                 }
             }
-            onVisibleChanged: if (!visible) greeting.stop()
+            onTickled: dialogue.tickle(Math.random())
+            onVisibleChanged: if (!visible) dialogue.stop()
         }
 
         ColumnLayout {
@@ -964,10 +1002,10 @@ ApplicationWindow {
                             surface: win.surfaceColor
                             line: win.lineColor
                             onSearchRequested: (word) => win.lookup(word)
-                            onCallingMascotChanged: if (!callingMascot) greeting.stop()
+                            onCallingMascotChanged: if (!callingMascot) dialogue.stop()
                             onMascotCalled: {
                                 search.searchCleared()
-                                greeting.restart()
+                                dialogue.answer()
                             }
                             onSearchCleared: {
                                 win.sentenceLookup = null
@@ -1967,7 +2005,10 @@ ApplicationWindow {
 
     StorageNotice {
         id: storageNotice
-        onClosed: if (backend.whatsNew) whatsNewDialog.open()
+        onClosed: {
+            if (backend.whatsNew) whatsNewDialog.open()
+            else dialogue.welcome()
+        }
     }
 
     Component.onCompleted: {
@@ -1977,8 +2018,10 @@ ApplicationWindow {
             Qt.callLater(() => storageNotice.open())
         else if (backend.whatsNew)
             Qt.callLater(() => whatsNewDialog.open())
-        else if (currentPage === "dictionary")
+        else if (currentPage === "dictionary") {
             search.focusField()
+            Qt.callLater(dialogue.welcome)
+        }
         backend.enableAutomaticWordForms()
     }
 }

@@ -53,6 +53,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 implicitHeight: 69
                 DictionaryMascot {
+                    id: mascotPreview
                     objectName: "mascotPreview"
                     testTime: panel.testTime
                     width: 93
@@ -62,6 +63,11 @@ ColumnLayout {
                     ink: theme.accentForeground
                     motionEnabled: panel.motionEnabled
                 }
+            }
+            SettingsCaption {
+                visible: !!panel.testTime
+                text: mascotPreview.greeting
+                horizontalAlignment: Text.AlignHCenter
             }
             Slider {
                 objectName: "mascotPositionSlider"

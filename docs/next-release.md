@@ -1,0 +1,1 @@
+- **Meet Lexicat** Lexicat greets you when you open the Dictionary at startup.

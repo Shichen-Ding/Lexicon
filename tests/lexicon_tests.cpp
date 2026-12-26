@@ -1280,20 +1280,40 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         auto *bar = root->findChild<QQuickItem *>("searchBar");
         auto *bubble = root->findChild<QQuickItem *>("mascotGreeting");
-        QVERIFY(bar && bubble && !bubble->isVisible());
+        auto *dialogue = root->findChild<QObject *>("mascotDialogue");
+        QVERIFY(bar && bubble && dialogue);
+        QTRY_VERIFY(bubble->isVisible());
+        QCOMPARE(dialogue->property("line"), cat->property("greeting"));
+        QVERIFY(dialogue->setProperty("interval", 250));
         auto *fieldInput = bar->property("field").value<QQuickItem *>();
         QVERIFY(fieldInput);
         fieldInput->forceActiveFocus();
-        for (const auto &query : {"lexicat", " LeXiCaT ", "LEXICAT"}) {
-            fieldInput->setProperty("text", query);
+        const QStringList replies{"Me is here!", "What's up?", "Hello?", "Excuse me?",
+                                  "Meow!", "It's me!!", "Me is here!"};
+        const QStringList queries{"lexicat", " LeXiCaT ", "LEXICAT"};
+        for (int i = 0; i < replies.size(); ++i) {
+            fieldInput->setProperty("text", queries[i % queries.size()]);
             QTest::keyClick(window, Qt::Key_Return);
             QVERIFY(bubble->isVisible());
             QCOMPARE(backend.status(), QString("idle"));
             QVERIFY(backend.word().isEmpty() && backend.history().isEmpty());
-            fieldInput->setProperty("text", "lexical");
-            QVERIFY(!bubble->isVisible());
+            QCOMPARE(dialogue->property("line").toString(), replies[i]);
+            QTest::keyClick(window, Qt::Key_Return);
+            QCOMPARE(dialogue->property("line").toString(), replies[i]);
+            if (i == 0)
+                QTRY_VERIFY_WITH_TIMEOUT(!bubble->isVisible(), 1000);
+            else {
+                fieldInput->setProperty("text", "lexical");
+                QVERIFY(!bubble->isVisible());
+            }
         }
         fieldInput->setProperty("text", "");
+        QVERIFY(QMetaObject::invokeMethod(dialogue, "tickle", Q_ARG(QVariant, 1.0 / 7)));
+        QVERIFY(!bubble->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(dialogue, "tickle", Q_ARG(QVariant, 0.0)));
+        QVERIFY(bubble->isVisible());
+        QCOMPARE(dialogue->property("line").toString(), "(Purring)");
+        QTRY_VERIFY_WITH_TIMEOUT(!bubble->isVisible(), 1000);
         const auto checkScene = [&](QDate date, QTime time, bool sleeping, bool lit, bool festive) {
             QVERIFY(cat->setProperty("localTime", QDateTime(date, time)));
             QCOMPARE(cat->property("sleeping").toBool(), sleeping);
@@ -1314,9 +1334,14 @@ private slots:
         backend.setAnimationsEnabled(true);
         checkScene({2026, 12, 24}, {7, 0}, false, false, true);
         QCOMPARE(cat->property("drift").toReal(), 0.0);
+        QCOMPARE(cat->property("greeting").toString(), "Goood meowning~");
+        checkScene({2026, 12, 24}, {12, 0}, false, false, true);
+        QCOMPARE(cat->property("greeting").toString(), "Good afternoon~");
         checkScene({2026, 12, 31}, {22, 0}, true, false, true);
+        QCOMPARE(cat->property("greeting").toString(), "It's getting late.");
         checkScene({2027, 1, 1}, {0, 0}, true, false, false);
         checkScene({2027, 12, 24}, {19, 0}, false, true, true);
+        QCOMPARE(cat->property("greeting").toString(), "Evening~");
         const auto aboveEars = cat->mapToScene(QPointF(85, 24)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, {}, aboveEars);
         QTRY_VERIFY_WITH_TIMEOUT(cat->property("earShift").toReal() != 0, 500);
