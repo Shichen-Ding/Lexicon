@@ -1328,7 +1328,7 @@ private slots:
                     objectName: "sampleTour"
                     anchors.fill: parent
                     title: "Preview"
-                    markdown: "- **Performance Optimisation** From 160 MiB to 135 MiB.\n- **Introducing Source** Sample.\n- **Dashboard** Overview.\n- **Bugs Squashed**\n  - Fix one.\n  - Fix two."
+                    markdown: "- **Performance Optimisation** With 2,100 words, 860 ms to 145 ms. With 4,000 words, 160 MiB to 137 MiB.\n- **Introducing Source** Sample.\n- **Dashboard** Overview.\n- **Bugs Squashed**\n  - Fix one.\n  - Fix two."
                     motionEnabled: false
                 }
             }
@@ -1339,9 +1339,23 @@ private slots:
         QVERIFY(tour);
         QCOMPARE(tour->property("pages").value<QJSValue>().property("length").toInt(), 4);
         QVERIFY(tour->findChild<QQuickItem *>("tourMemory"));
+        auto *latency = tour->findChild<QQuickItem *>("stopwatchChange");
+        auto *memory = tour->findChild<QQuickItem *>("chipChange");
+        auto *progress = tour->findChild<QQuickItem *>("tourProgress");
+        QVERIFY(latency && memory && progress);
+        QCOMPARE(latency->property("text").toString(), QStringLiteral("−83%"));
+        QCOMPARE(memory->property("text").toString(), QStringLiteral("−14%"));
+        const auto activePage = [progress] {
+            for (auto *item : progress->childItems())
+                if (item->property("current").toBool() && item->width() > item->height())
+                    return item->property("index").toInt();
+            return -1;
+        };
+        QCOMPARE(activePage(), 0);
         const auto names = backend.sentenceSources();
         const auto previous = backend.lastSentenceSource();
         QVERIFY(QMetaObject::invokeMethod(tour, "advance"));
+        QCOMPARE(activePage(), 1);
         auto *picker = tour->findChild<QQuickItem *>("tourSource");
         auto *result = tour->findChild<QQuickItem *>("tourSourceResult");
         QVERIFY(picker && result);

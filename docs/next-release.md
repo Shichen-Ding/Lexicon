@@ -1,4 +1,4 @@
-- **Performance Optimisation** On Linux, source edits took **83% less time** (860 → 145 ms at 2,100 words). RAM use at 4,000 words fell from **160 MiB** to **137 MiB**.
+- **Performance Optimisation** In Linux benchmarks, source edits took 83% less time with 2,100 words (**860 ms** to **145 ms**). RAM use fell 14% with 4,000 words (**160 MiB** to **137 MiB**).
 - **Introducing Source** Group words by source and archive sources you no longer use. Saved sentences keep their labels. Try changing the sample below.
 - **Dashboard** Open Dashboard from the sidebar to see your vocabulary, saved sentences, Gold words and total active days at a glance.
 - **Bugs Squashed**

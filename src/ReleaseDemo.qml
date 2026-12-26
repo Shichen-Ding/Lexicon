@@ -13,6 +13,10 @@ Pane {
     readonly property string emblem: heading === "Dashboard" ? "dashboard"
         : heading === "Bugs Squashed" ? "bug" : ""
     readonly property var measurements: body.match(/\d+(?:\.\d+)? MiB/g) ?? []
+    readonly property var timings: body.match(/\d+(?:\.\d+)? ms/g) ?? []
+    readonly property var datasets: (body.match(/[\d,]+ words/g) ?? []).map(value => value.split(" ")[0])
+    readonly property bool comparison: heading === "Performance Optimisation"
+        && measurements.length === 2 && timings.length === 2 && datasets.length === 2
     // Match the draft's Markdown headings. Other release notes remain readable as text.
     readonly property Component example: ({
         "Performance Optimisation": measurements.length === 2 ? memory : null,
@@ -26,8 +30,9 @@ Pane {
         "Developer previews": developer
     })[heading] ?? null
     visible: !!example
-    padding: 12
+    padding: comparison ? 0 : 12
     background: Rectangle {
+        visible: !demo.comparison
         radius: 12
         color: Qt.alpha(theme.accent, 0.08)
     }
@@ -45,46 +50,133 @@ Pane {
         ClickCursor {}
     }
 
-    Component {
-        id: memory
+    component MetricCard: Rectangle {
+        id: card
+        required property string title
+        required property string glyph
+        required property var values
+        required property string dataset
+        readonly property color muted: Window.window?.textSecondary ?? demo.palette.placeholderText
+        readonly property color ink: Window.window?.textPrimary ?? demo.palette.windowText
+        readonly property real beforeValue: Math.max(1, parseFloat(values[0]))
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: 1
+        implicitHeight: details.implicitHeight + 26
+        color: Qt.alpha(ink, 0.035)
+        border.color: Qt.alpha(ink, 0.12)
+        radius: 8
+
         ColumnLayout {
-            objectName: "tourMemory"
-            spacing: 10
+            id: details
+            anchors.fill: parent
+            anchors.margins: 13
+            spacing: 9
+            RowLayout {
+                spacing: 7
+                ControlsImpl.IconImage {
+                    source: "qrc:/icons/" + card.glyph + ".svg"
+                    sourceSize: Qt.size(16, 16)
+                    color: card.ink
+                    opacity: 0.84
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: card.title
+                    color: card.ink
+                    opacity: 0.84
+                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
+                    wrapMode: Text.Wrap
+                }
+            }
+            Label {
+                objectName: card.glyph + "Change"
+                readonly property int reduction: Math.round(100 * (1 - parseFloat(card.values[1]) / card.beforeValue))
+                text: (reduction > 0 ? "−" : reduction < 0 ? "+" : "") + Math.abs(reduction) + "%"
+                color: theme.accent
+                font.pixelSize: Typography.scaled(34, backend.fontSizePercent, Window.window)
+                font.weight: Font.Medium
+                Layout.bottomMargin: 5
+            }
             Repeater {
-                model: demo.measurements
+                model: card.values
                 ColumnLayout {
                     required property int index
                     required property string modelData
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 5
                     RowLayout {
                         Layout.fillWidth: true
                         Label {
                             Layout.fillWidth: true
                             text: index === 0 ? qsTr("Before") : qsTr("Now")
-                            color: Window.window.textSecondary
-                            wrapMode: Text.Wrap
+                            color: card.muted
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
                         }
                         Label {
                             text: modelData
-                            font.weight: Font.DemiBold
-                            color: index === 0 ? Window.window.textPrimary : theme.accent
+                            font.pixelSize: Typography.scaled(12, backend.fontSizePercent, Window.window)
+                            color: index === 0 ? card.muted : theme.accent
                         }
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 7
+                        implicitHeight: 5
                         radius: height / 2
-                        color: Qt.alpha(Window.window.textPrimary, 0.08)
+                        color: Qt.alpha(card.ink, 0.1)
                         Rectangle {
-                            width: parent.width * parseFloat(modelData)
-                                / Math.max(1, ...demo.measurements.map(value => parseFloat(value)))
+                            width: parent.width * Math.min(1, parseFloat(modelData) / card.beforeValue)
                             height: parent.height
                             radius: parent.radius
-                            color: index === 0 ? Window.window.textSecondary : theme.accent
+                            color: index === 0 ? Qt.alpha(card.muted, 0.75) : theme.accent
                         }
                     }
                 }
+            }
+            Label {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                text: qsTr("%1-word dataset").arg(card.dataset)
+                visible: !!card.dataset
+                color: card.muted
+                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+
+    Component {
+        id: memory
+        ColumnLayout {
+            objectName: "tourMemory"
+            spacing: 14
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width >= 2 * Typography.scaled(185, backend.fontSizePercent, Window.window) + 12 ? 2 : 1
+                columnSpacing: 12
+                rowSpacing: 12
+                MetricCard {
+                    visible: demo.comparison
+                    title: qsTr("Editing latency")
+                    glyph: "stopwatch"
+                    values: demo.comparison ? demo.timings : []
+                    dataset: demo.datasets[0] ?? ""
+                }
+                MetricCard {
+                    title: qsTr("RAM consumption")
+                    glyph: "chip"
+                    values: demo.measurements
+                    dataset: demo.datasets[1] ?? ""
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: demo.comparison
+                text: qsTr("Measured on Linux under controlled benchmark conditions.")
+                color: Window.window?.textSecondary ?? palette.placeholderText
+                font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
             }
         }
     }

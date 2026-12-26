@@ -98,6 +98,7 @@ ColumnLayout {
             }
             Label {
                 Layout.fillWidth: true
+                visible: !demo.comparison
                 text: demo.emblem === "bug" ? tour.page.body.replace(/^  - /gm, "- ")
                     : demo.visible || demo.emblem ? tour.page.body : tour.page.original ?? tour.page.body
                 textFormat: Text.MarkdownText
@@ -129,14 +130,35 @@ ColumnLayout {
             onClicked: --tour.index
             ClickCursor {}
         }
-        Label {
-            visible: tour.pages.length > 1
+        Item {
             Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            color: Window.window?.textSecondary ?? palette.placeholderText
-            text: (tour.index + 1) + " / " + tour.pages.length
+            implicitHeight: 12
+            Row {
+                id: progress
+                objectName: "tourProgress"
+                anchors.centerIn: parent
+                visible: tour.pages.length > 1
+                scale: Math.min(1, parent.width / Math.max(1, implicitWidth))
+                spacing: 6
+                Accessible.role: Accessible.StaticText
+                Accessible.name: qsTr("Page %1 of %2").arg(tour.index + 1).arg(tour.pages.length)
+                Repeater {
+                    model: tour.pages.length
+                    Rectangle {
+                        required property int index
+                        readonly property bool current: index === tour.index
+                        height: 6
+                        width: current ? 16 : height
+                        radius: height / 2
+                        color: current ? theme.accent : Qt.alpha(Window.window?.textSecondary ?? demo.palette.placeholderText, 0.4)
+                        Behavior on width {
+                            enabled: tour.motionEnabled
+                            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                        }
+                    }
+                }
+            }
         }
-        Item { visible: tour.pages.length === 1; Layout.fillWidth: true }
         Button {
             Material.foreground: theme.accent
             text: tour.index + 1 < tour.pages.length ? qsTr("Next") : qsTr("Done")
