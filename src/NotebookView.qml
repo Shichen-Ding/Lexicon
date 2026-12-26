@@ -21,6 +21,7 @@ Column {
     readonly property color deleteColor: "#ff777e"
     signal lookupRequested(string word)
     signal previewRequested(string page)
+    signal essayRequested()
     signal noticeRequested(string kind)
     signal wordLinkActivated(string word)
     signal familyRequested(string family)
@@ -93,6 +94,10 @@ Column {
     function startPreview(page) {
         settingsDialog.close()
         previewRequested(page)
+    }
+
+    function openDeveloperSettings() {
+        openSettings(settingsDialog.developerSection)
     }
 
     function openSettings(section) {
@@ -475,6 +480,19 @@ Column {
         verticalAlignment: Text.AlignVCenter
     }
 
+    component SidebarOption: SettingsCheckBox {
+        required property var modelData
+        objectName: "sidebarOption-" + modelData.page
+        Layout.fillWidth: true
+        text: modelData.page === "calendar" && (!backend.calendarUnlocked || backend.calendarNotice)
+            ? "???" : modelData.label
+        Accessible.name: text === "???" ? qsTr("Locked feature") : text
+        contentItem: OptionLabel {}
+        checked: notebook.navigationModel.shown(modelData.page)
+        enabled: !checked || notebook.navigationModel.visiblePages.length > 1
+        onToggled: notebook.navigationModel.setVisible(modelData.page, checked)
+    }
+
     component SettingsDivider: Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 1
@@ -538,7 +556,7 @@ Column {
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(660, parent.width - 24)
-        height: Math.min(490, parent.height - 24)
+        height: Math.min(518, parent.height - 24)
         background: Rectangle {
             color: "#17171b"
             border.color: "#363640"
@@ -553,8 +571,9 @@ Column {
         readonly property color navigationAccent: theme.accent
 
         property int section: 0
+        readonly property int developerSection: 7
         property bool replayWarning: false
-        readonly property bool warningVisible: section === 6 && (replayWarning || !backend.spoilersRevealed)
+        readonly property bool warningVisible: section === developerSection && (replayWarning || !backend.spoilersRevealed)
         onClosed: replayWarning = false
         readonly property var sections: [
             { label: qsTr("Data & Sync"), icon: "cloud" },
@@ -563,6 +582,7 @@ Column {
             { label: qsTr("AI Model"), title: qsTr("Model settings"), icon: "robot" },
             { label: qsTr("Updates"), icon: "update" },
             { label: qsTr("Dictionaries"), icon: "dictionary" },
+            { label: qsTr("Lab"), icon: "lab" },
             { label: qsTr("Developer"), icon: "developer" }
         ]
         onOpened: {
@@ -570,7 +590,7 @@ Column {
             Qt.callLater(settingsReveal.showItem)
         }
         onSectionChanged: {
-            if (section !== 6) replayWarning = false
+            if (section !== developerSection) replayWarning = false
             settingsPageHint.stop()
             settingsPage.contentItem.contentY = 0
             Qt.callLater(settingsReveal.showItem)
@@ -581,6 +601,7 @@ Column {
 
             ScrollView {
                 id: settingsNavigation
+                onHeightChanged: if (settingsDialog.opened) Qt.callLater(settingsReveal.showItem)
                 clip: true
                 Layout.preferredWidth: settingsDialog.width < 400 ? 122 : 162
                 Layout.fillHeight: true
@@ -712,10 +733,72 @@ Column {
 
                     Loader {
                         Layout.fillWidth: true
-                        visible: settingsDialog.section === 6 && !settingsDialog.warningVisible
+                        visible: settingsDialog.section === 6
+                        active: settingsDialog.visible && visible
+                        sourceComponent: ColumnLayout {
+                            objectName: "labSettings"
+                            spacing: 10
+                            SettingsCaption {
+                                text: qsTr("Try experimental features still in development.")
+                            }
+                            SettingsCaption { text: qsTr("Show in sidebar") }
+                            SettingsCard {
+                                contentItem: ColumnLayout {
+                                    spacing: 0
+                                    Repeater {
+                                        model: notebook.navigationModel.ordered.filter(item => item.experimental)
+                                        SidebarOption {
+                                            Layout.leftMargin: 6
+                                            Layout.rightMargin: 6
+                                        }
+                                    }
+                                }
+                            }
+                            SettingsCaption { text: qsTr("Tools") }
+                            SettingsCard {
+                                contentItem: ColumnLayout {
+                                    spacing: 0
+                                    SettingsAction {
+                                        objectName: "openSentenceTimeline"
+                                        divider: false
+                                        glyph: "history"
+                                        text: qsTr("Sentence timeline")
+                                        onClicked: timelineLoader.active = true
+                                    }
+                                    SettingsAction {
+                                        objectName: "openEssayGuidance"
+                                        glyph: "edit"
+                                        text: qsTr("Essay guidance")
+                                        enabled: notebook.navigationModel.shown("practice")
+                                        onClicked: {
+                                            settingsDialog.close()
+                                            notebook.essayRequested()
+                                        }
+                                    }
+                                }
+                            }
+                            SettingsCaption {
+                                visible: !notebook.navigationModel.shown("practice")
+                                text: qsTr("Enable Practice in Appearance to open essay guidance.")
+                            }
+                            Loader {
+                                id: timelineLoader
+                                active: false
+                                visible: false
+                                sourceComponent: SentenceTimeline {
+                                    onSourceChanging: wordList.rememberPosition()
+                                    onClosed: timelineLoader.active = false
+                                }
+                                onLoaded: item.open()
+                            }
+                        }
+                    }
+
+                    Loader {
+                        Layout.fillWidth: true
+                        visible: settingsDialog.section === settingsDialog.developerSection && !settingsDialog.warningVisible
                         active: settingsDialog.visible && visible
                         sourceComponent: DeveloperSettings {
-                            onSourceChanging: wordList.rememberPosition()
                             onPreviewRequested: page => notebook.startPreview(page)
                             onNoticeRequested: kind => notebook.noticeRequested(kind)
                             onReplayWarning: {
@@ -1043,25 +1126,8 @@ Column {
                                 }
                             }
                             Repeater {
-                                model: notebook.navigationModel.ordered
-                                SettingsCheckBox {
-                                    id: sidebarOption
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    text: modelData.page === "calendar" && (!backend.calendarUnlocked || backend.calendarNotice)
-                                        ? "???" : modelData.label
-                                    Accessible.name: text === "???" ? qsTr("Locked feature") : text
-                                    Accessible.description: modelData.experimental ? qsTr("Experimental") : ""
-                                    contentItem: OptionLabel {
-                                        textFormat: Text.StyledText
-                                        text: sidebarOption.text + (sidebarOption.modelData.experimental
-                                            ? ' &nbsp; <font color="' + theme.accent + '" size="-1">'
-                                              + qsTr("Experimental") + '</font>' : "")
-                                    }
-                                    checked: notebook.navigationModel.shown(modelData.page)
-                                    enabled: !checked || notebook.navigationModel.visiblePages.length > 1
-                                    onToggled: notebook.navigationModel.setVisible(modelData.page, checked)
-                                }
+                                model: notebook.navigationModel.ordered.filter(item => !item.experimental)
+                                SidebarOption {}
                             }
                         }
                     }

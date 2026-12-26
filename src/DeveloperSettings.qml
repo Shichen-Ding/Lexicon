@@ -9,7 +9,6 @@ ColumnLayout {
     signal previewRequested(string page)
     signal noticeRequested(string kind)
     signal replayWarning()
-    signal sourceChanging()
     spacing: 10
 
     component Heading: SettingsCaption {
@@ -40,7 +39,7 @@ ColumnLayout {
     }
 
     SettingsCaption {
-        text: qsTr("Explore experimental features and replay notifications.")
+        text: qsTr("Preview locked features and replay notifications.")
     }
 
     Heading { text: qsTr("Practice") }
@@ -80,25 +79,6 @@ ColumnLayout {
         }
     }
     Confirmation { action: replayWords }
-    SettingsCard {
-        contentItem: SettingsAction {
-            objectName: "openSentenceTimeline"
-            divider: false
-            glyph: "history"
-            text: qsTr("Sentence timeline (experimental)")
-            onClicked: timelineLoader.active = true
-        }
-    }
-    Loader {
-        id: timelineLoader
-        active: false
-        visible: false
-        sourceComponent: SentenceTimeline {
-            onSourceChanging: panel.sourceChanging()
-            onClosed: timelineLoader.active = false
-        }
-        onLoaded: item.open()
-    }
 
     Heading { text: qsTr("Activity Calendar") }
     SettingsCard {

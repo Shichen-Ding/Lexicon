@@ -1,5 +1,5 @@
 - **Performance Optimisation** In Linux benchmarks, source edits took 83% less time with 2,100 words (**860 ms** to **145 ms**). RAM use fell 14% with 4,000 words (**160 MiB** to **137 MiB**).
-- **Introducing Source** Group words by source and archive sources you no longer use. Saved sentences keep their labels. Try the sample menu.
+- **Introducing Source** Group words by source and archive sources you no longer use. Review saved sentences by date in **Settings → Lab → Sentence timeline**.
 - **Dashboard** Open Dashboard from the sidebar to see your vocabulary, saved sentences, Gold words and total active days at a glance.
 - **Bugs Squashed**
   - Saving a sentence keeps its definition in place until you reopen the entry.

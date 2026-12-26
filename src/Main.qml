@@ -66,7 +66,7 @@ ApplicationWindow {
     function finishPreview() {
         currentPage = previewOrigin
         previewPage = ""
-        notebook.openSettings(6)
+        notebook.openDeveloperSettings()
     }
 
     property bool sentenceMode: false
@@ -1194,6 +1194,12 @@ ApplicationWindow {
                     NotebookView {
                         id: notebook
                         onPreviewRequested: pageId => win.startPreview(pageId)
+                        onEssayRequested: {
+                            win.currentPage = "practice"
+                            exercises.loadIfNeeded()
+                            if (exercises.item)
+                                exercises.item.section = "essay"
+                        }
                         onNoticeRequested: kind => {
                             if (kind === "update") updatePreview.open()
                             else if (kind === "notes" || kind === "next") {

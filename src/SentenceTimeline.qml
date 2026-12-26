@@ -10,11 +10,12 @@ Dialog {
     anchors.centerIn: parent
     width: Math.min(760, parent.width - 24)
     height: Math.min(720, parent.height - 24)
+    readonly property var hostWindow: parent?.Window.window
     title: qsTr("Sentence timeline")
     modal: true
     background: Rectangle {
-        color: Window.window.surfaceColor
-        border.color: Window.window.lineColor
+        color: timeline.hostWindow?.surfaceColor ?? timeline.palette.window
+        border.color: timeline.hostWindow?.lineColor ?? timeline.palette.mid
         radius: Math.max(12, Math.min(18, theme.radius))
     }
     standardButtons: Dialog.Close
@@ -24,7 +25,7 @@ Dialog {
     property bool loading: false
     property int skipped: 0
     property string error: ""
-    readonly property int bodySize: Typography.scaled(14, backend.fontSizePercent, Window.window)
+    readonly property int bodySize: Typography.scaled(14, backend.fontSizePercent, timeline.hostWindow)
 
     function stamp(date) {
         return date && !isNaN(date.getTime()) ? Qt.formatDateTime(date, "yyyy-MM-dd HH:mm:ss") : ""
@@ -71,7 +72,7 @@ Dialog {
             visible: timeline.height > 380
             text: qsTr("Local time, newest first. For older sentences, the earliest known word update is an estimate. Changing a source updates every identical sentence.")
             font.pixelSize: timeline.bodySize - 1
-            color: Window.window.textSecondary
+            color: timeline.hostWindow?.textSecondary ?? palette.placeholderText
             wrapMode: Text.Wrap
         }
         RowLayout {
@@ -162,7 +163,7 @@ Dialog {
                             return when + (row.kind !== "sentence" && row.start && row.start !== row.stamp
                                 ? "\n" + qsTr("Word created · %1").arg(row.start) : "")
                         }
-                        color: Window.window.textSecondary
+                        color: timeline.hostWindow?.textSecondary ?? palette.placeholderText
                         wrapMode: Text.Wrap
                     }
                     Label {

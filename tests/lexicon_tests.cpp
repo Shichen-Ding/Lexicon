@@ -1413,6 +1413,72 @@ private slots:
         QCOMPARE(tour->property("index").toInt(), 0);
     }
 
+    void labUsesExistingFeaturesWithoutDeveloperAccess()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        Translator translator(dir.filePath("language"), dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine, QUrl("qrc:/Main.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *settings = root->findChild<QObject *>("settingsDialog");
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        QVERIFY(settings && window);
+        const auto find = [&](const QString &name) -> QQuickItem * {
+            QList<QQuickItem *> todo{window->contentItem()};
+            while (!todo.isEmpty()) {
+                auto *item = todo.takeLast();
+                if (item->objectName() == name && item->isVisible())
+                    return item;
+                todo.append(item->childItems());
+            }
+            return nullptr;
+        };
+        settings->setProperty("section", 6);
+        QVERIFY(QMetaObject::invokeMethod(settings, "open"));
+        QTRY_VERIFY(settings->property("opened").toBool());
+        QTRY_VERIFY(find("labSettings"));
+        QVERIFY(!settings->property("warningVisible").toBool());
+        QVERIFY(!backend.spoilersRevealed());
+        QVERIFY(!root->findChild<QObject *>("sentenceTimeline"));
+        auto *map = find("sidebarOption-wordmap");
+        auto *pad = find("sidebarOption-notepad");
+        QVERIFY(map && pad);
+        QVERIFY(!map->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(map, "click"));
+        QTRY_VERIFY(find("sidebarOption-wordmap")->property("checked").toBool());
+        QVERIFY(!find("sidebarOption-notepad")->property("checked").toBool());
+        QVERIFY(!root->findChild<QQuickItem *>("wordMapLoader")->property("item").value<QObject *>());
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.sidebarPreferences(), backend.sidebarPreferences());
+        settings->setProperty("section", 2);
+        QVERIFY(!find("sidebarOption-wordmap"));
+        QVERIFY(!find("sidebarOption-notepad"));
+        QVERIFY(find("sidebarOption-dictionary"));
+        settings->setProperty("section", 7);
+        QVERIFY(settings->property("warningVisible").toBool());
+        settings->setProperty("section", 6);
+        QTRY_VERIFY(find("openSentenceTimeline"));
+        QVERIFY(QMetaObject::invokeMethod(find("openSentenceTimeline"), "click"));
+        QTRY_VERIFY(root->findChild<QObject *>("sentenceTimeline"));
+        auto *timeline = root->findChild<QObject *>("sentenceTimeline");
+        QTRY_VERIFY(timeline->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(timeline, "close"));
+        QTRY_VERIFY(!root->findChild<QObject *>("sentenceTimeline"));
+        QVERIFY(QMetaObject::invokeMethod(find("openEssayGuidance"), "click"));
+        QTRY_COMPARE(root->property("currentPage").toString(), "practice");
+        auto *session = root->findChild<QQuickItem *>("practiceLoader")->property("item").value<QObject *>();
+        QVERIFY(session);
+        QCOMPARE(session->property("section").toString(), "essay");
+    }
+
     void optionalPagesLoadOnlyOnDemand()
     {
         QTemporaryDir dir;

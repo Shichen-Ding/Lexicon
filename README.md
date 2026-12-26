@@ -62,7 +62,9 @@ Configure DeepSeek or a custom provider in **Settings → AI Model** for sentenc
 
 ### Customize the sidebar
 
-Drag an icon to reorder it or drop it on the red trash can to hide the shortcut while keeping your data. Press **Esc** to cancel or **Undo** to restore a hidden shortcut. Open **Settings → Appearance → Sidebar** to restore shortcuts or enable the experimental **Wordmap** and **Notepad** pages, which are hidden by default.
+Drag an icon to reorder it or drop it on the red trash can to hide the shortcut while keeping your data. Press **Esc** to cancel or **Undo** to restore a hidden shortcut. Open **Settings → Appearance → Sidebar** to restore standard shortcuts.
+
+Open **Settings → Lab** to enable **Wordmap** and **Notepad**, both hidden by default. Lab also opens the **Sentence timeline** for reviewing saved examples by date and **Essay guidance** in Practice.
 
 Appearance also controls font size, accent color and animations. With animations off, a dot on Practice signals a new exercise. On Omarchy, Lexicon can follow the system accent and Hyprland window rounding.
 

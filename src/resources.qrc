@@ -46,6 +46,7 @@
         <file>icons/palette.svg</file>
         <file>icons/robot.svg</file>
         <file>icons/settings.svg</file>
+        <file>icons/lab.svg</file>
         <file>icons/developer.svg</file>
         <file>icons/spoiler.svg</file>
         <file>SpoilerWarning.qml</file>
