@@ -111,7 +111,7 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_WIN
     app.setWindowIcon(QIcon(":/icons/lexicon.svg"));
 #else
-    app.setWindowIcon(QIcon::fromTheme("lexicon"));
+    app.setWindowIcon(QIcon::fromTheme("lexicon", QIcon(":/icons/lexicon.svg")));
 #endif
 
     const QString textFamily = app.font().family();
