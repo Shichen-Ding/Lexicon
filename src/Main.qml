@@ -14,7 +14,7 @@ ApplicationWindow {
     visible: true
     title: {
         const page = navigation.catalog.find(item => item.page === currentPage)
-        return page ? "Lexicon — " + page.label : "Lexicon"
+        return page ? "Lexicat — " + page.label : "Lexicat"
     }
     color: "#0e0e10"
 
@@ -168,7 +168,7 @@ ApplicationWindow {
         width: Math.min(405, parent.width - 24)
         modal: true
         closePolicy: !preview && backend.installingUpdate ? Popup.NoAutoClose : Popup.CloseOnEscape
-        title: preview ? qsTr("Update available (preview)") : qsTr("Lexicon update available")
+        title: preview ? qsTr("Update available (preview)") : qsTr("Lexicat update available")
         property string version: ""
         property string releaseUrl: ""
         onOpened: useUpdateMirror.checked = backend.preferUpdateMirror
@@ -178,7 +178,7 @@ ApplicationWindow {
 
             Label {
                 Layout.fillWidth: true
-                text: qsTr("Lexicon %1 is available. You're using %2.")
+                text: qsTr("Lexicat %1 is available. You're using %2.")
                     .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, notice.version))
                     .arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
                 textFormat: Text.StyledText
@@ -197,7 +197,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 text: backend.updateStatus
-                visible: !notice.preview && text.length > 0 && text !== qsTr("Lexicon %1 is available.").arg(notice.version)
+                visible: !notice.preview && text.length > 0 && text !== qsTr("Lexicat %1 is available.").arg(notice.version)
                 wrapMode: Text.Wrap
             }
 
@@ -244,7 +244,7 @@ ApplicationWindow {
         height: Math.min(tour.pages.some(page => page.heading === "Meaning Match") ? 540 : 420, parent.height - 24)
         modal: true
         title: nextRelease ? qsTr("What’s New in the next release")
-            : qsTr("What’s new in Lexicon %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
+            : qsTr("What’s new in Lexicat %1").arg(Typography.emphasizedNumber(lexiconCountDigitFamily, Qt.application.version))
         header: null
         padding: 18
         onAboutToShow: tour.restart()
@@ -1873,7 +1873,7 @@ ApplicationWindow {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "LEXICON"
+                    text: "LEXICAT"
                     color: Qt.alpha(win.textSecondary, 0.65)
                     font.pixelSize: Typography.scaled(11, backend.fontSizePercent, Window.window)
                     font.weight: Font.Medium

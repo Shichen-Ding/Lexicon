@@ -144,7 +144,7 @@ ColumnLayout {
             }
             SettingsAction {
                 glyph: "sparkle"
-                text: qsTr("What’s New in Lexicon %1").arg(Qt.application.version)
+                text: qsTr("What’s New in Lexicat %1").arg(Qt.application.version)
                 onClicked: panel.noticeRequested("notes")
             }
             SettingsAction {

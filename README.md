@@ -1,27 +1,29 @@
-# Lexicon
+# Lexicat
+
+**Lexicon is now Lexicat.** The new name makes the project easier to find on GitHub. Published downloads still carry the Lexicon name. Your Wordbook, settings and private sync repository stay in place.
 
 > **Upgrading from v0.1.x?** Version 0.2.0 introduced a new local storage format. Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Versions before 0.2.0 cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
 
-Lexicon is an open-source English dictionary, Wordbook and practice app for Windows, macOS and Arch Linux. Save a sentence alongside the meaning you encountered, then practise with your own examples.
+Lexicat is an open-source English dictionary, Wordbook and practice app for Windows, macOS and Arch Linux. Save a sentence alongside the meaning you encountered, then practise with your own examples.
 
-A plane **takes off** from a runway. A career **takes off** after a big break. Lexicon keeps these sentences under separate meanings of *take off*, so each hint in Meaning Match fits the definition you’re learning.
+A plane **takes off** from a runway. A career **takes off** after a big break. Lexicat keeps these sentences under separate meanings of *take off*, so each hint in Meaning Match fits the definition you’re learning.
 
-[Download](#get-lexicon) · [Get started](#save-your-first-sentence) · [Practice](#practice) · [Sync and backups](#sync-and-backups) · [Build](#build) · [Report an issue](https://github.com/Shichen-Ding/lexicon/issues)
+[Download](#get-lexicat) · [Get started](#save-your-first-sentence) · [Practice](#practice) · [Sync and backups](#sync-and-backups) · [Build](#build) · [Report an issue](https://github.com/Shichen-Ding/Lexicat/issues)
 
 ![Wordbook showing “take off” with three examples under the first meaning and two under the second](screenshot.png)
 
-## Get Lexicon
+## Get Lexicat
 
 | Platform | Download | Install |
 | --- | --- | --- |
-| Windows x64 | [Desktop ZIP](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-Windows-x64.zip) | Extract the entire archive and run `lexicon.exe`. |
-| macOS 14+ · Apple silicon and Intel | [v0.2.3 universal DMG](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Drag Lexicon to Applications. This experimental build is ad hoc signed and has no Apple notarization. Gatekeeper may block first launch. |
-| Arch Linux / Omarchy x86-64 | [v0.2.4 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` in the download directory. |
-| Android | [Experimental APK from v0.1.10](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Download the APK on your device and open it to install. |
+| Windows x64 | [Desktop ZIP](https://github.com/Shichen-Ding/Lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Extract the entire archive and run `lexicon.exe`. |
+| macOS 14+ · Apple silicon and Intel | [v0.2.3 universal DMG](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Drag Lexicon to Applications. This experimental build is ad hoc signed and has no Apple notarization. Gatekeeper may block first launch. |
+| Arch Linux / Omarchy x86-64 | [v0.2.4 package](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` in the download directory. |
+| Android | [Experimental APK from v0.1.10](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Download the APK on your device and open it to install. |
 
 Windows and Arch Linux receive patch releases. macOS follows minor and major releases. Use the Mac link above if an older build offers an update without a DMG.
 
-[Desktop v0.2.4 release notes](https://github.com/Shichen-Ding/lexicon/releases/tag/v0.2.4) · Check your installed version under **Settings → Updates**.
+[Desktop v0.2.4 release notes](https://github.com/Shichen-Ding/Lexicat/releases/tag/v0.2.4) · Check your installed version under **Settings → Updates**.
 
 ## Save your first sentence
 
@@ -66,7 +68,7 @@ Drag an icon to reorder it or drop it on the red trash can to hide the shortcut 
 
 Open **Settings → Lab** to enable **Wordmap** and **Notepad**, both hidden by default. Lab also opens the **Sentence timeline** for reviewing saved examples by date and **Essay guidance** in Practice.
 
-Appearance also controls font size, accent color and animations. With animations off, a dot on Practice signals a new exercise. On Omarchy, Lexicon can follow the system accent and Hyprland window rounding.
+Appearance also controls font size, accent color and animations. With animations off, a dot on Practice signals a new exercise. On Omarchy, Lexicat can follow the system accent and Hyprland window rounding.
 
 To replay the interactive release tour, open **Settings → Developer → Notices** and select **What’s New** for your version. Developer previews can reveal surprises. Skip this section if you’d like to discover them as you go.
 
@@ -83,14 +85,14 @@ Open **Settings → Data & Sync**. **Cloud sync** connects your devices through 
 ### Connect GitHub
 
 1. The Windows ZIP includes GitHub CLI. On Arch Linux, install `github-cli`. On macOS, install GitHub CLI (`gh`).
-2. Select **Connect GitHub** and then **Sign in with GitHub**. Lexicon uses the active GitHub CLI account or opens browser sign-in.
-3. Connect your other devices using the same account. Lexicon creates a private `lexicon-notebook` repository if needed.
+2. Select **Connect GitHub** and then **Sign in with GitHub**. Lexicat uses the active GitHub CLI account or opens browser sign-in.
+3. Connect your other devices using the same account. Lexicat creates a private `lexicon-notebook` repository if needed.
 
-Lexicon syncs your Wordbook and recent lookups at startup, after notebook edits and once a minute while open. Choose **Sync now** to check immediately. Offline changes wait until GitHub is reachable. **Disconnect** stops sync on this device and keeps your Wordbook and GitHub CLI session.
+Lexicat syncs your Wordbook and recent lookups at startup, after notebook edits and once a minute while open. Choose **Sync now** to check immediately. Offline changes wait until GitHub is reachable. **Disconnect** stops sync on this device and keeps your Wordbook and GitHub CLI session.
 
 If devices disagree about a word, choose which version to keep. When a sync would remove many words or sentences, **Review removals** shows what would change on each side. Cancel to leave the changes pending.
 
-With Git on your PATH, Lexicon keeps a shallow local cache and transfers changes incrementally. If Git is unavailable or a fetch fails, Lexicon uses the full-file GitHub API. Recent lookups sync separately. The private repository keeps previous versions in its commit history. The sync format is compact JSON and supports notebooks up to 100 MiB. Update all devices before syncing notebooks over 1 MiB.
+With Git on your PATH, Lexicat keeps a shallow local cache and transfers changes incrementally. If Git is unavailable or a fetch fails, Lexicat uses the full-file GitHub API. Recent lookups sync separately. The private repository keeps previous versions in its commit history. The sync format is compact JSON and supports notebooks up to 100 MiB. Update all devices before syncing notebooks over 1 MiB.
 
 ### Move a Wordbook manually
 
@@ -98,7 +100,7 @@ Choose **Export wordbook** on the source device and **Import wordbook** on the d
 
 ### Local Wordbook backups
 
-Lexicon keeps up to 30 daily snapshots and 10 safety copies on this device.
+Lexicat keeps up to 30 daily snapshots and 10 safety copies on this device.
 It checks the Wordbook at startup and refreshes the daily snapshot after 15 seconds
 without edits, after five minutes of continuous editing or on a normal exit with pending changes. It skips unchanged data.
 It also saves a safety copy before replacing an existing Wordbook, importing changes,
@@ -144,6 +146,8 @@ bin/install   # makepkg -fsi, then it is in the launcher
 ```
 
 ## Source guide
+
+Read the [architecture guide](docs/architecture.md) for the data flow, storage boundaries and performance checks.
 
 | Area | Files |
 | --- | --- |

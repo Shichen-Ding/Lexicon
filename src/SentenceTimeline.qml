@@ -238,7 +238,7 @@ Dialog {
                 Layout.fillWidth: true
                 visible: destination.visible && destination.enabled
                 wrapMode: Text.Wrap
-                text: qsTr("Lexicon will back up your Wordbook before applying changes.")
+                text: qsTr("Lexicat will back up your Wordbook before applying changes.")
                 color: timeline.hostWindow?.textSecondary ?? palette.placeholderText
             }
         }

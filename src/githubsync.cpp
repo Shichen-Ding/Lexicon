@@ -161,7 +161,7 @@ void Backend::loadWhatsNew()
         return;
     m_whatsNew = release.value("notes").toString().trimmed();
     if (m_whatsNew.isEmpty())
-        m_whatsNew = tr("Lexicon is up to date.");
+        m_whatsNew = tr("Lexicat is up to date.");
 }
 
 void Backend::dismissWhatsNew()
@@ -217,13 +217,13 @@ void Backend::checkForUpdates(bool manual)
         const auto installed = QVersionNumber::fromString(QCoreApplication::applicationVersion());
         const auto available = QVersionNumber::fromString(match.captured(1));
         if (!ok) {
-            m_updateStatus = tr("Could not check for updates. Sign in to GitHub with access to the Lexicon repository and try again.");
+            m_updateStatus = tr("Could not check for updates. Sign in to GitHub with access to the Lexicat repository and try again.");
         } else if (available.isNull() || installed.isNull()
                    || release.value("draft").toBool() || release.value("prerelease").toBool()) {
             m_updateStatus = tr("No stable update information was available.");
         } else if (available <= installed) {
             m_upToDate = true;
-            m_updateStatus = tr("Lexicon is up to date.");
+            m_updateStatus = tr("Lexicat is up to date.");
         } else {
             QString assetName;
 #ifdef Q_OS_WIN
@@ -256,11 +256,11 @@ void Backend::checkForUpdates(bool manual)
                 installUpdate(true, preferUpdateMirror());
                 return;
             }
-            m_updateStatus = tr("Lexicon %1 is available.").arg(available.toString());
+            m_updateStatus = tr("Lexicat %1 is available.").arg(available.toString());
             if (manual || m_lastOfferedUpdate != tag) {
                 m_lastOfferedUpdate = tag;
                 emit updateAvailable(available.toString(),
-                    QStringLiteral("https://github.com/Shichen-Ding/lexicon/releases/tag/") + tag);
+                    QStringLiteral("https://github.com/Shichen-Ding/Lexicat/releases/tag/") + tag);
             }
         }
         emit updateCheckChanged();
@@ -279,14 +279,14 @@ void Backend::checkForUpdates(bool manual)
     QStringList arguments{"api", "--hostname", "github.com"};
 #ifdef Q_OS_MACOS
     // Patch releases can omit the DMG. Keep older Mac updates discoverable.
-    arguments << "repos/Shichen-Ding/lexicon/releases?per_page=100" << "--paginate" << "--jq"
+    arguments << "repos/Shichen-Ding/Lexicat/releases?per_page=100" << "--paginate" << "--jq"
               << R"jq(.[] | select(.draft == false and .prerelease == false
                        and (.tag_name | test("^v[0-9]+[.][0-9]+[.][0-9]+$"))
                        and any(.assets[]; .name == "Lexicon-macOS-universal.dmg"
                                and .state == "uploaded" and .size > 0))
                        | {tag_name, body} | @json)jq";
 #else
-    arguments << "repos/Shichen-Ding/lexicon/releases/latest";
+    arguments << "repos/Shichen-Ding/Lexicat/releases/latest";
 #endif
     process->start(gitHubExecutable(process->processEnvironment()), arguments);
 }
@@ -363,7 +363,7 @@ void Backend::restartAfterUpdate()
     if (QProcess::startDetached(QCoreApplication::applicationFilePath()))
         QCoreApplication::quit();
     else
-        updateFailed(tr("The update was installed. Close and reopen Lexicon to use it."));
+        updateFailed(tr("The update was installed. Close and reopen Lexicat to use it."));
 }
 
 void Backend::finishBackgroundUpdate(const QString &version)
@@ -373,7 +373,7 @@ void Backend::finishBackgroundUpdate(const QString &version)
     m_updateTotalBytes = 0;
     m_updateDetail.clear();
     m_updateAsset = {};
-    m_updateStatus = tr("Lexicon %1 will be ready the next time you open it.").arg(version);
+    m_updateStatus = tr("Lexicat %1 will be ready the next time you open it.").arg(version);
     emit updateCheckChanged();
 }
 
@@ -397,14 +397,14 @@ void Backend::installUpdate(bool background, bool useMirror)
             updateFailed(tr("Could not find curl for the mirror download. Choose GitHub to try the direct download."));
             return;
         }
-        const auto url = QStringLiteral("https://gh-proxy.com/https://github.com/Shichen-Ding/lexicon/releases/download/v%1/%2")
+        const auto url = QStringLiteral("https://gh-proxy.com/https://github.com/Shichen-Ding/Lexicat/releases/download/v%1/%2")
             .arg(m_updateVersion, asset.value("name").toString());
         arguments = {"--disable", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
                      "--proto-redir", "=https", "--connect-timeout", "20", "--max-time", "175",
                      "--max-filesize", QString::number(asset.value("size").toInteger()), url};
     } else {
         program = gitHubExecutable(gitHubEnvironment());
-        const auto endpoint = QStringLiteral("repos/Shichen-Ding/lexicon/releases/assets/%1")
+        const auto endpoint = QStringLiteral("repos/Shichen-Ding/Lexicat/releases/assets/%1")
             .arg(asset.value("id").toInteger());
         arguments = {"api", "--hostname", "github.com", "-H", "Accept: application/octet-stream", endpoint};
     }
@@ -423,8 +423,8 @@ void Backend::installUpdate(bool background, bool useMirror)
     m_installingUpdate = true;
     m_updateBytes = 0;
     m_updateTotalBytes = asset.value("size").toInteger();
-    m_updateStatus = useMirror ? tr("Downloading Lexicon %1 via GH-Proxy…").arg(m_updateVersion)
-                               : tr("Downloading Lexicon %1…").arg(m_updateVersion);
+    m_updateStatus = useMirror ? tr("Downloading Lexicat %1 via GH-Proxy…").arg(m_updateVersion)
+                               : tr("Downloading Lexicat %1…").arg(m_updateVersion);
     m_updateDetail.clear();
     emit updateCheckChanged();
 
@@ -456,8 +456,8 @@ void Backend::installUpdate(bool background, bool useMirror)
 
 #ifdef Q_OS_WIN
             m_updateStatus = tr("Preparing the Windows installer…");
-            m_updateDetail = background ? tr("Installation will continue after you close Lexicon.")
-                                        : tr("Lexicon will close and restart to finish the installation.");
+            m_updateDetail = background ? tr("Installation will continue after you close Lexicat.")
+                                        : tr("Lexicat will close and restart to finish the installation.");
             emit updateCheckChanged();
             const QString script = staging->filePath("install-update.ps1");
             QFile source(":/install-update.ps1");
@@ -498,7 +498,7 @@ void Backend::installUpdate(bool background, bool useMirror)
             m_updateStatus = tr("Installing the update…");
             m_updateDetail = application == "/usr/bin/lexicon"
                 ? tr("Installing the system package. Approve the authorization prompt if it appears.")
-                : tr("Extracting and replacing the Lexicon executable.");
+                : tr("Extracting and replacing the Lexicat executable.");
             emit updateCheckChanged();
             if (application == "/usr/bin/lexicon") {
                 runUpdateProcess("/usr/bin/pkexec", {"/usr/bin/pacman", "-U", "--noconfirm", package}, 180000,
@@ -523,7 +523,7 @@ void Backend::installUpdate(bool background, bool useMirror)
                         || !replacement.open(QIODevice::WriteOnly)
                         || !replacement.setPermissions(QFileInfo(application).permissions())
                         || replacement.write(binary) != binary.size() || !replacement.commit()) {
-                        updateFailed(tr("Could not replace this Lexicon installation."));
+                        updateFailed(tr("Could not replace this Lexicat installation."));
                         return;
                     }
                     saveUpdateNotes();
@@ -655,7 +655,7 @@ void Backend::startGitHubSync(bool allowLogin)
     auto lock = std::make_unique<QLockFile>(m_stateDirectory + "/github-sync.lock");
     lock->setStaleLockTime(0);
     if (!lock->tryLock(0)) {
-        finishGitHubSync(tr("Another Lexicon window is syncing."));
+        finishGitHubSync(tr("Another Lexicat window is syncing."));
         return;
     }
     m_syncLock = std::move(lock);
@@ -771,7 +771,7 @@ void Backend::runGitHub(const QStringList &arguments,
         if (error != QProcess::FailedToStart)
             return;
 #ifdef Q_OS_WIN
-        finishGitHubSync(tr("Could not start GitHub sign-in. Extract the full Lexicon ZIP and try again."));
+        finishGitHubSync(tr("Could not start GitHub sign-in. Extract the full Lexicat ZIP and try again."));
 #else
         finishGitHubSync(tr("Install GitHub CLI (gh) to use GitHub sync."));
 #endif
@@ -805,16 +805,16 @@ void Backend::findGitHubRepository(const QString &owner)
             useGitHubRepository(owner, repo);
         } else if (status == 404 && !m_syncState.contains("repository")) {
             const QJsonObject body{{"name", repositoryName}, {"private", true}, {"auto_init", true},
-                                   {"description", "Lexicon notebook sync"}};
+                                   {"description", "Lexicat notebook sync"}};
             runGitHub({"api", "--hostname", "github.com", "--method", "POST", "user/repos", "--input", "-"},
                       [this, owner](bool created, int, const QJsonObject &result) {
                 if (created)
                     useGitHubRepository(owner, result);
                 else
-                    finishGitHubSync(tr("Could not create the private Lexicon repository. Try syncing again."));
+                    finishGitHubSync(tr("Could not create the private Lexicat repository. Try syncing again."));
             }, body);
         } else {
-            finishGitHubSync(tr("Could not open the private Lexicon repository."));
+            finishGitHubSync(tr("Could not open the private Lexicat repository."));
         }
     });
 }
@@ -885,7 +885,7 @@ void Backend::runNotebookGit(const QStringList &args, std::function<void(QByteAr
     env.insert("GIT_ALLOW_PROTOCOL", "https");
     env.insert("PATH", QFileInfo(gitHubExecutable(env)).absolutePath() + QDir::listSeparator() + env.value("PATH"));
     QStringList command{"-c", "credential.helper=!gh auth git-credential", "-c", "core.hooksPath=" + nullDevice,
-                        "-c", "gc.auto=256", "-c", "user.name=Lexicon", "-c", "user.email=lexicon@users.noreply.github.com"};
+                        "-c", "gc.auto=256", "-c", "user.name=Lexicat", "-c", "user.email=lexicon@users.noreply.github.com"};
     if (args.first() != "init")
         command << "--git-dir=" + m_notebookGit.directory;
     m_gitHub.disconnect(this);
@@ -969,7 +969,7 @@ void Backend::pushNotebookGit(const QByteArray &data, std::function<void()> done
         const auto treeData = m_notebookGit.siblings + "100644 blob " + blob.trimmed() + "\tnotebook.json" + '\0';
         runNotebookGit({"mktree", "-z"}, [this, done](QByteArray tree) {
             runNotebookGit({"commit-tree", QString::fromLatin1(tree.trimmed()), "-p", "FETCH_HEAD",
-                            "-m", "Sync Lexicon notebook"}, [this, done](QByteArray commit) {
+                            "-m", "Sync Lexicat notebook"}, [this, done](QByteArray commit) {
                 const auto id = QString::fromLatin1(commit.trimmed());
                 runNotebookGit({"push", "--thin", m_notebookGit.url, id + ":" + m_notebookGit.branch},
                                [this, done, id](QByteArray) {
@@ -1161,7 +1161,7 @@ void Backend::syncGitHubNotebook(const QString &endpoint, const QJsonArray &remo
         pushNotebookGit(data, complete);
         return;
     }
-    QJsonObject input{{"message", "Sync Lexicon notebook"}, {"content", QString::fromLatin1(data.toBase64())}};
+    QJsonObject input{{"message", "Sync Lexicat notebook"}, {"content", QString::fromLatin1(data.toBase64())}};
     if (!sha.isEmpty())
         input["sha"] = sha;
     runGitHub({"api", "--hostname", "github.com", "--method", "PUT", endpoint, "--input", "-"},
@@ -1214,7 +1214,7 @@ void Backend::syncGitHubHistory(const QString &endpoint, std::function<void(cons
         }
 
         const auto data = QJsonDocument(payload).toJson(QJsonDocument::Compact);
-        QJsonObject input{{"message", "Sync Lexicon recent lookups"}, {"content", QString::fromLatin1(data.toBase64())}};
+        QJsonObject input{{"message", "Sync Lexicat recent lookups"}, {"content", QString::fromLatin1(data.toBase64())}};
         if (!sha.isEmpty())
             input["sha"] = sha;
         runGitHub({"api", "--hostname", "github.com", "--method", "PUT", endpoint, "--input", "-"},

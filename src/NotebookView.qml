@@ -1206,7 +1206,7 @@ Column {
         Label {
             width: parent.width
             wrapMode: Text.Wrap
-            text: qsTr("Lexicon uses GitHub CLI to sign in and sync your wordbook and recent lookups to a private repository named lexicon-notebook.")
+            text: qsTr("Lexicat uses GitHub CLI to sign in and sync your wordbook and recent lookups to a private repository named lexicon-notebook.")
         }
     }
 

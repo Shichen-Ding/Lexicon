@@ -9,7 +9,7 @@ ApplicationWindow {
     visible: true
     width: 400
     height: 760
-    title: qsTr("Lexicon")
+    title: qsTr("Lexicat")
     color: "#141419"
     Material.theme: Material.Dark
     Material.accent: theme.accent
@@ -278,7 +278,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 visible: mobile.wordbook.length === 0
                 text: backend.notebookSize ? qsTr("No matching words.")
-                    : qsTr("Import a Wordbook JSON export from Lexicon to see your saved words.")
+                    : qsTr("Import a Wordbook JSON export from Lexicat to see your saved words.")
                 wrapMode: Text.Wrap
             }
             ListView {

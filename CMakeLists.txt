@@ -44,7 +44,7 @@ if(ANDROID)
     endforeach()
     set_target_properties(Lexicon PROPERTIES
         QT_ANDROID_PACKAGE_NAME io.github.shichen_ding.lexicon
-        QT_ANDROID_APP_NAME Lexicon
+        QT_ANDROID_APP_NAME Lexicat
         QT_ANDROID_APP_ICON "@drawable/lexicon"
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"

@@ -51,7 +51,7 @@ jobs:
           make -j4
           version=$(awk '/^VERSION =/ {print $3}' ../lexicon.pro)
           test -n "$version"
-          plist=Lexicon.app/Contents/Info.plist
+          plist=Lexicat.app/Contents/Info.plist
           plutil -replace CFBundleShortVersionString -string "$version" "$plist"
           plutil -replace CFBundleVersion -string "$version" "$plist"
           plutil -replace CFBundleIdentifier -string io.github.shichen-ding.Lexicon "$plist"
@@ -61,14 +61,14 @@ jobs:
           for driver in "$drivers"/libqsql{mimer,odbc,psql}*.dylib; do
             if test -f "$driver"; then mv "$driver" unused-drivers/; fi
           done
-          macdeployqt Lexicon.app -qmldir=../src -always-overwrite -no-strip -codesign=-
-          cp ../LICENSE ../android/assets/*-LICENSE.txt Lexicon.app/Contents/Resources/
-          cp ../src/cmudict/LICENSE Lexicon.app/Contents/Resources/CMUdict-LICENSE.txt
-          codesign --force --deep --sign - --timestamp=none Lexicon.app
+          macdeployqt Lexicat.app -qmldir=../src -always-overwrite -no-strip -codesign=-
+          cp ../LICENSE ../android/assets/*-LICENSE.txt Lexicat.app/Contents/Resources/
+          cp ../src/cmudict/LICENSE Lexicat.app/Contents/Resources/CMUdict-LICENSE.txt
+          codesign --force --deep --sign - --timestamp=none Lexicat.app
           mkdir image
-          mv Lexicon.app image/
+          mv Lexicat.app image/
           ln -s /Applications image/Applications
-          hdiutil create -volname Lexicon -srcfolder image -format UDZO Lexicon-macOS-universal.dmg
+          hdiutil create -volname Lexicat -srcfolder image -format UDZO Lexicon-macOS-universal.dmg
 
       - name: Verify mounted DMG, migration and startup
         run: |
@@ -76,11 +76,11 @@ jobs:
           mount="$RUNNER_TEMP/mounted"
           hdiutil attach build/Lexicon-macOS-universal.dmg -readonly -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
-          app="$mount/Lexicon.app"
-          exe="$app/Contents/MacOS/Lexicon"
+          app="$mount/Lexicat.app"
+          exe="$app/Contents/MacOS/Lexicat"
           codesign --verify --deep --strict "$app"
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-          echo "Packaged Lexicon $version"
+          echo "Packaged Lexicat $version"
           test "$version" = "$(awk '/^VERSION =/ {print $3}' lexicon.pro)"
           find "$app/Contents" -type f \( -perm +111 -o -name "*.dylib" \) -print0 | while IFS= read -r -d '' path; do
             if file -b "$path" | grep -q 'Mach-O'; then

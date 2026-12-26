@@ -19,7 +19,7 @@ try {
     Expand-Archive -LiteralPath (Join-Path $Staging 'update.zip') -DestinationPath $files
     if (!(Test-Path -LiteralPath (Join-Path $files 'lexicon.exe') -PathType Leaf) -or
         !(Test-Path -LiteralPath (Join-Path $files 'platforms/qwindows.dll') -PathType Leaf)) {
-        throw 'The download is missing required Lexicon files.'
+        throw 'The download is missing required Lexicat files.'
     }
 
     $running = Get-Process -Id $LexiconPid -ErrorAction SilentlyContinue
@@ -31,7 +31,7 @@ try {
             exit 0
         }
     } elseif ($running -and !$running.WaitForExit(30000)) {
-        throw 'Lexicon did not close in time.'
+        throw 'Lexicat did not close in time.'
     }
 
     foreach ($file in Get-ChildItem -LiteralPath $files -Recurse -File -Force) {
@@ -75,12 +75,12 @@ try {
         Start-Process -FilePath $Application -WorkingDirectory $destination
     }
 } catch {
-    $failure = "$failure`nOpen Lexicon from $destination to restart it."
+    $failure = "$failure`nOpen Lexicat from $destination to restart it."
 }
 
 if ($failure -and !$Quiet) {
     Add-Type -AssemblyName System.Windows.Forms
-    [void][System.Windows.Forms.MessageBox]::Show($failure, 'Lexicon update')
+    [void][System.Windows.Forms.MessageBox]::Show($failure, 'Lexicat update')
 }
 if (!$rollbackFailed) {
     Remove-Item -LiteralPath $Staging -Recurse -Force

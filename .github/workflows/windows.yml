@@ -50,7 +50,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Storage build failed" }
           "STORAGE_ROOT=$root" >> $env:GITHUB_ENV
 
-      - name: Build and deploy Lexicon
+      - name: Build and deploy Lexicat
         shell: cmd
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
@@ -110,12 +110,12 @@ jobs:
             }
             if ($app.HasExited) {
               Get-Content $log
-              throw "Lexicon exited during startup with code $($app.ExitCode)"
+              throw "Lexicat exited during startup with code $($app.ExitCode)"
             }
             $app.Refresh()
             $title = $app.MainWindowTitle
             Write-Host "Window title: $title"
-            if ($title -notmatch '^Lexicon — .+' -or $title -match ' - Lexicon$') {
+            if ($title -notmatch '^Lexicat — .+' -or $title -match ' - Lexicat$') {
               Get-Content $log
               throw "Unexpected Windows workspace title: $title"
             }

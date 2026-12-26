@@ -519,7 +519,7 @@ Backend::Backend(const QString &stateDirectory, QObject *parent)
     if (ready)
         snapshotNotebook();
     else
-        setBackupWarning(tr("Storage upgrade paused. Close all Lexicon windows and reopen. Keep both notebook files."));
+        setBackupWarning(tr("Storage upgrade paused. Close all Lexicat windows and reopen. Keep both notebook files."));
 
     // Moving through Wordbook words shouldn't start a request for every row.
     m_pronunciationTimer.setSingleShot(true);
@@ -1189,7 +1189,7 @@ void Backend::showMissing(const QString &word)
             "&srnamespace=0&srlimit=12&srprop=&srsearch=" + QUrl::toPercentEncoding(search));
         QNetworkRequest request(url);
         request.setHeader(QNetworkRequest::UserAgentHeader,
-                          "Lexicon/" + QCoreApplication::applicationVersion()
+                          "Lexicat/" + QCoreApplication::applicationVersion()
                               + " (desktop dictionary; https://en.wiktionary.org/)");
         request.setTransferTimeout(6000);
         auto *reply = m_network.get(request);
@@ -2339,7 +2339,7 @@ void Backend::runWritingKeyring(const QString &endpoint, bool lookup, const QStr
     else if (key.isEmpty())
         arguments << "clear";
     else
-        arguments << "store" << "--label=Lexicon Notepad API key";
+        arguments << "store" << "--label=Lexicat Notepad API key";
     arguments += attributes;
 
     auto *process = new QProcess(this);

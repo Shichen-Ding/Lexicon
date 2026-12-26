@@ -1,4 +1,4 @@
-// lexicon — a small English dictionary that looks up one word at a time.
+// Lexicat — a small English dictionary that looks up one word at a time.
 
 #include <QGuiApplication>
 #include <QFont>
@@ -101,7 +101,7 @@ int main(int argc, char *argv[])
     // Qt on Windows appends an explicit display name to the workspace title
     // already branded by Main.qml. Keep the application ID and data path intact.
 #ifndef Q_OS_WIN
-    app.setApplicationDisplayName("Lexicon");
+    app.setApplicationDisplayName("Lexicat");
 #endif
     app.setApplicationVersion(LEXICON_VERSION);
 

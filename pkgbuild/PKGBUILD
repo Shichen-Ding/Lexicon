@@ -1,7 +1,7 @@
 pkgname=lexicon
 pkgver=0.2.4
 pkgrel=1
-pkgdesc='A small English dictionary with switchable sources'
+pkgdesc='Lexicat English dictionary and vocabulary trainer'
 arch=('x86_64' 'aarch64')
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-wayland')

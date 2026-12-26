@@ -1919,7 +1919,7 @@ esac
         write(curl, "#!/bin/sh\n"
               "test \"$1\" = --disable || exit 1\n"
               "for url do :; done\n"
-              "test \"$url\" = 'https://gh-proxy.com/https://github.com/Shichen-Ding/lexicon/"
+              "test \"$url\" = 'https://gh-proxy.com/https://github.com/Shichen-Ding/Lexicat/"
               "releases/download/v99.0.0/lexicon-99.0.0-1-x86_64.pkg.tar.zst' || exit 1\n"
               "head -c 512 /dev/zero\n"
               "sleep 1\n"
@@ -1997,7 +1997,7 @@ esac
         QVERIFY(qputenv("PATH", QFile::encodeName(dir.filePath("mise/shims"))));
         Backend backend(dir.filePath("state"));
         backend.syncWithGitHub();
-        QTRY_COMPARE(backend.githubSyncStatus(), QString("Could not open the private Lexicon repository."));
+        QTRY_COMPARE(backend.githubSyncStatus(), QString("Could not open the private Lexicat repository."));
         QVERIFY(backend.githubSyncEnabled());
     }
 #endif

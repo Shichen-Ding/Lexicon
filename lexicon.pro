@@ -4,7 +4,7 @@ CONFIG += c++17 release
 TARGET = lexicon
 VERSION = 0.2.4
 macx {
-    TARGET = Lexicon
+    TARGET = Lexicat
     QMAKE_TARGET_BUNDLE_PREFIX = io.github.shichen-ding
     QMAKE_MACOSX_DEPLOYMENT_TARGET = 14.0
     ICON = $$PWD/src/icons/lexicon.icns

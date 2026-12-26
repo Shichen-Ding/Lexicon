@@ -46,7 +46,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: qsTr("This replaces your Wordbook and pauses GitHub sync. Lexicon keeps a copy of your current data.")
+            text: qsTr("This replaces your Wordbook and pauses GitHub sync. Lexicat keeps a copy of your current data.")
         }
     }
     footer: DialogButtonBox {
