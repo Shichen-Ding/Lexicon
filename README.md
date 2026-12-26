@@ -1,4 +1,4 @@
-# Lexicat
+# <img src="pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
 **Lexicon is now Lexicat.** The new name makes the project easier to find on GitHub. Published downloads still carry the Lexicon name. Your Wordbook, settings and private sync repository stay in place.
 
