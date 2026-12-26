@@ -1,5 +1,7 @@
-- **Meet Lexicat** Lexicon has a new name and icon. Your Wordbook, settings and sync stay the same.
+- **Meet Lexicat** Lexicon is now Lexicat.
 - **Sentence timeline** Filter sentences by date and update sources in bulk.
+
+  Settings → Lab → Sentence timeline
 - **Faster saves** In large Wordbooks, Lexicat prepares your save as you type.
 - **Bugs Squashed**
   - New sentence fields now scroll into view below long definitions.
