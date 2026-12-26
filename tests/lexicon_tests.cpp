@@ -1528,7 +1528,7 @@ private slots:
                     objectName: "sampleTour"
                     anchors.fill: parent
                     title: "Preview"
-                    markdown: "- **Performance Optimisation** With 2,100 words, 860 ms to 145 ms. With 4,000 words, 160 MiB to 137 MiB.\n- **Introducing Source** Sample.\n- **Dashboard** Overview.\n- **Bugs Squashed**\n  - Fix one.\n  - Fix two."
+                    markdown: "- **Performance Optimisation** With 2,100 words, 860 ms to 145 ms. With 4,000 words, 160 MiB to 137 MiB.\n- **Introducing Source** Sample.\n- **Dashboard** Overview.\n- **Meet Lexicat** Welcome.\n- **Sentence timeline** Filter.\n- **Faster saves** Save.\n- **Bugs Squashed**\n  - Fix one.\n  - Fix two."
                     motionEnabled: false
                 }
             }
@@ -1537,7 +1537,7 @@ private slots:
         QVERIFY2(window, qPrintable(component.errorString()));
         auto *tour = window->findChild<QQuickItem *>("sampleTour");
         QVERIFY(tour);
-        QCOMPARE(tour->property("pages").value<QJSValue>().property("length").toInt(), 4);
+        QCOMPARE(tour->property("pages").value<QJSValue>().property("length").toInt(), 7);
         QVERIFY(tour->findChild<QQuickItem *>("tourMemory"));
         auto *latency = tour->findChild<QQuickItem *>("stopwatchChange");
         auto *memory = tour->findChild<QQuickItem *>("chipChange");
@@ -1596,7 +1596,7 @@ private slots:
         auto *icon = tour->findChild<QQuickItem *>("tourEmblem");
         QVERIFY(icon);
         window->setProperty("width", 340);
-        for (const auto *name : {"dashboard", "bug"}) {
+        for (const auto *name : {"dashboard", "lexicon", "history", "stopwatch", "bug"}) {
             QVERIFY(QMetaObject::invokeMethod(tour, "advance"));
             QCOMPARE(icon->property("source").toUrl(), QUrl(QString("qrc:/icons/%1.svg").arg(name)));
             QTRY_COMPARE(icon->property("status").toInt(), 1);

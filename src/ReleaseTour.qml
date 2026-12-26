@@ -83,7 +83,7 @@ ColumnLayout {
                 visible: !!demo.emblem
                 source: demo.emblem ? "qrc:/icons/" + demo.emblem + ".svg" : ""
                 sourceSize: Qt.size(52, 52)
-                color: theme.accent
+                color: demo.emblem === "lexicon" ? "transparent" : theme.accent
             }
             Label {
                 visible: demo.visible || !!demo.emblem
@@ -104,7 +104,7 @@ ColumnLayout {
                 textFormat: Text.MarkdownText
                 color: Window.window?.textPrimary ?? palette.windowText
                 font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-                horizontalAlignment: demo.visible || demo.emblem === "dashboard"
+                horizontalAlignment: demo.visible || (!!demo.emblem && demo.emblem !== "bug")
                     ? Text.AlignHCenter : Text.AlignLeft
                 wrapMode: Text.Wrap
             }
