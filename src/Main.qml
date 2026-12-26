@@ -847,6 +847,28 @@ ApplicationWindow {
             rail: navigationRail
         }
 
+        DictionaryMascot {
+            objectName: "dictionaryMascot"
+            visible: win.recentPage && width > 0
+            accent: win.accentColor
+            ink: theme.accentForeground
+            motionEnabled: navigationRail.motionEnabled
+
+            // Use only space below the history chips, even when the list scrolls.
+            readonly property real freeSpace: backend.history.length
+                ? Math.max(0, recentLookups.height - recentEntries.implicitHeight)
+                : scroll.height
+            readonly property real footerSpace: versionFooter.Layout.topMargin
+                + versionFooter.height + win.footerMargin
+            width: Math.floor(Math.min(100, Math.max(0, freeSpace + footerSpace - 16) / 0.8))
+            height: width
+            anchors.left: navigationRail.right
+            anchors.leftMargin: Math.round((parent.width - navigationRail.width - width) * 0.06)
+            anchors.bottom: parent.bottom
+            // The SVG includes about 8% transparent space below the book.
+            anchors.bottomMargin: 14 - Math.round(height * 0.08)
+        }
+
         ColumnLayout {
             anchors.left: navigationRail.right
             anchors.right: parent.right

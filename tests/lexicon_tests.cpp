@@ -1233,6 +1233,56 @@ private slots:
         QCOMPARE(QJsonDocument::fromVariant(reopened.notebook()), NotebookStore::read(dir.path()));
     }
 
+    void idleDictionaryMascot()
+    {
+        QTemporaryDir dir;
+        QJsonArray history;
+        for (int i = 0; i < 20; ++i)
+            history.append(QString("long history entry %1").arg(i));
+        write(dir.filePath("state.json"), QJsonDocument(QJsonObject{{"history", history}}).toJson());
+        Backend backend(dir.path());
+        Theme theme(dir.path());
+        Translator translator(dir.filePath("language"), dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine, QUrl("qrc:/Main.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        auto *cat = root->findChild<QQuickItem *>("dictionaryMascot");
+        auto *rail = root->findChild<QQuickItem *>("navigationRail");
+        QVERIFY(window && cat && rail);
+        window->resize(360, 360);
+        QTRY_VERIFY(cat->isVisible() && cat->width() > 0 && cat->width() < 100);
+        window->resize(820, 680);
+        backend.clearHistory();
+        QTRY_COMPARE(cat->width(), 100.0);
+        QTRY_COMPARE(window->contentItem()->width(), 820.0);
+        const QPointF pos = cat->mapToScene(QPointF());
+        const auto travel = window->width() - rail->width() - cat->width();
+        QVERIFY(qAbs(pos.x() - rail->width() - travel * 0.06) < 1);
+        const auto gap = window->height() - pos.y() - 0.924 * cat->height();
+        QVERIFY(gap >= 12 && gap <= 16);
+        for (const auto &color : {QString("#f1a570"), QString("#143050")}) {
+            theme.setAccentOverride(color);
+            QCOMPARE(cat->property("accent").value<QColor>(), QColor(color));
+            QCOMPARE(cat->property("ink").value<QColor>(), QColor(theme.accentForeground()));
+        }
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const auto center = cat->mapToScene(cat->boundingRect().center()).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, {}, center);
+        QTRY_VERIFY_WITH_TIMEOUT(cat->property("earShift").toReal() != 0, 500);
+        QTRY_COMPARE_WITH_TIMEOUT(cat->property("earShift").toReal(), 0.0, 1500);
+        backend.setAnimationsEnabled(false);
+        QVERIFY(!cat->property("motionEnabled").toBool());
+        window->setProperty("currentPage", "wordbook");
+        QVERIFY(!cat->isVisible());
+    }
+
     void wordbookGroupsBySentenceSource()
     {
         QTemporaryDir dir;
