@@ -515,6 +515,8 @@ Column {
             spacing: original.length ? 4 : 8
             readonly property string original: notes.originalSentence ?? ""
 
+            function focusInput() { sentence.forceActiveFocus() }
+
             // Wait for the enclosing columns to settle, including any previous draft closing.
             Connections {
                 target: notes.addBesideDefinition && notes.originalSentence === "" ? editor.Window.window : null
@@ -522,6 +524,8 @@ Column {
                     target = null
                     if (editor.visible)
                         notes.additionReady(editor)
+                    else
+                        editor.opacity = 1
                 }
             }
 
@@ -564,8 +568,12 @@ Column {
                 Component.onCompleted: {
                     text = editor.original || notes.additionDraft
                     cursorPosition = length
-                    if (!notes.sourceOnly)
+                    if (notes.addBesideDefinition && notes.originalSentence === "") {
+                        if (notes.motionEnabled)
+                            editor.opacity = 0
+                    } else if (!notes.sourceOnly) {
                         forceActiveFocus()
+                    }
                 }
             }
 

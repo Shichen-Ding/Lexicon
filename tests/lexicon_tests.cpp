@@ -1479,10 +1479,22 @@ private slots:
         QCOMPARE(session->property("section").toString(), "essay");
     }
 
+    void longDefinitionRevealsSentenceDraft_data()
+    {
+        QTest::addColumn<bool>("animate");
+        QTest::addColumn<bool>("interrupt");
+        QTest::newRow("animated") << true << false;
+        QTest::newRow("wheel") << true << true;
+        QTest::newRow("motion disabled") << false << false;
+    }
+
     void longDefinitionRevealsSentenceDraft()
     {
+        QFETCH(bool, animate);
+        QFETCH(bool, interrupt);
         QTemporaryDir dir;
         Backend backend(dir.path());
+        backend.setAnimationsEnabled(animate);
         backend.search("of the hour", "wiktionary");
         QCOMPARE(backend.status(), QString("found"));
         Theme theme(dir.path());
@@ -1517,17 +1529,41 @@ private slots:
         QTRY_VERIFY(result->height() > window->height());
         auto *add = find("addSentenceButton");
         const auto center = add->mapToScene(add->boundingRect().center()).toPoint();
+        QTest::mouseMove(window, QPoint(5, 5));
         QTest::mouseMove(window, center);
         QTRY_VERIFY(add->isVisible());
+        const auto initial = result->property("viewportTop").toReal();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
         QTRY_VERIFY(find("sentenceDraft"));
         auto *draft = find("sentenceDraft");
         const auto draftTop = [&] {
             return draft->mapToItem(result, QPointF()).y() - result->property("viewportTop").toReal();
         };
+        auto *editor = draft->parentItem();
+        if (animate) {
+            QCOMPARE(editor->opacity(), 0.);
+            QTRY_VERIFY(result->property("viewportTop").toReal() > initial);
+            QCOMPARE(editor->opacity(), 0.);
+            QVERIFY(!draft->hasActiveFocus());
+            if (interrupt) {
+                const QPoint pos = result->mapToScene(QPointF(50, result->property("viewportTop").toReal() + 100)).toPoint();
+                QWheelEvent wheel(pos, window->mapToGlobal(pos), {}, QPoint(0, 120),
+                                  Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+                QCoreApplication::sendEvent(window, &wheel);
+                QCOMPARE(editor->opacity(), 1.);
+                QTest::qWait(600);
+                QVERIFY(!draft->hasActiveFocus());
+                QVERIFY(draftTop() > result->property("viewportHeight").toReal());
+                return;
+            }
+            QTRY_VERIFY(editor->opacity() > 0 && editor->opacity() < 1);
+            QVERIFY(!draft->hasActiveFocus());
+        }
         QTRY_VERIFY(draftTop() + draft->height() <= result->property("viewportHeight").toReal());
         QVERIFY(draftTop() >= result->property("pinnedHeight").toReal());
-        QVERIFY(draft->hasActiveFocus());
+        QTRY_VERIFY(draft->hasActiveFocus());
+        QCOMPARE(editor->opacity(), 1.);
+        QVERIFY(draftTop() + editor->height() <= result->property("viewportHeight").toReal() + 1);
     }
 
     void optionalPagesLoadOnlyOnDemand()

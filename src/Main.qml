@@ -1141,18 +1141,87 @@ ApplicationWindow {
                 id: scroll
 
                 function revealAddition(editor, header, footer) {
+                    additionScroll.cancel()
                     const flick = contentItem
                     const top = editor.mapToItem(flick.contentItem, 0, 0).y
-                    const bottom = top + editor.height + footer + 8
-                    const start = Math.max(0, top - header - 8)
+                    const bottom = top + editor.height + footer + 16
+                    const start = Math.max(0, top - header - 12)
                     // Prefer the text field when the entire form cannot fit.
                     const target = Math.min(start, Math.max(flick.contentY, bottom - flick.height),
                                             Math.max(0, flick.contentHeight - flick.height))
-                    if (target !== flick.contentY) {
-                        flick.cancelFlick()
+                    const distance = Math.abs(target - flick.contentY)
+                    flick.cancelFlick()
+                    if (distance < 1 || !navigationRail.motionEnabled) {
                         flick.contentY = target
+                        editor.opacity = 1
+                        editor.focusInput()
+                        return
+                    }
+                    additionScroll.editor = editor
+                    slide.to = target
+                    slide.duration = Math.round(250 + Math.min(300, distance * 0.4))
+                    additionScroll.start()
+                }
+
+                ParallelAnimation {
+                    id: additionScroll
+                    property Item editor
+                    readonly property bool motionEnabled: navigationRail.motionEnabled
+                    onMotionEnabledChanged: if (running && !motionEnabled) complete()
+                    onEditorChanged: if (!editor && running) stop()
+
+                    function cancel() {
+                        stop()
+                        if (editor)
+                            editor.opacity = 1
+                        editor = null
+                    }
+
+                    NumberAnimation {
+                        id: slide
+                        target: scroll.contentItem
+                        property: "contentY"
+                        easing.type: Easing.InOutCubic
+                    }
+                    SequentialAnimation {
+                        PauseAnimation { duration: Math.floor(slide.duration / 2) }
+                        NumberAnimation {
+                            target: additionScroll.editor
+                            property: "opacity"
+                            to: 1
+                            duration: Math.ceil(slide.duration / 2)
+                            easing.type: Easing.InOutCubic
+                        }
+                    }
+                    onFinished: {
+                        if (editor && editor.visible)
+                            editor.focusInput()
+                        editor = null
                     }
                 }
+
+                Connections {
+                    target: additionScroll.editor
+                    function onVisibleChanged() {
+                        if (!additionScroll.editor?.visible)
+                            additionScroll.cancel()
+                    }
+                }
+                Connections {
+                    target: scroll.contentItem
+                    function onMovementStarted() { additionScroll.cancel() }
+                }
+                WheelHandler {
+                    enabled: additionScroll.running
+                    target: null
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    blocking: false
+                    onWheel: event => {
+                        additionScroll.cancel()
+                        event.accepted = false
+                    }
+                }
+
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: pageHeader.practiceMenu ? 8
@@ -1170,6 +1239,7 @@ ApplicationWindow {
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                 ScrollBar.vertical: ScrollBar {
                     id: pageScrollBar
+                    onPressedChanged: if (pressed) additionScroll.cancel()
                     orientation: Qt.Vertical
                     anchors.top: scroll.top
                     anchors.bottom: scroll.bottom
