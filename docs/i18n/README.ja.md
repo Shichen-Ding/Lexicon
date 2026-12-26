@@ -6,9 +6,9 @@ Lexicat は、Windows、macOS、Arch Linux（Omarchy を含む）で使える **
 
 「A plane **takes off** from a runway.」では飛行機が滑走路から離陸し、「A career **takes off** after a big break.」ではチャンスをつかんで仕事が軌道に乗ります。Lexicat はこの 2 文を *take off* の異なる語義に分けて保存します。だから Meaning Match では、学習中の語義に合ったヒントが表示されます。
 
-[ダウンロード](#lexicat-を入手する) · [使い始める](#最初の例文を保存する) · [練習](#練習) · [同期とバックアップ](#同期とバックアップ) · [ビルド](#ビルド) · [問題を報告](https://github.com/Shichen-Ding/Lexicat/issues)
+[ブラウザーで3問試す（英語）](https://shichen-ding.github.io/lexicat/#demo) · [ダウンロード](#lexicat-を入手する) · [使い始める](#最初の例文を保存する) · [練習](#練習) · [同期とバックアップ](#同期とバックアップ) · [ビルド](#ビルド) · [問題を報告](https://github.com/Shichen-Ding/lexicat/issues/new/choose)
 
-![単語帳で「take off」の最初の語義に例文が 3 つ、次の語義に 2 つ表示されている様子](../../screenshot.png)
+![Lexicon 0.1.12 — 単語帳で「take off」の最初の語義に例文が 3 つ、次の語義に 2 つ表示されている様子](../../screenshot.png)
 
 ## Lexicat を入手する
 
@@ -18,14 +18,16 @@ Lexicat は、Windows、macOS、Arch Linux（Omarchy を含む）で使える **
 
 | 環境 | ダウンロード | インストール方法 |
 | --- | --- | --- |
-| Windows x64 | [デスクトップ版 ZIP](https://github.com/Shichen-Ding/Lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | すべて展開して `lexicon.exe` を実行します。 |
-| macOS 14+ · Apple silicon / Intel | [v0.2.3 ユニバーサル DMG](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Lexicon を「アプリケーション」にドラッグします。試験版のためアドホック署名のみで、Apple の公証は受けていません。初回起動時に Gatekeeper が起動をブロックする場合があります。 |
-| Arch Linux / Omarchy x86-64 | [v0.2.4 パッケージ](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | ダウンロード先で `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` を実行します。 |
-| Android | [v0.1.10 試験版 APK](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | 端末で APK をダウンロードし、開いてインストールします。 |
+| Windows x64 | [デスクトップ版 ZIP](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | すべて展開して `lexicon.exe` を実行します。 |
+| macOS 14+ · Apple silicon / Intel | [v0.2.3 ユニバーサル DMG](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Lexicon を「アプリケーション」にドラッグします。試験版のためアドホック署名のみで、Apple の公証は受けていません。初回起動時に Gatekeeper が起動をブロックする場合があります。 |
+| Arch Linux / Omarchy x86-64 | [v0.2.4 パッケージ](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | ダウンロード先で `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` を実行します。 |
+| Android | [v0.1.10 試験版 APK](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | 端末で APK をダウンロードし、開いてインストールします。 |
+
+> **Arch Linux** — 別のアプリである [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon) がインストールされている場合は、このパッケージを上書きインストールしないでください。どちらも `/usr/bin/lexicon` を使用します。
 
 Windows と Arch Linux にはパッチ版も配布します。macOS はマイナー版とメジャー版が対象です。旧版で更新の案内が表示されても DMG がない場合は、上の Mac 用リンクをご利用ください。
 
-[デスクトップ版 v0.2.4 リリースノート](https://github.com/Shichen-Ding/Lexicat/releases/tag/v0.2.4) · インストール済みのバージョンは **Settings → Updates** で確認できます。
+[デスクトップ版 v0.2.4 リリースノート](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · インストール済みのバージョンは **Settings → Updates** で確認できます。
 
 ## 最初の例文を保存する
 

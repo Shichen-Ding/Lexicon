@@ -6,9 +6,9 @@ Lexicat ist ein **quelloffenes Englischwörterbuch mit Vokabeltrainer** für den
 
 „A plane **takes off** from a runway.“ Ein Flugzeug hebt ab. „A career **takes off** after a big break.“ Eine Karriere kommt nach dem Durchbruch in Schwung. Lexicat ordnet diese Sätze unterschiedlichen Bedeutungen von *take off* zu. So passt jeder Hinweis in Meaning Match zur Bedeutung, die du gerade lernst.
 
-[Download](#lexicat-herunterladen) · [Erste Schritte](#den-ersten-satz-speichern) · [Übungen](#übungen) · [Synchronisierung und Sicherungen](#synchronisierung-und-sicherungen) · [Kompilieren](#kompilieren) · [Problem melden](https://github.com/Shichen-Ding/Lexicat/issues)
+[3 Beispiele im Browser ausprobieren (Englisch)](https://shichen-ding.github.io/lexicat/#demo) · [Download](#lexicat-herunterladen) · [Erste Schritte](#den-ersten-satz-speichern) · [Übungen](#übungen) · [Synchronisierung und Sicherungen](#synchronisierung-und-sicherungen) · [Kompilieren](#kompilieren) · [Problem melden](https://github.com/Shichen-Ding/lexicat/issues/new/choose)
 
-![Vokabelheft mit drei Beispielen zur ersten und zwei zur zweiten Bedeutung von „take off“](../../screenshot.png)
+![Lexicon 0.1.12 — Vokabelheft mit drei Beispielen zur ersten und zwei zur zweiten Bedeutung von „take off“](../../screenshot.png)
 
 ## Lexicat herunterladen
 
@@ -18,14 +18,16 @@ Die Downloads tragen noch den Namen **Lexicon**. Dein Vokabelheft, deine Einstel
 
 | Plattform | Download | Installation |
 | --- | --- | --- |
-| Windows x64 | [ZIP für den Desktop](https://github.com/Shichen-Ding/Lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Entpacke das gesamte Archiv und starte `lexicon.exe`. |
-| macOS 14+ · Apple silicon / Intel | [Universelles DMG v0.2.3](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Ziehe Lexicon in den Ordner „Programme“. Diese experimentelle Version hat eine Ad-hoc-Signatur und wurde von Apple nicht notarisiert. Gatekeeper kann den ersten Start blockieren. |
-| Arch Linux / Omarchy x86-64 | [Paket v0.2.4](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Führe im Downloadordner `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` aus. |
-| Android | [Experimentelle APK aus v0.1.10](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Lade die APK auf dein Gerät und öffne sie zur Installation. |
+| Windows x64 | [ZIP für den Desktop](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Entpacke das gesamte Archiv und starte `lexicon.exe`. |
+| macOS 14+ · Apple silicon / Intel | [Universelles DMG v0.2.3](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Ziehe Lexicon in den Ordner „Programme“. Diese experimentelle Version hat eine Ad-hoc-Signatur und wurde von Apple nicht notarisiert. Gatekeeper kann den ersten Start blockieren. |
+| Arch Linux / Omarchy x86-64 | [Paket v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Führe im Downloadordner `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` aus. |
+| Android | [Experimentelle APK aus v0.1.10](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Lade die APK auf dein Gerät und öffne sie zur Installation. |
+
+> **Arch Linux** — Falls das fremde Paket [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon) installiert ist, installiere dieses Paket nicht darüber. Beide verwenden `/usr/bin/lexicon`.
 
 Windows und Arch Linux erhalten auch Patchversionen. Für macOS erscheinen Haupt- und Nebenversionen. Bietet eine ältere Version ein Update ohne DMG an, nutze den Mac-Link oben.
 
-[Versionshinweise zur Desktopversion v0.2.4](https://github.com/Shichen-Ding/Lexicat/releases/tag/v0.2.4) · Deine installierte Version findest du unter **Settings → Updates**.
+[Versionshinweise zur Desktopversion v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · Deine installierte Version findest du unter **Settings → Updates**.
 
 ## Den ersten Satz speichern
 

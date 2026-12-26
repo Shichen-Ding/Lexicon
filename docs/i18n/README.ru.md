@@ -6,9 +6,9 @@ Lexicat — **настольный словарь английского язы�
 
 «A plane **takes off** from a runway.» Самолёт взлетает со взлётной полосы. «A career **takes off** after a big break.» После удачного случая карьера идёт в гору. Lexicat относит эти предложения к разным значениям *take off*, поэтому в Meaning Match каждая подсказка соответствует именно тому значению, которое вы изучаете.
 
-[Скачать](#скачать-lexicat) · [Первые шаги](#сохраните-первое-предложение) · [Упражнения](#упражнения) · [Синхронизация и резервные копии](#синхронизация-и-резервные-копии) · [Сборка](#сборка) · [Сообщить о проблеме](https://github.com/Shichen-Ding/Lexicat/issues)
+[Попробовать 3 примера в браузере (на английском)](https://shichen-ding.github.io/lexicat/#demo) · [Скачать](#скачать-lexicat) · [Первые шаги](#сохраните-первое-предложение) · [Упражнения](#упражнения) · [Синхронизация и резервные копии](#синхронизация-и-резервные-копии) · [Сборка](#сборка) · [Сообщить о проблеме](https://github.com/Shichen-Ding/lexicat/issues/new/choose)
 
-![В словарной тетради у первого значения take off три примера, а у второго — два](../../screenshot.png)
+![Lexicon 0.1.12 — В словарной тетради у первого значения take off три примера, а у второго — два](../../screenshot.png)
 
 ## Скачать Lexicat
 
@@ -18,14 +18,16 @@ Lexicat — **настольный словарь английского язы�
 
 | Платформа | Скачать | Установка |
 | --- | --- | --- |
-| Windows x64 | [ZIP для компьютера](https://github.com/Shichen-Ding/Lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Полностью распакуйте архив и запустите `lexicon.exe`. |
-| macOS 14+ · Apple silicon / Intel | [Универсальный DMG v0.2.3](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Перетащите Lexicon в папку «Программы». У экспериментальной сборки локальная подпись ad hoc, она не прошла нотариальную проверку Apple. Gatekeeper может заблокировать первый запуск. |
-| Arch Linux / Omarchy x86-64 | [Пакет v0.2.4](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | В каталоге загрузки выполните `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst`. |
-| Android | [Экспериментальный APK из v0.1.10](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Скачайте APK на устройство и откройте его для установки. |
+| Windows x64 | [ZIP для компьютера](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Полностью распакуйте архив и запустите `lexicon.exe`. |
+| macOS 14+ · Apple silicon / Intel | [Универсальный DMG v0.2.3](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Перетащите Lexicon в папку «Программы». У экспериментальной сборки локальная подпись ad hoc, она не прошла нотариальную проверку Apple. Gatekeeper может заблокировать первый запуск. |
+| Arch Linux / Omarchy x86-64 | [Пакет v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | В каталоге загрузки выполните `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst`. |
+| Android | [Экспериментальный APK из v0.1.10](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Скачайте APK на устройство и откройте его для установки. |
+
+> **Arch Linux** — Если у вас уже установлен пакет [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon) для другого приложения, не устанавливайте этот пакет поверх него. Оба используют `/usr/bin/lexicon`.
 
 Для Windows и Arch Linux выходят в том числе исправления в рамках текущей версии. Сборки для macOS выходят при смене минорной или мажорной версии. Если старая сборка предлагает обновление без DMG, воспользуйтесь ссылкой для Mac выше.
 
-[Примечания к выпуску v0.2.4 для компьютеров](https://github.com/Shichen-Ding/Lexicat/releases/tag/v0.2.4) · Установленную версию можно узнать в **Settings → Updates**.
+[Примечания к выпуску v0.2.4 для компьютеров](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · Установленную версию можно узнать в **Settings → Updates**.
 
 ## Сохраните первое предложение
 

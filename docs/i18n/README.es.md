@@ -6,9 +6,9 @@ Lexicat es un **diccionario de inglés de código abierto para ampliar tu vocabu
 
 «A plane **takes off** from a runway.» Un avión despega de una pista. «A career **takes off** after a big break.» Una carrera despega tras una gran oportunidad. Lexicat guarda cada frase en una acepción distinta de *take off*. Así, cada pista de Meaning Match corresponde al significado que estás estudiando.
 
-[Descargar](#descargar-lexicat) · [Primeros pasos](#guarda-tu-primera-frase) · [Práctica](#práctica) · [Sincronización y copias de seguridad](#sincronización-y-copias-de-seguridad) · [Compilación](#compilación) · [Informar de un problema](https://github.com/Shichen-Ding/Lexicat/issues)
+[Prueba 3 ejemplos en el navegador (en inglés)](https://shichen-ding.github.io/lexicat/#demo) · [Descargar](#descargar-lexicat) · [Primeros pasos](#guarda-tu-primera-frase) · [Práctica](#práctica) · [Sincronización y copias de seguridad](#sincronización-y-copias-de-seguridad) · [Compilación](#compilación) · [Informar de un problema](https://github.com/Shichen-Ding/lexicat/issues/new/choose)
 
-![Cuaderno con tres ejemplos de la primera acepción de «take off» y dos de la segunda](../../screenshot.png)
+![Lexicon 0.1.12 — Cuaderno con tres ejemplos de la primera acepción de «take off» y dos de la segunda](../../screenshot.png)
 
 ## Descargar Lexicat
 
@@ -18,14 +18,16 @@ Las descargas actuales aún llevan el nombre **Lexicon**. Tu cuaderno, tus ajust
 
 | Plataforma | Descarga | Instalación |
 | --- | --- | --- |
-| Windows x64 | [ZIP de escritorio](https://github.com/Shichen-Ding/Lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Extrae todo el archivo y ejecuta `lexicon.exe`. |
-| macOS 14+ · Apple silicon / Intel | [DMG universal v0.2.3](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Arrastra Lexicon a Aplicaciones. Esta versión experimental tiene una firma ad hoc y carece de certificación notarial de Apple. Gatekeeper puede bloquear el primer inicio. |
-| Arch Linux / Omarchy x86-64 | [Paquete v0.2.4](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Ejecuta `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` en la carpeta de descarga. |
-| Android | [APK experimental de v0.1.10](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Descarga el APK en tu dispositivo y ábrelo para instalarlo. |
+| Windows x64 | [ZIP de escritorio](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Extrae todo el archivo y ejecuta `lexicon.exe`. |
+| macOS 14+ · Apple silicon / Intel | [DMG universal v0.2.3](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Arrastra Lexicon a Aplicaciones. Esta versión experimental tiene una firma ad hoc y carece de certificación notarial de Apple. Gatekeeper puede bloquear el primer inicio. |
+| Arch Linux / Omarchy x86-64 | [Paquete v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Ejecuta `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` en la carpeta de descarga. |
+| Android | [APK experimental de v0.1.10](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Descarga el APK en tu dispositivo y ábrelo para instalarlo. |
+
+> **Arch Linux** — Si ya tienes instalado [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon), que pertenece a otra aplicación, no instales este paquete encima. Ambos usan `/usr/bin/lexicon`.
 
 Windows y Arch Linux reciben actualizaciones de parche. macOS recibe las versiones menores y mayores. Si una versión antigua ofrece una actualización sin DMG, usa el enlace para Mac de la tabla.
 
-[Notas de la versión de escritorio v0.2.4](https://github.com/Shichen-Ding/Lexicat/releases/tag/v0.2.4) · Consulta tu versión en **Settings → Updates**.
+[Notas de la versión de escritorio v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · Consulta tu versión en **Settings → Updates**.
 
 ## Guarda tu primera frase
 

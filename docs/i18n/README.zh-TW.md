@@ -6,9 +6,9 @@
 
 飛機從跑道上起飛（A plane **takes off** from a runway.），一個人的事業也可能在遇到良機後騰飛（A career **takes off** after a big break.）。詞咪會把這兩個句子分別存到 *take off* 的不同義項下。這樣，玩 Meaning Match 時，提示就能對應你正在學的詞義。
 
-[下載](#下載-lexicat) · [快速上手](#儲存第一個例句) · [練習](#練習) · [同步與備份](#同步與備份) · [建置](#建置) · [回報問題](https://github.com/Shichen-Ding/Lexicat/issues)
+[在瀏覽器中試做 3 道題（英文）](https://shichen-ding.github.io/lexicat/#demo) · [下載](#下載-lexicat) · [快速上手](#儲存第一個例句) · [練習](#練習) · [同步與備份](#同步與備份) · [建置](#建置) · [回報問題](https://github.com/Shichen-Ding/lexicat/issues/new/choose)
 
-![單字本中 take off 的第一個義項下有三個例句，第二個義項下有兩個](../../screenshot.png)
+![Lexicon 0.1.12 — 單字本中 take off 的第一個義項下有三個例句，第二個義項下有兩個](../../screenshot.png)
 
 ## 下載 Lexicat
 
@@ -18,14 +18,16 @@
 
 | 平台 | 下載 | 安裝方法 |
 | --- | --- | --- |
-| Windows x64 | [桌面版 ZIP](https://github.com/Shichen-Ding/Lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | 完整解壓後執行 `lexicon.exe`。 |
-| macOS 14+ · Apple silicon / Intel | [v0.2.3 通用版 DMG](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | 將 Lexicon 拖入「應用程式」資料夾。這個實驗版採用臨時簽名，未經 Apple 公證，首次啟動時可能被 Gatekeeper 攔截。 |
-| Arch Linux / Omarchy x86-64 | [v0.2.4 套件](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | 在下載目錄中執行 `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst`。 |
-| Android | [v0.1.10 實驗版 APK](https://github.com/Shichen-Ding/Lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | 在裝置上下載並開啟 APK 即可安裝。 |
+| Windows x64 | [桌面版 ZIP](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | 完整解壓後執行 `lexicon.exe`。 |
+| macOS 14+ · Apple silicon / Intel | [v0.2.3 通用版 DMG](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | 將 Lexicon 拖入「應用程式」資料夾。這個實驗版採用臨時簽名，未經 Apple 公證，首次啟動時可能被 Gatekeeper 攔截。 |
+| Arch Linux / Omarchy x86-64 | [v0.2.4 套件](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | 在下載目錄中執行 `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst`。 |
+| Android | [v0.1.10 實驗版 APK](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | 在裝置上下載並開啟 APK 即可安裝。 |
+
+> **Arch Linux** — 如果已安裝另一款應用程式 [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon)，請勿用此套件覆蓋它。兩者都使用 `/usr/bin/lexicon`。
 
 Windows 和 Arch Linux 會收到修補程式更新。macOS 隨次版本和主版本更新。如果舊版提示有更新卻沒有 DMG 檔案，請使用上面的 Mac 下載連結。
 
-[桌面版 v0.2.4 更新說明](https://github.com/Shichen-Ding/Lexicat/releases/tag/v0.2.4) · 在 **Settings → Updates** 中檢視已安裝的版本。
+[桌面版 v0.2.4 更新說明](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · 在 **Settings → Updates** 中檢視已安裝的版本。
 
 ## 儲存第一個例句
 

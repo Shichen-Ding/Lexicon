@@ -1,0 +1,38 @@
+name: Dictionary lookup problem
+description: Report a missing meaning, a wrong result or a failed lookup.
+title: "[Lookup] "
+body:
+  - type: markdown
+    attributes:
+      value: This report is public. Leave out private notes, tokens and account details. You can write in your own language.
+  - type: input
+    id: term
+    attributes:
+      label: Word or phrase as entered
+      placeholder: take off
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Which tab did you use?
+      options:
+        - Wiktionary
+        - Free Dictionary
+        - WordNet
+        - Cambridge
+        - Several or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: Include any steps needed to reproduce the problem. For a missing meaning, a short sentence you wrote can help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Operating system and Lexicat version
+      placeholder: Windows 11, v0.2.4
