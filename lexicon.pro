@@ -2,7 +2,7 @@ QT += core gui qml quick quickcontrols2 network
 
 CONFIG += c++17 release
 TARGET = lexicon
-VERSION = 0.2.3
+VERSION = 0.2.4
 macx {
     TARGET = Lexicon
     QMAKE_TARGET_BUNDLE_PREFIX = io.github.shichen-ding

@@ -16,12 +16,12 @@ A plane **takes off** from a runway. A career **takes off** after a big break. L
 | --- | --- | --- |
 | Windows x64 | [Desktop ZIP](https://github.com/Shichen-Ding/lexicon/releases/latest/download/Lexicon-Windows-x64.zip) | Extract the entire archive and run `lexicon.exe`. |
 | macOS 14+ · Apple silicon and Intel | [v0.2.3 universal DMG](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Drag Lexicon to Applications. This experimental build is ad hoc signed and has no Apple notarization. Gatekeeper may block first launch. |
-| Arch Linux / Omarchy x86-64 | [v0.2.3 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.3/lexicon-0.2.3-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.3-1-x86_64.pkg.tar.zst` in the download directory. |
+| Arch Linux / Omarchy x86-64 | [v0.2.4 package](https://github.com/Shichen-Ding/lexicon/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Run `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` in the download directory. |
 | Android | [Experimental APK from v0.1.10](https://github.com/Shichen-Ding/lexicon/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Download the APK on your device and open it to install. |
 
 Windows and Arch Linux receive patch releases. macOS follows minor and major releases. Use the Mac link above if an older build offers an update without a DMG.
 
-[Desktop v0.2.3 release notes](https://github.com/Shichen-Ding/lexicon/releases/tag/v0.2.3) · Check your installed version under **Settings → Updates**.
+[Desktop v0.2.4 release notes](https://github.com/Shichen-Ding/lexicon/releases/tag/v0.2.4) · Check your installed version under **Settings → Updates**.
 
 ## Save your first sentence
 

@@ -1,8 +1,7 @@
-- **Meaning Match** Match a definition to one of three words in Practice. Use your saved sentences as hints.
-- **Unlockables** Don’t take them for granted. Some surprises have to be earned.
-- **Practice goals** Collect words to unlock exercises. Check Practice to see your next goal.
-- **New badges** Spot something new in Wordbook or Practice? Open it to clear the badge.
-- **Data & Sync** GitHub sync, imports, exports and backups now share a home in Settings.
-- **Experimental features** Experimental features are now hidden by default. Bring back Wordmap and Notepad in Settings → Appearance.
-- **Developer previews** Missed a surprise? Replay badges, unlocks and this tour in Settings → Developer.
-- **Upgrading from 0.1.x?** Close older windows, back up your profile and preserve your private GitHub notebook commit before first launch. Older versions cannot open an upgraded profile. Read the [upgrade and offline recovery guide](https://github.com/Shichen-Ding/lexicon/blob/v0.2.3/docs/storage-v2.md).
+- **Performance Optimisation** In Linux benchmarks, source edits took 83% less time with 2,100 words (**860 ms** to **145 ms**). RAM use fell 14% with 4,000 words (**160 MiB** to **137 MiB**).
+- **Introducing Source** Group words by source and archive sources you no longer use. In **Settings → Lab**, open **Sentence timeline** under **Tools** to review sentences by date.
+- **Dashboard** Open Dashboard from the sidebar to see your vocabulary, saved sentences, Gold words and total active days at a glance.
+- **Bugs Squashed**
+  - Saving a sentence keeps its definition in place until you reopen the entry.
+  - Dictionary controls take up less space in narrow windows.
+  - On Mac, update checks skip releases without a Mac download.
