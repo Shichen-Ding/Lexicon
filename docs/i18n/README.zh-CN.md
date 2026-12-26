@@ -20,14 +20,14 @@
 | --- | --- | --- |
 | Windows x64 | [桌面版 ZIP](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | 完整解压后运行 `lexicon.exe`。 |
 | macOS 14+ · Apple silicon / Intel | [v0.2.3 通用版 DMG](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | 将 Lexicon 拖入“应用程序”文件夹。这个实验版采用临时签名，未经 Apple 公证，首次启动时可能被 Gatekeeper 拦截。 |
-| Arch Linux / Omarchy x86-64 | [v0.2.4 软件包](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | 在下载目录中运行 `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst`。 |
+| Arch Linux / Omarchy x86-64 | [v0.2.5 软件包](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.5/lexicon-0.2.5-1-x86_64.pkg.tar.zst) | 在下载目录中运行 `sudo pacman -U ./lexicon-0.2.5-1-x86_64.pkg.tar.zst`。 |
 | Android | [v0.1.10 实验版 APK](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | 在设备上下载并打开 APK 即可安装。 |
 
 > **Arch Linux** — 如果已安装另一款应用 [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon)，请勿用此安装包覆盖它。两者都使用 `/usr/bin/lexicon`。
 
 Windows 和 Arch Linux 会收到补丁更新。macOS 随次版本和主版本更新。如果旧版提示有更新却没有 DMG 文件，请使用上面的 Mac 下载链接。
 
-[桌面版 v0.2.4 更新说明](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · 在 **Settings → Updates** 中查看已安装的版本。
+[桌面版 v0.2.5 更新说明](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.5) · 在 **Settings → Updates** 中查看已安装的版本。
 
 ## 保存第一条例句
 

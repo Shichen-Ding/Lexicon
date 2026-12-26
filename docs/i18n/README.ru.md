@@ -20,14 +20,14 @@ Lexicat — **настольный словарь английского язы�
 | --- | --- | --- |
 | Windows x64 | [ZIP для компьютера](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Полностью распакуйте архив и запустите `lexicon.exe`. |
 | macOS 14+ · Apple silicon / Intel | [Универсальный DMG v0.2.3](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Перетащите Lexicon в папку «Программы». У экспериментальной сборки локальная подпись ad hoc, она не прошла нотариальную проверку Apple. Gatekeeper может заблокировать первый запуск. |
-| Arch Linux / Omarchy x86-64 | [Пакет v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | В каталоге загрузки выполните `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst`. |
+| Arch Linux / Omarchy x86-64 | [Пакет v0.2.5](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.5/lexicon-0.2.5-1-x86_64.pkg.tar.zst) | В каталоге загрузки выполните `sudo pacman -U ./lexicon-0.2.5-1-x86_64.pkg.tar.zst`. |
 | Android | [Экспериментальный APK из v0.1.10](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Скачайте APK на устройство и откройте его для установки. |
 
 > **Arch Linux** — Если у вас уже установлен пакет [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon) для другого приложения, не устанавливайте этот пакет поверх него. Оба используют `/usr/bin/lexicon`.
 
 Для Windows и Arch Linux выходят в том числе исправления в рамках текущей версии. Сборки для macOS выходят при смене минорной или мажорной версии. Если старая сборка предлагает обновление без DMG, воспользуйтесь ссылкой для Mac выше.
 
-[Примечания к выпуску v0.2.4 для компьютеров](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · Установленную версию можно узнать в **Settings → Updates**.
+[Примечания к выпуску v0.2.5 для компьютеров](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.5) · Установленную версию можно узнать в **Settings → Updates**.
 
 ## Сохраните первое предложение
 

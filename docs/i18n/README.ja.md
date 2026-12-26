@@ -20,14 +20,14 @@ Lexicat は、Windows、macOS、Arch Linux（Omarchy を含む）で使える **
 | --- | --- | --- |
 | Windows x64 | [デスクトップ版 ZIP](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | すべて展開して `lexicon.exe` を実行します。 |
 | macOS 14+ · Apple silicon / Intel | [v0.2.3 ユニバーサル DMG](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Lexicon を「アプリケーション」にドラッグします。試験版のためアドホック署名のみで、Apple の公証は受けていません。初回起動時に Gatekeeper が起動をブロックする場合があります。 |
-| Arch Linux / Omarchy x86-64 | [v0.2.4 パッケージ](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | ダウンロード先で `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` を実行します。 |
+| Arch Linux / Omarchy x86-64 | [v0.2.5 パッケージ](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.5/lexicon-0.2.5-1-x86_64.pkg.tar.zst) | ダウンロード先で `sudo pacman -U ./lexicon-0.2.5-1-x86_64.pkg.tar.zst` を実行します。 |
 | Android | [v0.1.10 試験版 APK](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | 端末で APK をダウンロードし、開いてインストールします。 |
 
 > **Arch Linux** — 別のアプリである [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon) がインストールされている場合は、このパッケージを上書きインストールしないでください。どちらも `/usr/bin/lexicon` を使用します。
 
 Windows と Arch Linux にはパッチ版も配布します。macOS はマイナー版とメジャー版が対象です。旧版で更新の案内が表示されても DMG がない場合は、上の Mac 用リンクをご利用ください。
 
-[デスクトップ版 v0.2.4 リリースノート](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · インストール済みのバージョンは **Settings → Updates** で確認できます。
+[デスクトップ版 v0.2.5 リリースノート](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.5) · インストール済みのバージョンは **Settings → Updates** で確認できます。
 
 ## 最初の例文を保存する
 

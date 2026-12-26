@@ -20,14 +20,14 @@ Las descargas actuales aún llevan el nombre **Lexicon**. Tu cuaderno, tus ajust
 | --- | --- | --- |
 | Windows x64 | [ZIP de escritorio](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Extrae todo el archivo y ejecuta `lexicon.exe`. |
 | macOS 14+ · Apple silicon / Intel | [DMG universal v0.2.3](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Arrastra Lexicon a Aplicaciones. Esta versión experimental tiene una firma ad hoc y carece de certificación notarial de Apple. Gatekeeper puede bloquear el primer inicio. |
-| Arch Linux / Omarchy x86-64 | [Paquete v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Ejecuta `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst` en la carpeta de descarga. |
+| Arch Linux / Omarchy x86-64 | [Paquete v0.2.5](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.5/lexicon-0.2.5-1-x86_64.pkg.tar.zst) | Ejecuta `sudo pacman -U ./lexicon-0.2.5-1-x86_64.pkg.tar.zst` en la carpeta de descarga. |
 | Android | [APK experimental de v0.1.10](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Descarga el APK en tu dispositivo y ábrelo para instalarlo. |
 
 > **Arch Linux** — Si ya tienes instalado [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon), que pertenece a otra aplicación, no instales este paquete encima. Ambos usan `/usr/bin/lexicon`.
 
 Windows y Arch Linux reciben actualizaciones de parche. macOS recibe las versiones menores y mayores. Si una versión antigua ofrece una actualización sin DMG, usa el enlace para Mac de la tabla.
 
-[Notas de la versión de escritorio v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · Consulta tu versión en **Settings → Updates**.
+[Notas de la versión de escritorio v0.2.5](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.5) · Consulta tu versión en **Settings → Updates**.
 
 ## Guarda tu primera frase
 

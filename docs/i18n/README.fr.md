@@ -20,14 +20,14 @@ Les fichiers disponibles portent encore le nom **Lexicon**. Votre carnet, vos r�
 | --- | --- | --- |
 | Windows x64 | [Archive ZIP pour ordinateur](https://github.com/Shichen-Ding/lexicat/releases/latest/download/Lexicon-Windows-x64.zip) | Extrayez toute l’archive et lancez `lexicon.exe`. |
 | macOS 14+ · Apple silicon / Intel | [DMG universel v0.2.3](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.3/Lexicon-macOS-universal.dmg) | Glissez Lexicon dans Applications. Cette version expérimentale dispose d’une signature ad hoc, sans notarisation par Apple. Gatekeeper peut bloquer le premier lancement. |
-| Arch Linux / Omarchy x86-64 | [Paquet v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.4/lexicon-0.2.4-1-x86_64.pkg.tar.zst) | Dans le dossier de téléchargement, exécutez `sudo pacman -U ./lexicon-0.2.4-1-x86_64.pkg.tar.zst`. |
+| Arch Linux / Omarchy x86-64 | [Paquet v0.2.5](https://github.com/Shichen-Ding/lexicat/releases/download/v0.2.5/lexicon-0.2.5-1-x86_64.pkg.tar.zst) | Dans le dossier de téléchargement, exécutez `sudo pacman -U ./lexicon-0.2.5-1-x86_64.pkg.tar.zst`. |
 | Android | [APK expérimental v0.1.10](https://github.com/Shichen-Ding/lexicat/releases/download/v0.1.10/Lexicon-Android-universal.apk) | Téléchargez l’APK sur votre appareil et ouvrez-le pour l’installer. |
 
 > **Arch Linux** — Si [AUR `lexicon`](https://aur.archlinux.org/packages/lexicon) est déjà installé, ne l’écrasez pas avec ce paquet. Les deux applications sont distinctes et utilisent `/usr/bin/lexicon`.
 
 Windows et Arch Linux reçoivent les correctifs. Les versions macOS suivent les mises à jour mineures et majeures. Si une ancienne version propose une mise à jour sans DMG, utilisez le lien Mac ci-dessus.
 
-[Notes de version pour ordinateur v0.2.4](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.4) · Consultez la version installée dans **Settings → Updates**.
+[Notes de version pour ordinateur v0.2.5](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.5) · Consultez la version installée dans **Settings → Updates**.
 
 ## Enregistrer votre première phrase
 
