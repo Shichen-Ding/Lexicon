@@ -1,8 +1,8 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
 
-# <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat（詞咪）
+# <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> 詞咪（Lexicat）
 
-Lexicat（詞咪）是一款**開放原始碼的桌面英語辭典和詞彙學習工具**，支援 Windows、macOS 和 Arch Linux（包括 Omarchy）。閱讀時遇到好句子，可以把它存到單字對應的義項下，再用自己收集的例句練習。
+詞咪（Lexicat）是一款**開放原始碼的桌面英語辭典和詞彙學習工具**，支援 Windows、macOS 和 Arch Linux（包括 Omarchy）。閱讀時遇到好句子，可以把它存到單字對應的義項下，再用自己收集的例句練習。
 
 飛機從跑道上起飛（A plane **takes off** from a runway.），一個人的事業也可能在遇到良機後騰飛（A career **takes off** after a big break.）。詞咪會把這兩個句子分別存到 *take off* 的不同義項下。這樣，玩 Meaning Match 時，提示就能對應你正在學的詞義。
 
