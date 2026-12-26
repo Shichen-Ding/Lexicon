@@ -2488,6 +2488,18 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QTRY_VERIFY(menu->property("opened").toBool());
         QCOMPARE(picker->property("currentText").toString(), "Title 00");
         QVERIFY(popup->property("opened").toBool());
+        QObject *previousBackground = nullptr;
+        for (const auto &name : {"editSourceAction", "archiveSourceAction", "deleteSourceAction"}) {
+            auto *action = find(name);
+            QVERIFY(action);
+            auto *background = action->property("background").value<QObject *>();
+            QVERIFY(background);
+            QTest::mouseMove(window, action->mapToScene(action->boundingRect().center()).toPoint());
+            QTRY_COMPARE(background->property("color"), picker->property("optionHoverColor"));
+            if (previousBackground)
+                QTRY_COMPARE(previousBackground->property("color").value<QColor>().alpha(), 0);
+            previousBackground = background;
+        }
         QVERIFY(QMetaObject::invokeMethod(menu, "close"));
         QTRY_VERIFY(!menu->property("visible").toBool());
         QTRY_VERIFY(find("sourceActions-Title 00"));

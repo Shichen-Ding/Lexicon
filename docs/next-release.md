@@ -4,5 +4,5 @@
 - **Bugs Squashed**
   - Changing a source keeps your place in the word list.
   - Source edits no longer move words to the top of Recently.
-  - The rename button no longer covers the checkmark.
+  - Source actions highlight on hover and stay clear of the checkmark.
   - On Mac, update checks skip releases without a Mac download.

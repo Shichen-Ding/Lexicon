@@ -199,6 +199,23 @@ Dropdown {
         }
     }
 
+    component SourceAction: MenuItem {
+        id: action
+        font: control.font
+        height: control.optionHeight
+        hoverEnabled: true
+        ClickCursor {}
+        background: Rectangle {
+            radius: Math.min(5, theme.radius)
+            color: action.hovered || action.highlighted || action.down
+                ? control.optionHoverColor : "transparent"
+            Behavior on color {
+                enabled: control.motionEnabled
+                ColorAnimation { duration: 120; easing.type: Easing.OutCubic }
+            }
+        }
+    }
+
     // Parent to the popup surface, outside the clipped ListView.
     Menu {
         id: actions
@@ -216,23 +233,19 @@ Dropdown {
             color: control.Material.dialogColor
             border.color: control.dividerColor
         }
-        MenuItem {
+        SourceAction {
             objectName: "editSourceAction"
             text: qsTr("Edit")
             icon.source: "qrc:/icons/edit.svg"
-            font: control.font
-            height: control.optionHeight
             onTriggered: {
                 control.popup.close()
                 control.renameRequested(control.menuSource)
             }
         }
-        MenuItem {
+        SourceAction {
             objectName: "archiveSourceAction"
             text: control.archivedMenu ? qsTr("Restore") : qsTr("Archive")
             icon.source: control.archivedMenu ? "qrc:/icons/undo.svg" : "qrc:/icons/archive.svg"
-            font: control.font
-            height: control.optionHeight
             onTriggered: {
                 if (!backend.setSentenceSourceArchived(control.menuSource, !control.archivedMenu))
                     control.archiveFailed()
@@ -242,14 +255,12 @@ Dropdown {
             padding: 3
             contentItem: Rectangle { implicitHeight: 1; color: control.dividerColor }
         }
-        MenuItem {
+        SourceAction {
             objectName: "deleteSourceAction"
             text: qsTr("Delete")
             icon.source: "qrc:/icons/trash.svg"
             Material.foreground: control.deleteColor
             icon.color: control.deleteColor
-            font: control.font
-            height: control.optionHeight
             onTriggered: {
                 control.popup.close()
                 confirm.open()
