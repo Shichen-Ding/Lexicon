@@ -653,6 +653,8 @@ Column {
                         id: choices
                         // Use the existing label as the popup trigger without adding a second row.
                         parent: notes.sourceAnchor ?? picker
+                        // The label's foreground changes on hover. Keep the menu on the editor palette.
+                        Material.foreground: notes.neutralInk
                         opacity: notes.sourceOnly ? 0 : 1
                         deleteColor: notes.deleteColor
                         objectName: "sentenceSourcePicker"

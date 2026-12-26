@@ -2221,6 +2221,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         };
         QTRY_VERIFY(qAbs(center(picker).y() - center(save).y()) < 1);
         QVERIFY(draft->height() >= 120);
+        const auto menuInk = picker->property("ink");
         QCOMPARE(picker->property("currentText").toString(), "-");
         picker->setProperty("currentIndex", 1);
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
@@ -2274,6 +2275,10 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(attribution->isVisible());
         QCOMPARE(center(attribution), labelPosition);
         QCOMPARE(center(picker), labelPosition);
+        QCOMPARE(picker->property("ink"), menuInk);
+        QTest::mouseMove(attribution->window(), labelPosition.toPoint());
+        QTRY_VERIFY(attribution->property("hovered").toBool());
+        QCOMPARE(picker->property("ink"), menuInk);
         QCOMPARE(root->findChild<QQuickItem *>("notes")->height(), initialHeight);
         auto *cancel = visualItem("cancelSentenceButton");
         QVERIFY(cancel && !cancel->isVisible());

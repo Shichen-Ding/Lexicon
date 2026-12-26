@@ -4,5 +4,5 @@
 - **Bugs Squashed**
   - Opening a source menu keeps the sentence and its controls in place.
   - Source edits no longer move words to the top of Recently.
-  - Source actions highlight on hover and stay clear of the checkmark.
+  - Hovering a source label no longer recolours the whole menu.
   - On Mac, update checks skip releases without a Mac download.
