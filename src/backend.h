@@ -18,6 +18,7 @@
 #include <QVariantList>
 #include <functional>
 
+namespace NotebookStore { struct PreparedEdit; }
 class QNetworkReply;
 struct DictionarySource;
 
@@ -277,6 +278,7 @@ public:
     Q_INVOKABLE QString savedSentenceSource(const QString &sentence) const;
     Q_INVOKABLE bool renameSentenceSource(const QString &source, const QString &replacement);
     Q_INVOKABLE bool saveSentenceSource(const QString &source);
+    Q_INVOKABLE void prepareSentenceSave(QObject *editor);
     Q_INVOKABLE bool saveSentence(const QString &word, const QString &partOfSpeech,
                                   const QString &definition, const QString &sentence,
                                   const QString &source = {}, const QVariant &attribution = {});
@@ -505,6 +507,8 @@ private:
     QSet<QString> m_recordedSources;
     QSet<QString> m_recordedArchives;
     QList<NotebookRow> m_savedRecords;
+    std::shared_ptr<NotebookStore::PreparedEdit> m_preparedEdit;
+    quint64 m_editorGeneration = 0;
     QVariantList m_editRecords;
     QTimer m_editExpiry;
     QByteArray m_savedFrame;
@@ -518,6 +522,8 @@ private:
     mutable QList<int> m_sentenceCounts;
     void ensureSentenceIndex() const;
     void buildLinkTargets() const;
+    QSet<QString> m_pendingWordBadges;
+    void flushWordBadges();
     QSettings m_writingSettings;
     QSettings m_dictionarySettings;
     QSettings m_appearanceSettings;

@@ -25,7 +25,11 @@ Lexicat is a Qt 6 application. C++17 owns persistent state, dictionary requests 
 
 ### Why the save path matters
 
-The button calls C++ synchronously. Loading, validation, compression, disk replacement and synchronous QML notifications all contribute to the delay before the next frame. Network sync is scheduled separately.
+The button calls C++ synchronously. Compression and atomic replacement finish before the editor closes. Network sync is scheduled separately.
+
+- On larger Wordbooks, opening a new sentence editor starts a worker that validates a snapshot and packs its records individually. The worker takes no file lock. Closing the editor releases its preparation. A fast click, a different disk frame or unfinished preparation uses the ordinary save path.
+- The writer checks the frame under the lock. Only maps that still share the original storage can reuse packed bytes. Repack every changed row, including other words that share the sentence. Both paths produce the same checksummed MessagePack and Zstandard file.
+- During Dictionary additions, the hidden Wordbook list can refresh after the first frame. Opening it sooner flushes pending changes immediately. NEW badges are visible in memory right away. Their settings writes are batched for 100 ms and flushed on normal shutdown.
 
 - The decoded edit cache expires after three seconds. Reuse requires a matching disk frame under the lock and a valid cached representation. Keep sentence arrays compatible with the list type produced by decoding.
 - Inserting or promoting a word at the front shifts other rows. Check equality against the previous position as well as the current one. Never reuse a row from an unrelated disk snapshot.

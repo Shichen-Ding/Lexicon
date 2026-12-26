@@ -567,6 +567,8 @@ Column {
                 }
 
                 Component.onCompleted: {
+                    if (!editor.original)
+                        backend.prepareSentenceSave(editor)
                     text = editor.original || notes.additionDraft
                     cursorPosition = length
                     if (notes.addBesideDefinition && notes.originalSentence === "") {

@@ -177,6 +177,19 @@ bool NotebookStore::active(const QString &state)
     return contents(state + "/notebook.json") == descriptor;
 }
 
+static QByteArray compressRecords(const msgpack_sbuffer &buffer)
+{
+    std::unique_ptr<ZSTD_CCtx, decltype(&ZSTD_freeCCtx)> context(ZSTD_createCCtx(), ZSTD_freeCCtx);
+    if (!context || ZSTD_isError(ZSTD_CCtx_setParameter(context.get(), ZSTD_c_checksumFlag, 1)))
+        return {};
+    QByteArray frame(ZSTD_compressBound(buffer.size), Qt::Uninitialized);
+    const auto size = ZSTD_compress2(context.get(), frame.data(), frame.size(), buffer.data, buffer.size);
+    if (ZSTD_isError(size))
+        return {};
+    frame.resize(size);
+    return frame;
+}
+
 QByteArray NotebookStore::encode(const QJsonDocument &records)
 {
     if (!records.isArray())
@@ -188,15 +201,70 @@ QByteArray NotebookStore::encode(const QJsonDocument &records)
     msgpack_packer_init(&writer, &buffer, msgpack_sbuffer_write);
     if (!pack(writer, records.array()) || buffer.size > maxBytes)
         return {};
-    std::unique_ptr<ZSTD_CCtx, decltype(&ZSTD_freeCCtx)> context(ZSTD_createCCtx(), ZSTD_freeCCtx);
-    if (!context || ZSTD_isError(ZSTD_CCtx_setParameter(context.get(), ZSTD_c_checksumFlag, 1)))
-        return {};
-    QByteArray frame(ZSTD_compressBound(buffer.size), Qt::Uninitialized);
-    const auto size = ZSTD_compress2(context.get(), frame.data(), frame.size(), buffer.data, buffer.size);
-    if (ZSTD_isError(size))
-        return {};
-    frame.resize(size);
-    return frame;
+    return compressRecords(buffer);
+}
+
+static bool commitFrame(const QString &state, QByteArray frame, QByteArray *written)
+{
+    if (!replace(NotebookStore::path(state), frame))
+        return false;
+    if (written) {
+        frame.squeeze();
+        *written = frame;
+    }
+    return true;
+}
+
+bool NotebookStore::PreparedEdit::prepare(QVariantList records)
+{
+    m_records.clear();
+    m_packed.clear();
+    m_packed.reserve(records.size());
+    msgpack_sbuffer buffer;
+    msgpack_sbuffer_init(&buffer);
+    const auto cleanup = qScopeGuard([&] { msgpack_sbuffer_destroy(&buffer); });
+    msgpack_packer writer;
+    msgpack_packer_init(&writer, &buffer, msgpack_sbuffer_write);
+    for (const auto &record : records) {
+        msgpack_sbuffer_clear(&buffer);
+        if (!pack(writer, QJsonValue::fromVariant(record)))
+            return false;
+        m_packed.append(QByteArray(buffer.data, buffer.size));
+    }
+    m_records = std::move(records);
+    return true;
+}
+
+bool NotebookStore::PreparedEdit::save(const QString &state, const QVariantList &updated,
+                                       QByteArray *written) const
+{
+    if (!active(state) || m_records.isEmpty())
+        return false;
+    msgpack_sbuffer buffer;
+    msgpack_sbuffer_init(&buffer);
+    const auto cleanup = qScopeGuard([&] { msgpack_sbuffer_destroy(&buffer); });
+    msgpack_packer writer;
+    msgpack_packer_init(&writer, &buffer, msgpack_sbuffer_write);
+    if (msgpack_pack_array(&writer, updated.size()))
+        return false;
+    for (qsizetype i = 0; i < updated.size(); ++i) {
+        const auto row = updated.at(i).toMap();
+        const auto unchanged = [&](qsizetype j) {
+            return j >= 0 && j < m_records.size() && row.isSharedWith(m_records.at(j).toMap());
+        };
+        // Moving a word to the front shifts the preceding rows by one.
+        const auto j = unchanged(i) ? i : unchanged(i - 1) ? i - 1 : -1;
+        if (j >= 0) {
+            const auto &bytes = m_packed.at(j);
+            if (msgpack_sbuffer_write(&buffer, bytes.constData(), bytes.size()))
+                return false;
+        } else if (!pack(writer, QJsonValue::fromVariant(updated.at(i)))) {
+            return false;
+        }
+        if (buffer.size > maxBytes)
+            return false;
+    }
+    return commitFrame(state, compressRecords(buffer), written);
 }
 
 QJsonDocument NotebookStore::decode(const QByteArray &frame)
@@ -235,13 +303,7 @@ bool NotebookStore::save(const QString &state, const QJsonDocument &records, QBy
     if (!active(state))
         return false;
     auto frame = encode(records);
-    if (!replace(path(state), frame))
-        return false;
-    if (written) {
-        frame.squeeze();
-        *written = frame;
-    }
-    return true;
+    return commitFrame(state, std::move(frame), written);
 }
 
 bool NotebookStore::prepare(const QString &state, bool (*valid)(const QVariantList &))

@@ -341,13 +341,37 @@ Column {
         }
     }
 
+    // Let the Dictionary paint a committed sentence before updating an offscreen list.
+    property bool deferListRefresh: false
+    property var pendingRows: null
+    function flushRows() {
+        if (pendingRows === null)
+            return
+        const indices = pendingRows
+        pendingRows = null
+        refreshEntries(indices, true)
+    }
+    onDeferListRefreshChanged: if (!deferListRefresh) flushRows()
+    Connections {
+        target: notebook.pendingRows !== null ? notebook.Window.window : null
+        function onFrameSwapped() { Qt.callLater(notebook.flushRows) }
+    }
+
     Component.onCompleted: refreshEntries([], true)
     onVisibleChanged: if (!visible) finishNavigation()
 
     Connections {
         target: backend
         function onNotebookRowsChanged(indices, sentencesChanged) {
-            notebook.refreshEntries(indices, sentencesChanged)
+            if (notebook.deferListRefresh && sentencesChanged
+                && notebook.sentenceEditors.activeAddition?.originalSentence === "") {
+                notebook.pendingRows = notebook.pendingRows === null ? indices : []
+            } else if (notebook.pendingRows !== null) {
+                notebook.pendingRows = []
+                notebook.flushRows()
+            } else {
+                notebook.refreshEntries(indices, sentencesChanged)
+            }
         }
         function onWordFormsScanFinished(failures) {
             notebook.linkRevision++

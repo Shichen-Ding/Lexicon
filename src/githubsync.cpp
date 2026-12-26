@@ -92,6 +92,7 @@ QString gitHubExecutable([[maybe_unused]] const QProcessEnvironment &env)
 
 Backend::~Backend()
 {
+    flushWordBadges();
     if (m_releaseCheck && m_releaseCheck->state() != QProcess::NotRunning) {
         m_releaseCheck->disconnect(this);
         m_releaseCheck->kill();

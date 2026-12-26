@@ -1015,6 +1015,61 @@ private slots:
         QCOMPARE(pages(), defaults);
     }
 
+    void preparedSentenceSaveRechecksDiskAndPreservesCopies()
+    {
+        QTemporaryDir dir;
+        QJsonArray data;
+        for (int i = 0; i < 150; ++i) {
+            const auto word = QString("term%1").arg(i);
+            const QJsonObject sense{{"partOfSpeech", "noun"}, {"definition", "Meaning"},
+                                    {"sentences", QJsonArray{word + "."}}};
+            data.append(QJsonObject{{"word", word}, {"senses", QJsonArray{sense}},
+                                    {"extra", QJsonArray{"字", false, i, 3.25}}});
+        }
+        write(dir.filePath("notebook.json"), QJsonDocument(data).toJson());
+        Backend backend(dir.path());
+        QObject editor;
+        const auto preparing = [&] { return backend.findChild<QThread *>("prepareSentenceSave"); };
+        backend.prepareSentenceSave(&editor);
+        QVERIFY(preparing());
+        QTRY_VERIFY(!preparing());
+        QLockFile lock(NotebookStore::lockPath(dir.path()));
+        QVERIFY(lock.tryLock());
+        QVERIFY(!backend.saveSentence("term99", "noun", "Meaning", "term17.", {}, "Book"));
+        lock.unlock();
+        QVERIFY(backend.saveSentence("term99", "noun", "Meaning", "term17.", {}, "Book"));
+        QCOMPARE(backend.sentenceOwners("term17."), QStringList({"term99", "term17"}));
+        const auto after = NotebookStore::read(dir.path()).array();
+        QCOMPARE(after.at(0).toObject()["word"].toString(), "term99");
+        for (int i = 1; i < after.size(); ++i) {
+            if (i == 18) {
+                const auto sense = after.at(i).toObject()["senses"].toArray().first().toObject();
+                QCOMPARE(sense["sentenceSources"].toObject()["term17."].toString(), "Book");
+            } else {
+                QCOMPARE(after.at(i), data.at(i <= 99 ? i - 1 : i));
+            }
+        }
+        backend.prepareSentenceSave(&editor);
+        QTRY_VERIFY(!preparing());
+        Backend second(dir.path());
+        QVERIFY(second.saveSentence("other", "noun", "Another", "Other."));
+        QVERIFY(backend.saveSentence("first", "noun", "First", "First."));
+        QCOMPARE(backend.notebookSize(), 152);
+        backend.markNotebookWordOpened("first");
+        QTest::qWait(150);
+        QVERIFY(!backend.isNewNotebookWord("first"));
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.notebook(), backend.notebook());
+        QVERIFY(!reopened.isNewNotebookWord("first"));
+
+        {
+            QObject cancelled;
+            backend.prepareSentenceSave(&cancelled);
+        }
+        QTRY_VERIFY(!preparing());
+        QCOMPARE(NotebookStore::read(dir.path()).array().size(), 152);
+    }
+
     void promotedWordKeepsSentenceIndexAndOtherRows()
     {
         QTemporaryDir dir;
@@ -1571,6 +1626,14 @@ private slots:
             QCOMPARE(editor->opacity(), 1.);
             QVERIFY(draftTop() + draft->height() <= result->property("viewportHeight").toReal());
             QVERIFY(draftTop() + editor->height() > result->property("viewportHeight").toReal());
+            draft->setProperty("text", "A sentence under this definition.");
+            auto *save = find("saveSentenceButton");
+            QVERIFY(save && QMetaObject::invokeMethod(save, "click"));
+            QCOMPARE(backend.notebookSize(), 1);
+            root->setProperty("currentPage", "wordbook");
+            auto *list = root->findChild<QQuickItem *>("wordbookList");
+            QVERIFY(list);
+            QTRY_COMPARE(list->property("count").toInt(), 1);
             return;
         }
         if (animate) {

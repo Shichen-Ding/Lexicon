@@ -23,6 +23,7 @@
 #include <QNetworkRequest>
 #include <QSaveFile>
 #include <QSet>
+#include <QThread>
 #include <QStandardPaths>
 #include <QRegularExpression>
 #include <QRandomGenerator>
@@ -3299,14 +3300,24 @@ bool Backend::copySentence(const QString &sentence) const
 
 bool Backend::isNewNotebookWord(const QString &word) const
 {
-    return m_writingSettings.contains(practiceKey(word.simplified()) + "newWord");
+    const auto key = practiceKey(word.simplified()) + "newWord";
+    return m_pendingWordBadges.contains(key) || m_writingSettings.contains(key);
+}
+
+void Backend::flushWordBadges()
+{
+    for (const auto &key : std::as_const(m_pendingWordBadges))
+        m_writingSettings.setValue(key, true);
+    m_pendingWordBadges.clear();
 }
 
 void Backend::markNotebookWordOpened(const QString &word)
 {
     if (!isNewNotebookWord(word))
         return;
-    m_writingSettings.remove(practiceKey(word.simplified()) + "newWord");
+    const auto key = practiceKey(word.simplified()) + "newWord";
+    m_pendingWordBadges.remove(key);
+    m_writingSettings.remove(key);
     emit newNotebookWordsChanged();
 }
 
@@ -3474,6 +3485,7 @@ QString Backend::refreshTimelineRevision()
         if (!loadRecords(NotebookStore::decode(frame), records) || !validNotebook(records))
             return {};
         m_savedFrame = frame;
+        m_preparedEdit.reset();
         m_editRecords.clear();
         setSavedRecords(records);
     }
@@ -3614,6 +3626,39 @@ QStringList Backend::sentenceSources() const
     return sorted;
 }
 
+void Backend::prepareSentenceSave(QObject *editor)
+{
+    if (!editor || m_savedFrame.isEmpty() || m_savedRecords.size() < 100)
+        return;
+    const auto generation = ++m_editorGeneration;
+    m_preparedEdit.reset();
+    connect(editor, &QObject::destroyed, this, [this, generation] {
+        if (generation == m_editorGeneration) {
+            ++m_editorGeneration;
+            m_preparedEdit.reset();
+        }
+    });
+
+    // Take a read-only snapshot. Never hold a writer lock while typing.
+    const auto frame = m_savedFrame;
+    const auto edit = std::make_shared<NotebookStore::PreparedEdit>();
+    auto *worker = QThread::create([frame, edit, rows = m_editRecords]() mutable {
+        if (rows.isEmpty() || !Backend::validNotebook(rows)) {
+            if (!loadRecords(NotebookStore::decode(frame), rows) || !Backend::validNotebook(rows))
+                return;
+        }
+        edit->prepare(std::move(rows));
+    });
+    worker->setObjectName("prepareSentenceSave");
+    worker->setParent(this);
+    connect(worker, &QThread::finished, this, [this, worker, edit, generation, frame] {
+        worker->deleteLater();
+        if (generation == m_editorGeneration && frame == m_savedFrame && !edit->records().isEmpty())
+            m_preparedEdit = edit;
+    });
+    worker->start();
+}
+
 bool Backend::saveSentence(const QString &word, const QString &partOfSpeech,
                            const QString &definition, const QString &sentence,
                            const QString &source, const QVariant &attribution)
@@ -3623,7 +3668,11 @@ bool Backend::saveSentence(const QString &word, const QString &partOfSpeech,
     if (!writeSentence(word, partOfSpeech, definition, sentence, source, {}, attribution))
         return false;
     if (m_notebook.size() > previousSize) {
-        m_writingSettings.setValue(practiceKey(word.simplified()) + "newWord", true);
+        // The sentence is already durable. Keep the badge visible immediately
+        // without forcing a second file commit before the first rendered frame.
+        if (m_pendingWordBadges.isEmpty())
+            QTimer::singleShot(100, this, &Backend::flushWordBadges);
+        m_pendingWordBadges.insert(practiceKey(word.simplified()) + "newWord");
         emit newNotebookWordsChanged();
     }
     return true;
@@ -3953,6 +4002,7 @@ QString Backend::restoreNotebook(const QUrl &source, const QString &expectedRevi
     lock.unlock();
     sync.unlock();
     m_savedFrame.clear();
+    m_preparedEdit.reset();
     m_editRecords = {};
     setSavedRecords(records);
     setBackupWarning({});
@@ -4305,7 +4355,6 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
 {
     if (!QDir().mkpath(m_stateDirectory))
         return false;
-    const QString path = m_stateDirectory + "/notebook.json";
     QLockFile lock(NotebookStore::lockPath(m_stateDirectory));
     if (!lock.tryLock())
         return false;
@@ -4317,7 +4366,10 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     if (frame.isEmpty())
         return false;
     const bool sameSnapshot = frame == m_savedFrame;
-    if (sameSnapshot && !m_editRecords.isEmpty() && validNotebook(m_editRecords)) {
+    const auto prepared = sameSnapshot && backup == Backup::Scheduled ? m_preparedEdit : nullptr;
+    if (prepared) {
+        updated = prepared->records();
+    } else if (sameSnapshot && !m_editRecords.isEmpty() && validNotebook(m_editRecords)) {
         updated = m_editRecords;
     } else if (!loadRecords(NotebookStore::decode(frame), updated) || !validNotebook(updated)) {
         return false;
@@ -4333,7 +4385,9 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
             setBackupWarning(tr("Could not create a safety backup. The Wordbook was not changed."));
             return false;
         }
-        if (!NotebookStore::save(m_stateDirectory, QJsonDocument::fromVariant(updated), &frame))
+        const bool saved = prepared ? prepared->save(m_stateDirectory, updated, &frame)
+                                    : NotebookStore::save(m_stateDirectory, QJsonDocument::fromVariant(updated), &frame);
+        if (!saved)
             return false;
         m_backupTimer.start();
         if (!m_backupDeadline.isActive())
@@ -4344,6 +4398,7 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     // Publish the cache before notifying observers. Reuse only rows from
     // the previous in-memory snapshot, never an unrelated writer's frame.
     m_savedFrame = frame;
+    m_preparedEdit.reset();
     m_editRecords = updated;
     m_editExpiry.start();
     setSavedRecords(updated, sameSnapshot ? previous : QVariantList{});

@@ -1284,6 +1284,8 @@ ApplicationWindow {
 
                     NotebookView {
                         id: notebook
+                        deferListRefresh: win.currentPage === "dictionary" && !linkedWordDrawer.visible
+                                          && !settingsOpen && win.visible
                         onPreviewRequested: pageId => win.startPreview(pageId)
                         onEssayRequested: {
                             win.currentPage = "practice"
