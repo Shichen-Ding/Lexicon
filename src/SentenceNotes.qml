@@ -537,7 +537,7 @@ Column {
                 Accessible.name: editor.original.length ? qsTr("Edit sentence") : placeholderText
                 wrapMode: TextEdit.Wrap
                 font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
-                topPadding: 18
+                topPadding: compact ? 12 : 18
                 bottomPadding: 14
                 height: Math.max(editor.original.length ? 72 : compact ? 84 : 132,
                                  contentHeight + topPadding + bottomPadding)

@@ -1,0 +1,1 @@
+- **Bugs Squashed** In narrow windows, sentence text sits closer to the top of the editor.
