@@ -1,10 +1,6 @@
 # <img src="pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
-**Lexicon is now Lexicat.** The new name makes the project easier to find on GitHub. Published downloads still carry the Lexicon name. Your Wordbook, settings and private sync repository stay in place.
-
-> **Upgrading from v0.1.x?** Version 0.2.0 introduced a new local storage format. Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Versions before 0.2.0 cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
-
-Lexicat is an open-source English dictionary, Wordbook and practice app for Windows, macOS and Arch Linux. Save a sentence alongside the meaning you encountered, then practise with your own examples.
+Lexicat is an **open-source desktop English dictionary and vocabulary builder** for Windows, macOS and Arch Linux (including Omarchy). Save sentences from your reading under the exact meaning of a word, then practise with your own examples.
 
 A plane **takes off** from a runway. A career **takes off** after a big break. Lexicat keeps these sentences under separate meanings of *take off*, so each hint in Meaning Match fits the definition you’re learning.
 
@@ -13,6 +9,10 @@ A plane **takes off** from a runway. A career **takes off** after a big break. L
 ![Wordbook showing “take off” with three examples under the first meaning and two under the second](screenshot.png)
 
 ## Get Lexicat
+
+Existing downloads still use the **Lexicon** name. Your Wordbook, settings and private sync repository stay in place.
+
+> **Upgrading from v0.1.x?** Version 0.2.0 introduced a new local storage format. Close older windows, keep a private copy of your profile and pin your cloud history before upgrading. Versions before 0.2.0 cannot open an upgraded profile. Read the [release notes and rollback guide](docs/storage-v2.md) first.
 
 | Platform | Download | Install |
 | --- | --- | --- |
