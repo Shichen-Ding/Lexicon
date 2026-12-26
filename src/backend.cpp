@@ -3320,8 +3320,10 @@ QString matchingSource(const Rows &entries, const QString &sentence)
 }
 
 // Update metadata in place so other headwords retain their order and activity history.
-void shareSentenceSource(QVariantList &entries, const QString &sentence, const QString &name)
+bool shareSentenceSource(QVariantList &entries, const QSet<QString> &texts, const QString &name,
+                         const QString *expected = nullptr)
 {
+    QSet<QString> found;
     for (qsizetype i = 0; i < entries.size(); ++i) {
         auto entry = entries.at(i).toMap();
         auto senses = entry.value("senses").toList();
@@ -3329,13 +3331,24 @@ void shareSentenceSource(QVariantList &entries, const QString &sentence, const Q
         for (qsizetype j = 0; j < senses.size(); ++j) {
             auto sense = senses.at(j).toMap();
             auto sources = sense.value("sentenceSources").toMap();
-            if (sources.value(sentence).toString() == name
-                || !sense.value("sentences").toStringList().contains(sentence))
+            bool edited = false;
+            for (const auto &sentence : sense.value("sentences").toStringList()) {
+                if (!texts.contains(sentence))
+                    continue;
+                const auto prior = sources.value(sentence).toString();
+                if (expected && prior != *expected)
+                    return false;
+                found.insert(sentence);
+                if (prior == name)
+                    continue;
+                if (name.isEmpty())
+                    sources.remove(sentence);
+                else
+                    sources.insert(sentence, name);
+                edited = true;
+            }
+            if (!edited)
                 continue;
-            if (name.isEmpty())
-                sources.remove(sentence);
-            else
-                sources.insert(sentence, name);
             if (sources.isEmpty())
                 sense.remove("sentenceSources");
             else
@@ -3348,6 +3361,7 @@ void shareSentenceSource(QVariantList &entries, const QString &sentence, const Q
             entries[i] = entry;
         }
     }
+    return found.size() == texts.size();
 }
 
 // Source names are the existing identifiers. Keep flags beside their
@@ -3442,6 +3456,52 @@ bool Backend::setSentenceSourceArchived(const QString &source, bool archived)
 bool Backend::deleteSentenceSource(const QString &source)
 {
     return changeSentenceSource(source, {});
+}
+
+QString Backend::refreshTimelineRevision()
+{
+    // A second window may have written the Wordbook since this window opened.
+    const auto frame = NotebookStore::readFrame(m_stateDirectory);
+    if (frame.isEmpty())
+        return {};
+    if (frame != m_savedFrame) {
+        QVariantList records;
+        if (!loadRecords(NotebookStore::decode(frame), records) || !validNotebook(records))
+            return {};
+        m_savedFrame = frame;
+        m_editRecords.clear();
+        setSavedRecords(records);
+    }
+    return QString::fromLatin1(QCryptographicHash::hash(frame, QCryptographicHash::Sha256).toHex());
+}
+
+bool Backend::assignTimelineSource(const QStringList &sentences, const QString &from,
+                                   const QString &to, const QString &revision)
+{
+    const QSet<QString> texts(sentences.begin(), sentences.end());
+    if (texts.isEmpty() || texts.contains(QString()) || to.isEmpty() || to == from || revision.isEmpty())
+        return false;
+
+    return updateNotebook([&](QVariantList &entries) {
+        // Recheck the preview under the writer lock, including labels on copies outside the filter.
+        m_writingSettings.sync();
+        const auto archived = archivedSentenceSources();
+        if (notebookRevision() != revision || !sentenceSources().contains(to) || archived.contains(to))
+            return false;
+        if (!shareSentenceSource(entries, texts, to, &from))
+            return false;
+        if (archived.contains(from)) {
+            const QSet<QString> flags(archived.begin(), archived.end());
+            for (auto &value : entries) {
+                auto entry = value.toMap();
+                if (!entry.value("archivedSources").toStringList().contains(from))
+                    continue;
+                storeArchives(entry, flags);
+                value = entry;
+            }
+        }
+        return true;
+    }, Backup::BeforeChange);
 }
 
 bool Backend::renameSentenceSource(const QString &source, const QString &replacement)
@@ -3633,7 +3693,7 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
                 && archived.contains(matchingSource(updated, example)))
                 return true;
             if (!archived.contains(name))
-                shareSentenceSource(updated, example, name);
+                shareSentenceSource(updated, {example}, name);
             return true;
         };
         const bool newText = !example.isEmpty() && !sentences.contains(example);

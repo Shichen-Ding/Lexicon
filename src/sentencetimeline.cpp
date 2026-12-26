@@ -35,7 +35,8 @@ void buildTimeline(Timeline &result, const QVariantList &entries, const QString 
                     {"word", word}, {"sentence", text}, {"source", sources.value(text).toString()},
                     {"part", sense.value("partOfSpeech")},
                     {"definition", sense.value("originalDefinition", sense.value("definition"))},
-                    {"created", created.toLocalTime()}, {"time", stamp.isValid() ? stamp : updated},
+                    {"created", created.toLocalTime()}, {"updated", updated.toLocalTime()},
+                    {"time", stamp.isValid() ? stamp : updated},
                     {"kind", stamp.isValid() ? "sentence" : "word"}});
             }
         }

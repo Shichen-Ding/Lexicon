@@ -266,6 +266,9 @@ public:
     Q_INVOKABLE bool isNewNotebookWord(const QString &word) const;
     Q_INVOKABLE void markNotebookWordOpened(const QString &word);
     Q_INVOKABLE void loadSentenceTimeline();
+    Q_INVOKABLE QString refreshTimelineRevision();
+    Q_INVOKABLE bool assignTimelineSource(const QStringList &sentences, const QString &from,
+                                          const QString &to, const QString &revision);
     Q_INVOKABLE QStringList sentenceSources() const;
     Q_INVOKABLE QStringList archivedSentenceSources() const;
     Q_INVOKABLE bool setSentenceSourceArchived(const QString &source, bool archived);

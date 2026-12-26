@@ -2578,6 +2578,119 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QTRY_COMPARE(backend.savedSentenceSource(sentence), "New book");
     }
 
+    void timelineBulkLabelsPreserveHistory()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentence("one", "noun", "First", "Shared."));
+        QVERIFY(backend.saveSentence("two", "noun", "Second", "Shared."));
+        QVERIFY(backend.saveSentence("two", "noun", "Second", "Separate."));
+        QVERIFY(backend.saveSentence("three", "noun", "Third", "Protected.", {}, "Book"));
+        QVERIFY(backend.saveSentenceSource("Game"));
+        QVERIFY(backend.saveSentenceSource("Old"));
+        QVERIFY(backend.setSentenceSourceArchived("Old", true));
+        const auto before = backend.notebook();
+        const auto revision = backend.refreshTimelineRevision();
+        QVERIFY(!backend.assignTimelineSource({"Shared."}, {}, "Old", revision));
+        QVERIFY(!backend.assignTimelineSource({"Shared.", "Protected."}, {}, "Game", revision));
+        QVERIFY(!backend.assignTimelineSource({"Shared.", "Gone."}, {}, "Game", revision));
+        QCOMPARE(backend.notebook(), before);
+        QVERIFY(backend.assignTimelineSource({"Shared.", "Separate."}, {}, "Game", revision));
+        QVERIFY(!NotebookBackup::files(dir.path()).filter("before-").isEmpty());
+        Backend reopened(dir.path());
+        const auto after = reopened.notebook();
+        QCOMPARE(after.size(), before.size());
+        int copies = 0;
+        for (int i = 0; i < before.size(); ++i) {
+            auto record = after[i].toMap();
+            auto senses = record["senses"].toList();
+            for (auto &value : senses) {
+                auto sense = value.toMap();
+                if (!sense["sentences"].toStringList().contains("Shared."))
+                    continue;
+                QCOMPARE(sense.take("sentenceSources").toMap().value("Shared.").toString(), "Game");
+                value = sense;
+                ++copies;
+            }
+            record["senses"] = senses;
+            QCOMPARE(record, before[i].toMap());
+        }
+        QCOMPARE(copies, 2);
+        QCOMPARE(reopened.savedSentenceSource("Separate."), "Game");
+        QCOMPARE(reopened.savedSentenceSource("Protected."), "Book");
+        const auto stale = backend.notebookRevision();
+        QVERIFY(reopened.assignTimelineSource({"Shared."}, "Game", "Book", stale));
+        QVERIFY(!backend.assignTimelineSource({"Separate."}, "Game", "Book", stale));
+        QCOMPARE(backend.refreshTimelineRevision(), reopened.notebookRevision());
+        QCOMPARE(backend.savedSentenceSource("Shared."), "Book");
+        QCOMPARE(backend.savedSentenceSource("Separate."), "Game");
+    }
+
+    void timelineDateAndSourceFilters()
+    {
+        QTemporaryDir dir;
+        write(dir.filePath("notebook.json"), R"([{"word":"older","created":"2024-01-01T12:00:00",
+            "updated":"2024-05-01T12:00:00","senses":[{"definition":"Earlier",
+            "partOfSpeech":"adjective","sentences":["Shared.","Unique."]}]},
+            {"word":"newer","created":"2024-02-01T12:00:00","updated":"2024-06-01T12:00:00",
+            "senses":[{"definition":"Later","partOfSpeech":"adjective","sentences":["Shared."]}]}])");
+        Backend backend(dir.path());
+        QVERIFY(backend.saveSentenceSource("Game"));
+        Theme theme(dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            ApplicationWindow {
+                visible: true
+                width: 780
+                height: 720
+                SentenceTimeline { Component.onCompleted: open() }
+            }
+        )", QUrl("qrc:/TimelineTest.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        const auto find = [&](const char *name) { return root->findChild<QObject *>(name); };
+        auto *timeline = find("sentenceTimeline");
+        auto *basis = find("timelineBasis");
+        auto *mode = find("timelineComparison");
+        auto *list = find("timelineList");
+        QVERIFY(timeline && basis && mode && list);
+        QTRY_COMPARE(list->property("count").toInt(), 3);
+        QVERIFY(QMetaObject::invokeMethod(find("timelinePickDate"), "click"));
+        auto *calendar = find("timelineCalendar");
+        QTRY_VERIFY(calendar->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(calendar, "close"));
+        timeline->setProperty("day", QDateTime(QDate(2024, 1, 1), QTime(12, 0)));
+        basis->setProperty("currentIndex", 1);
+        mode->setProperty("currentIndex", 1);
+        QCOMPARE(list->property("count").toInt(), 2);
+        mode->setProperty("currentIndex", 4);
+        QCOMPARE(list->property("count").toInt(), 3);
+        mode->setProperty("currentIndex", 3);
+        QCOMPARE(list->property("count").toInt(), 0);
+        mode->setProperty("currentIndex", 2);
+        basis->setProperty("currentIndex", 2);
+        QCOMPARE(list->property("count").toInt(), 3);
+        basis->setProperty("currentIndex", 1);
+        find("timelineScope")->setProperty("currentIndex", 1);
+        QCOMPARE(list->property("count").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(find("timelineBulk"), "click"));
+        auto *review = find("timelineReview");
+        QTRY_VERIFY(review->property("opened").toBool());
+        QCOMPARE(review->property("extra").toInt(), 1);
+        auto *target = find("timelineDestination");
+        QCOMPARE(target->property("currentIndex").toInt(), -1);
+        target->setProperty("currentIndex", 0);
+        QVERIFY(QMetaObject::invokeMethod(review, "applied"));
+        QTRY_COMPARE(list->property("count").toInt(), 0);
+        QCOMPARE(backend.savedSentenceSource("Shared."), "Game");
+        QVERIFY(backend.savedSentenceSource("Unique.").isEmpty());
+    }
+
     void sentenceTimelineSeparatesLegacyCluesFromTextEdits()
     {
         QTemporaryDir dir;

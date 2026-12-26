@@ -1,2 +1,3 @@
 - **Bugs Squashed** In narrow windows, sentence text sits closer to the top of the editor.
 - **Dictionary** Adding a sentence keeps your place when the text box fits. Otherwise, the editor scrolls smoothly into view. Scroll manually to take over.
+- **Sentence timeline** Pick a local date and filter by sentence save time, word creation or word update. Review and label missing sources or replace a selected source in bulk.
