@@ -3349,12 +3349,37 @@ void shareSentenceSource(QVariantList &entries, const QString &sentence, const Q
         }
     }
 }
+
+// Source names are the existing identifiers. Keep flags beside their
+// associations so word-level sync, partial exports and backups carry them.
+QSet<QString> recordSources(const QVariantMap &entry)
+{
+    QSet<QString> result;
+    for (const auto &sense : entry.value("senses").toList()) {
+        const auto names = sense.toMap().value("sentenceSources").toMap();
+        for (const auto &name : names)
+            result.insert(name.toString());
+    }
+    return result;
+}
+
+void storeArchives(QVariantMap &entry, const QSet<QString> &archives)
+{
+    QStringList names = recordSources(entry).intersect(archives).values();
+    if (names.isEmpty()) {
+        entry.remove("archivedSources");
+    } else {
+        names.sort();
+        entry.insert("archivedSources", names);
+    }
+}
 }
 
 QString Backend::lastSentenceSource()
 {
     m_writingSettings.sync();
-    return m_writingSettings.value("lastSentenceSource").toString();
+    const auto name = m_writingSettings.value("lastSentenceSource").toString();
+    return archivedSentenceSources().contains(name) ? QString() : name;
 }
 
 QString Backend::savedSentenceSource(const QString &sentence) const
@@ -3362,13 +3387,78 @@ QString Backend::savedSentenceSource(const QString &sentence) const
     return matchingSource(m_notebook, sentence.trimmed());
 }
 
+QStringList Backend::archivedSentenceSources() const
+{
+    auto names = m_recordedArchives;
+    // Unused sources, like their names, are local preferences.
+    for (const auto &name : m_writingSettings.value("archivedSources").toStringList())
+        if (!m_recordedSources.contains(name))
+            names.insert(name);
+    auto sorted = names.values();
+    sorted.sort(Qt::CaseInsensitive);
+    return sorted;
+}
+
+bool Backend::setSentenceSourceArchived(const QString &source, bool archived)
+{
+    m_writingSettings.sync();
+    if (!sentenceSources().contains(source))
+        return false;
+    auto local = m_writingSettings.value("archivedSources").toStringList();
+    local.removeAll(source);
+    if (archived)
+        local.append(source);
+    if (m_recordedSources.contains(source) && !updateNotebook([&](QVariantList &entries) {
+        for (auto &value : entries) {
+            auto entry = value.toMap();
+            if (!recordSources(entry).contains(source))
+                continue;
+            auto flags = entry.value("archivedSources").toStringList();
+            if (flags.contains(source) == archived)
+                continue;
+            if (archived)
+                flags.append(source);
+            else
+                flags.removeAll(source);
+            flags.sort();
+            if (flags.isEmpty())
+                entry.remove("archivedSources");
+            else
+                entry.insert("archivedSources", flags);
+            value = entry;
+        }
+        return true;
+    }))
+        return false;
+    m_writingSettings.setValue("archivedSources", local);
+    if (archived && m_writingSettings.value("lastSentenceSource").toString() == source)
+        m_writingSettings.remove("lastSentenceSource");
+    m_writingSettings.sync();
+    if (!m_recordedSources.contains(source))
+        emit sentenceSourcesChanged();
+    return m_writingSettings.status() == QSettings::NoError;
+}
+
+bool Backend::deleteSentenceSource(const QString &source)
+{
+    return changeSentenceSource(source, {});
+}
+
 bool Backend::renameSentenceSource(const QString &source, const QString &replacement)
 {
     const auto name = replacement.trimmed();
-    if (source.isEmpty() || name.isEmpty() || name == "-" || name.size() > 128 || name == source)
-        return false;
+    return !name.isEmpty() && changeSentenceSource(source, name);
+}
 
+bool Backend::changeSentenceSource(const QString &source, const QString &name)
+{
+    if (source.isEmpty() || name == "-" || name.size() > 128 || name == source)
+        return false;
     m_writingSettings.sync();
+    auto archived = archivedSentenceSources();
+    if (archived.removeAll(source) && !name.isEmpty())
+        archived.append(name);
+    const QSet<QString> flags(archived.begin(), archived.end());
     auto names = m_writingSettings.value("sentenceSources").toStringList();
     if (names.contains(name))
         return false;
@@ -3385,22 +3475,33 @@ bool Backend::renameSentenceSource(const QString &source, const QString &replace
                 if (sources.isEmpty())
                     continue;
                 bool renamed = false;
-                for (auto &value : sources) {
-                    if (value.toString() == name)
+                for (auto it = sources.begin(); it != sources.end();) {
+                    if (it.value().toString() == name)
                         return false;
-                    if (value.toString() == source) {
-                        value = name;
-                        renamed = true;
+                    if (it.value().toString() != source) {
+                        ++it;
+                        continue;
+                    }
+                    renamed = true;
+                    if (name.isEmpty())
+                        it = sources.erase(it);
+                    else {
+                        it.value() = name;
+                        ++it;
                     }
                 }
                 if (renamed) {
-                    sense["sentenceSources"] = sources;
+                    if (sources.isEmpty())
+                        sense.remove("sentenceSources");
+                    else
+                        sense["sentenceSources"] = sources;
                     senses[j] = sense;
                     changed = true;
                 }
             }
             if (changed) {
                 entry["senses"] = senses;
+                storeArchives(entry, flags);
                 entries[i] = entry;
                 found = true;
             }
@@ -3411,18 +3512,21 @@ bool Backend::renameSentenceSource(const QString &source, const QString &replace
         return false;
 
     names.removeAll(source);
-    names.append(name);
+    if (!name.isEmpty())
+        names.append(name);
+    m_writingSettings.setValue("archivedSources", archived);
     m_writingSettings.setValue("sentenceSources", names);
     if (m_writingSettings.value("lastSentenceSource").toString() == source)
         m_writingSettings.setValue("lastSentenceSource", name);
     m_writingSettings.sync();
+    emit sentenceSourcesChanged();
     return m_writingSettings.status() == QSettings::NoError;
 }
 
 bool Backend::saveSentenceSource(const QString &source)
 {
     const auto name = source.trimmed();
-    if (name.isEmpty() || name == "-" || name.size() > 128)
+    if (name.isEmpty() || name == "-" || name.size() > 128 || archivedSentenceSources().contains(name))
         return false;
     auto names = m_writingSettings.value("sentenceSources").toStringList();
     if (!names.contains(name)) {
@@ -3431,6 +3535,7 @@ bool Backend::saveSentenceSource(const QString &source)
     }
     m_writingSettings.setValue("lastSentenceSource", name);
     m_writingSettings.sync();
+    emit sentenceSourcesChanged();
     return m_writingSettings.status() == QSettings::NoError;
 }
 
@@ -3438,13 +3543,7 @@ QStringList Backend::sentenceSources() const
 {
     const auto saved = m_writingSettings.value("sentenceSources").toStringList();
     QSet<QString> names(saved.begin(), saved.end());
-    for (const auto &entry : m_notebook) {
-        for (const auto &sense : entry.toMap().value("senses").toList()) {
-            const auto sources = sense.toMap().value("sentenceSources").toMap();
-            for (const auto &name : sources)
-                names.insert(name.toString());
-        }
-    }
+    names.unite(m_recordedSources);
     QStringList sorted(names.begin(), names.end());
     sorted.sort(Qt::CaseInsensitive);
     return sorted;
@@ -3519,8 +3618,21 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
             name = sources.value(original).toString();
         if (name == "-" || name.size() > 128)
             return false;
+        const auto archived = archivedSentenceSources();
+        const auto priorSource = sources.value(original).toString();
+        if (archived.contains(name) && (original.isEmpty() || name != priorSource)) {
+            if (attribution.isValid())
+                return false;
+            name.clear();
+        }
         const auto propagate = [&] {
-            if (!example.isEmpty() && (!name.isEmpty() || attribution.isValid()))
+            if (example.isEmpty() || (name.isEmpty() && !attribution.isValid()))
+                return true;
+            // A blank default on a new copy must not erase archived history.
+            if (original.isEmpty() && name.isEmpty() && !archived.isEmpty()
+                && archived.contains(matchingSource(updated, example)))
+                return true;
+            if (!archived.contains(name))
                 shareSentenceSource(updated, example, name);
             return true;
         };
@@ -3576,7 +3688,7 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
             storeNotebookSenses(updated, entryIndex, entry, senses, source);
         return propagate();
     }, original.isEmpty() ? Backup::Scheduled : Backup::BeforeChange);
-    if (saved && attribution.isValid() && !example.isEmpty()) {
+    if (saved && attribution.isValid() && !example.isEmpty() && !archivedSentenceSources().contains(name)) {
         m_writingSettings.setValue("lastSentenceSource", name);
         m_writingSettings.sync();
     }
@@ -3596,6 +3708,16 @@ bool Backend::validNotebook(const QVariantList &entries)
         if (words.contains(key))
             return false;
         words.insert(key);
+        if (entry.contains("archivedSources")) {
+            const auto flags = entry.value("archivedSources");
+            if (flags.typeId() != QMetaType::QVariantList && flags.typeId() != QMetaType::QStringList)
+                return false;
+            for (const auto &flag : flags.toList()) {
+                if (flag.typeId() != QMetaType::QString || flag.toString().trimmed().isEmpty()
+                    || flag.toString().size() > 128 || flag.toString() == "-")
+                    return false;
+            }
+        }
         if (entry.contains("families")) {
             const auto families = entry.value("families");
             if (families.typeId() != QMetaType::QVariantList && families.typeId() != QMetaType::QStringList)
@@ -3861,6 +3983,13 @@ bool Backend::importNotebook(const QUrl &source)
             }
             if (!families.isEmpty())
                 entry["families"] = families;
+            if (imported.contains("archivedSources")) {
+                auto flags = entry.value("archivedSources").toStringList();
+                flags.append(imported.value("archivedSources").toStringList());
+                flags.removeDuplicates();
+                flags.sort();
+                entry.insert("archivedSources", flags);
+            }
             for (auto field = imported.cbegin(); field != imported.cend(); ++field) {
                 if (!entry.contains(field.key()))
                     entry.insert(field.key(), field.value());
@@ -3876,7 +4005,15 @@ bool Backend::exportNotebook(const QUrl &destination, const QVariantList &entrie
     const auto path = QFileInfo(destination.toLocalFile()).absoluteFilePath();
     if (path == m_stateDirectory + "/notebook.json" || path == NotebookStore::path(m_stateDirectory))
         return false;
-    return writeNotebook(destination.toLocalFile(), entries);
+    auto exported = entries;
+    if (!m_recordedArchives.isEmpty()) {
+        for (auto &value : exported) {
+            auto entry = value.toMap();
+            storeArchives(entry, m_recordedArchives);
+            value = entry;
+        }
+    }
+    return writeNotebook(destination.toLocalFile(), exported);
 }
 
 bool Backend::renameNotebookWord(const QString &word, const QString &replacement)
@@ -4004,11 +4141,16 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
 {
     QList<NotebookRow> saved;
     QList<NotebookRow> notebook;
+    QSet<QString> sources, archives;
     saved.reserve(records.size());
     notebook.reserve(records.size());
     for (qsizetype i = 0; i < records.size(); ++i) {
         const auto &value = records.at(i);
         auto entry = value.toMap();
+        // Keep archive-only writes out of the Wordbook and dictionary models.
+        QStringList flags;
+        if (entry.contains("archivedSources"))
+            flags = entry.take("archivedSources").toStringList();
         if (i < previous.size() && i < m_savedRecords.size() && previous.at(i) == value)
             saved.append(m_savedRecords.at(i));
         else
@@ -4016,7 +4158,15 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
         const auto senses = entry.value("senses").toList();
         QVariantList recorded;
         for (const auto &sense : senses) {
-            if (!sense.toMap().value("sentences").toStringList().isEmpty())
+            const auto fields = sense.toMap();
+            const auto associations = fields.value("sentenceSources").toMap();
+            for (const auto &association : associations) {
+                const auto name = association.toString();
+                sources.insert(name);
+                if (flags.contains(name))
+                    archives.insert(name);
+            }
+            if (!fields.value("sentences").toStringList().isEmpty())
                 recorded.append(sense);
         }
         if (recorded.size() == senses.size()) {
@@ -4026,8 +4176,19 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
             notebook.emplaceBack(entry);
         }
     }
-    if (m_savedRecords == saved)
+    const bool archiveChanged = m_recordedArchives != archives;
+    if (archiveChanged || m_recordedSources != sources) {
+        if (archives.contains(m_writingSettings.value("lastSentenceSource").toString()))
+            m_writingSettings.remove("lastSentenceSource");
+        m_recordedArchives = archives;
+        m_recordedSources = sources;
+        emit sentenceSourcesChanged();
+    }
+    if (m_savedRecords == saved) {
+        if (archiveChanged)
+            emit savedRecordsChanged();
         return;
+    }
     m_savedRecords = std::move(saved);
     if (m_notebook != notebook) {
         QVariantList changed;

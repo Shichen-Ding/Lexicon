@@ -1829,7 +1829,8 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         second.syncWithGitHub();
         QTRY_COMPARE(second.githubSyncStatus(), synced);
         QCOMPARE(second.notebook(), first.notebook());
-        QVERIFY(first.saveSentence("birch", "noun", "A tree", "A birch grew."));
+        QVERIFY(first.saveSentence("birch", "noun", "A tree", "A birch grew.", {}, "Forest"));
+        QVERIFY(first.setSentenceSourceArchived("Forest", true));
         first.syncWithGitHub();
         QTRY_COMPARE(first.githubSyncStatus(), synced);
         const auto delta = QFileInfo(stream).size();
@@ -1847,6 +1848,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QTRY_COMPARE(second.githubSyncStatus(), synced);
         QCOMPARE(byWord(second), byWord(first));
         QVERIFY(!QFile::exists(stream));
+        QCOMPARE(second.archivedSentenceSources(), QStringList{"Forest"});
         write(cloud.filePath("race"), "");
         QVERIFY(second.saveSentence("oak", "noun", "A tree", "An oak grew."));
         second.syncWithGitHub();
@@ -2353,6 +2355,188 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QCOMPARE(first.value("source").toString(), "Game");
         QVERIFY(reopened.deleteSentence("new", "adjective", "Recent", "Edited."));
         QCOMPARE(reopened.notebook().size(), 1);
+    }
+
+    void sourceArchiveRoundTrip()
+    {
+        QTemporaryDir dir, copy;
+        write(dir.filePath("notebook.json"), R"([{"word":"old","created":"2024-01-01T00:00:00Z",
+            "updated":"2024-02-01T00:00:00Z","senses":[{"definition":"Earlier","partOfSpeech":"adj",
+            "sentences":["An old book."],"sentenceSources":{"An old book.":"Book"}}]}])");
+        Backend backend(dir.path());
+        QVERIFY(backend.archivedSentenceSources().isEmpty());
+        QVERIFY(backend.saveSentenceSource("Book"));
+        QVERIFY(backend.saveSentence("book", "noun", "Text", "An old book.", {}, "Book"));
+        const auto before = backend.notebook();
+        const auto stats = backend.activityCounts();
+        QSignalSpy rows(&backend, &Backend::notebookChanged);
+        QVERIFY(backend.setSentenceSourceArchived("Book", true));
+        QCOMPARE(rows.count(), 0);
+        QCOMPARE(backend.notebook(), before);
+        QCOMPARE(backend.activityCounts(), stats);
+        QCOMPARE(backend.notebookSources(), QStringList({"Book", "Book"}));
+        QVERIFY(backend.lastSentenceSource().isEmpty());
+        QVERIFY(!backend.saveSentenceSource("Book"));
+        QVERIFY(!backend.saveSentence("new", "", "Fresh", "New.", {}, "Book"));
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.archivedSentenceSources(), QStringList{"Book"});
+        QVERIFY(reopened.lastSentenceSource().isEmpty());
+        QVERIFY(reopened.saveSentenceSource("Unused"));
+        QVERIFY(reopened.setSentenceSourceArchived("Unused", true));
+        Backend preferences(dir.path());
+        QVERIFY(preferences.archivedSentenceSources().contains("Unused"));
+        QVERIFY(preferences.renameSentenceSource("Unused", "Unused 2"));
+        QVERIFY(preferences.archivedSentenceSources().contains("Unused 2"));
+        QVERIFY(preferences.deleteSentenceSource("Unused 2"));
+        QVERIFY(!preferences.sentenceSources().contains("Unused 2"));
+        const auto url = QUrl::fromLocalFile(copy.filePath("archive.json"));
+        QVERIFY(reopened.exportNotebook(url, reopened.notebook()));
+        Backend restored(copy.path());
+        QVERIFY(restored.restoreNotebook(url, restored.notebookRevision()).isEmpty());
+        QCOMPARE(restored.archivedSentenceSources(), QStringList{"Book"});
+        QCOMPARE(restored.notebook(), before);
+        QVERIFY(restored.renameSentenceSource("Book", "Novel"));
+        QCOMPARE(restored.archivedSentenceSources(), QStringList{"Novel"});
+        QCOMPARE(restored.savedSentenceSource("An old book."), "Novel");
+        QVERIFY(restored.setSentenceSourceArchived("Novel", false));
+        QVERIFY(restored.archivedSentenceSources().isEmpty());
+        QVERIFY(restored.saveSentenceSource("Novel"));
+        QVERIFY(restored.deleteSentenceSource("Novel"));
+        QVERIFY(restored.lastSentenceSource().isEmpty());
+        QVERIFY(restored.sentenceSources().isEmpty());
+        QVERIFY(restored.savedSentenceSource("An old book.").isEmpty());
+        QCOMPARE(restored.notebookSize(), 2);
+        QCOMPARE(restored.activityCounts(), stats);
+        QVERIFY(reopened.saveSentence("another", "", "Other", "An old book.", {}, ""));
+        QCOMPARE(reopened.savedSentenceSource("An old book."), "Book");
+    }
+
+    void sourceMenuKeepsSelection()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.setAnimationsEnabled(false);
+        for (int i = 0; i < 26; ++i) {
+            const auto name = QString("Title %1").arg(i, 2, 10, QChar('0'));
+            QVERIFY(backend.saveSentenceSource(name));
+            if (i >= 22)
+                QVERIFY(backend.setSentenceSourceArchived(name, true));
+        }
+        Theme theme(dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            import QtQuick.Controls.Material
+            ApplicationWindow {
+                visible: true
+                width: 440
+                height: 480
+                property bool dark: true
+                Material.theme: dark ? Material.Dark : Material.Light
+                Material.accent: theme.accent
+                SourceDropdown {
+                    objectName: "picker"
+                    x: 260; y: 390; width: 150; height: 42
+                    menuWidth: 252
+                    font.pixelSize: 13
+                    deleteColor: Material.color(Material.Red)
+                    markSelection: true
+                    onDeleteRequested: name => backend.deleteSentenceSource(name)
+                    Component.onCompleted: { refresh(); currentIndex = 0 }
+                }
+            }
+        )", QUrl("qrc:/ArchiveTest.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        auto *picker = root->findChild<QQuickItem *>("picker");
+        QVERIFY(window && picker);
+        auto *popup = picker->property("popup").value<QObject *>();
+        auto *menu = picker->findChild<QObject *>("sourceContextMenu");
+        QVERIFY(popup && menu);
+        const auto find = [&](const QString &name) -> QQuickItem * {
+            QList<QQuickItem *> items{window->contentItem()};
+            while (!items.isEmpty()) {
+                auto *item = items.takeLast();
+                if (item->objectName() == name && item->isVisible())
+                    return item;
+                items.append(item->childItems());
+            }
+            return nullptr;
+        };
+        const auto click = [&](QQuickItem *item) {
+            QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene(item->boundingRect().center()).toPoint());
+        };
+        QTRY_VERIFY(window->isExposed());
+        click(picker);
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QVERIFY(popup->property("height").toReal() <= picker->y());
+        QCOMPARE(picker->property("count").toInt(), 24);
+        QTRY_VERIFY(find("sourceActions-Title 01"));
+        click(find("sourceActions-Title 01"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QCOMPARE(picker->property("currentText").toString(), "Title 00");
+        QVERIFY(popup->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTRY_VERIFY(find("sourceActions-Title 00"));
+        click(find("sourceActions-Title 00"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(popup->property("opened").toBool());
+        QCOMPARE(picker->property("currentText").toString(), "Title 00");
+        QTRY_VERIFY(find("archiveSourceAction"));
+        click(find("archiveSourceAction"));
+        QTRY_COMPARE(backend.archivedSentenceSources().size(), 5);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(picker->property("currentText").toString(), "-");
+        QVERIFY(popup->property("opened").toBool());
+        auto *list = find("sourceOptionsList");
+        QVERIFY(list);
+        QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+        QTRY_VERIFY(find("archivedSourcesToggle"));
+        click(find("archivedSourcesToggle"));
+        QTRY_VERIFY(picker->property("expanded").toBool());
+        QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtEnd"));
+        QTRY_VERIFY(find("sourceActions-Title 00"));
+        const auto darkInk = picker->property("ink").value<QColor>();
+        window->setProperty("dark", false);
+        QTRY_VERIFY(picker->property("ink").value<QColor>() != darkInk);
+        window->setProperty("dark", true);
+        QTRY_COMPARE(picker->property("ink").value<QColor>(), darkInk);
+        for (const auto &color : {"#EBBCBA", "#E5C890", "#A7C080", "#81C8BE", "#81A1C1", "#C4A7E7", "#EF9F76", ""}) {
+            theme.setAccentOverride(color);
+            QCoreApplication::processEvents();
+            QVERIFY(popup->property("opened").toBool());
+        }
+        click(find("sourceActions-Title 00"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY(find("archiveSourceAction"));
+        QTRY_COMPARE(find("archiveSourceAction")->property("text").toString(), "Restore");
+        click(find("archiveSourceAction"));
+        QTRY_COMPARE(backend.archivedSentenceSources().size(), 4);
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QCOMPARE(picker->property("currentText").toString(), "-");
+        QVERIFY(QMetaObject::invokeMethod(list, "positionViewAtBeginning"));
+        QTRY_VERIFY(find("sourceActions-Title 00"));
+        click(find("sourceActions-Title 00"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY(find("deleteSourceAction"));
+        click(find("deleteSourceAction"));
+        auto *confirm = picker->findChild<QObject *>("deleteSourceDialog");
+        QVERIFY(confirm);
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QVERIFY(backend.sentenceSources().contains("Title 00"));
+        QVERIFY(QMetaObject::invokeMethod(confirm, "reject"));
+        QTRY_VERIFY(!confirm->property("visible").toBool());
+        QVERIFY(backend.sentenceSources().contains("Title 00"));
+        QVERIFY(QMetaObject::invokeMethod(confirm, "open"));
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(confirm, "accept"));
+        QVERIFY(!backend.sentenceSources().contains("Title 00"));
     }
 
     void renameSourceUpdatesEveryCopyAndDefault()

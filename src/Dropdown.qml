@@ -9,7 +9,9 @@ ComboBox {
     property real menuWidth: width
     property bool markSelection: false
     property int editableOptionCount: 0
-    signal editOption(int index)
+    property Component optionAction
+    property Component lastOptionFooter
+    property real extraHeight: 0
     property size chevronSize: Qt.size(20, 20)
     property real chevronInset: padding
     property color chevronColor: "transparent"
@@ -53,7 +55,8 @@ ComboBox {
         id: option
         required property int index
         width: ListView.view?.width ?? 0
-        height: control.optionHeight
+        visible: !control.lastOptionFooter || index !== control.count - 1
+        height: visible ? control.optionHeight : 0
         padding: 10
         font: control.font
         text: control.textAt(index)
@@ -76,18 +79,8 @@ ComboBox {
                 height: control.optionHeight
                 anchors.verticalCenter: parent.verticalCenter
                 x: control.mirrored ? 0 : parent.width - width
-                sourceComponent: ToolButton {
-                    icon.source: "qrc:/icons/edit.svg"
-                    icon.width: 16
-                    icon.height: 16
-                    icon.color: hovered || visualFocus ? theme.accent : control.Material.foreground
-                    Accessible.name: qsTr("Rename %1").arg(option.text)
-                    ClickCursor {}
-                    onClicked: {
-                        control.popup.close()
-                        control.editOption(option.index)
-                    }
-                }
+                readonly property string optionText: option.text
+                sourceComponent: control.optionAction
             }
             ControlsImpl.IconImage {
                 visible: control.markSelection && option.selected
@@ -121,7 +114,7 @@ ComboBox {
         readonly property int gap: 6
         readonly property int edge: 8
         readonly property int framePadding: 5
-        readonly property real preferredHeight: control.count * control.optionHeight + 2 * framePadding
+        readonly property real preferredHeight: control.count * control.optionHeight + control.extraHeight + 2 * framePadding
         readonly property Item viewport: Overlay.overlay
         property point trigger: Qt.point(0, 0)
         property bool closing: false
@@ -181,14 +174,16 @@ ComboBox {
             transformOrigin: menu.opensUp ? Item.Bottom : Item.Top
             radius: Math.min(8, theme.radius)
             color: control.Material.dialogColor
-            border.color: "#2a2a33"
+            border.color: Qt.alpha(control.Material.foreground, 0.16)
             transform: Translate { y: surface.offset * (menu.opensUp ? menu.gap : -menu.gap) }
 
             ListView {
+                objectName: control.lastOptionFooter ? "sourceOptionsList" : ""
                 clip: true
                 anchors.fill: parent
                 anchors.margins: menu.framePadding
                 model: control.delegateModel
+                footer: control.lastOptionFooter
                 currentIndex: control.highlightedIndex
                 highlightMoveDuration: 0
                 keyNavigationEnabled: false

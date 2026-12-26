@@ -24,6 +24,9 @@
         <file>ListReveal.qml</file>
         <file>NavigableList.qml</file>
         <file>Dropdown.qml</file>
+        <file>SourceDropdown.qml</file>
+        <file>icons/archive.svg</file>
+        <file>icons/ellipsis.svg</file>
         <file>install-update.ps1</file>
         <file>UpdateProgress.qml</file>
         <file>ClickCursor.qml</file>

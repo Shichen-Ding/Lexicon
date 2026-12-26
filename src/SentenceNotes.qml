@@ -27,6 +27,7 @@ Column {
     property var highlightDefinition: null
     property var highlightSentence: null
     property bool expanded: true
+    readonly property color deleteColor: Material.theme === Material.Dark ? "#ff777e" : Material.color(Material.Red, Material.Shade800)
     readonly property color neutralInk: Material.theme === Material.Dark ? "#e9e9ec" : "#212125"
     readonly property bool motionEnabled: backend.animationsEnabled
         && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
@@ -375,7 +376,7 @@ Column {
                                     icon.source: "qrc:/icons/trash.svg"
                                     icon.width: 18
                                     icon.height: 18
-                                    icon.color: "#ff777e"
+                                    icon.color: notes.deleteColor
                                     Accessible.name: qsTr("Delete sentence")
                                     HoverTip {
                                         text: parent.Accessible.name
@@ -620,12 +621,13 @@ Column {
                     y: footer.stacked ? actions.height + 4 : (footer.height - height) / 2
                     spacing: 10
                     readonly property string lastSource: editor.original ? "" : backend.lastSentenceSource()
-                    property var names: backend.sentenceSources()
+                    readonly property var names: choices.names
                     property bool creating: false
                     property string renameFrom: ""
                     readonly property bool renaming: renameFrom.length > 0
                     readonly property string value: creating ? newName.text.trim()
-                        : names[choices.currentIndex] ?? ""
+                        : !choices.manual && editor.original && choices.archived.includes(notes.attribution(editor.original))
+                            ? notes.attribution(editor.original) : choices.selectedName
 
                     Row {
                         id: caption
@@ -645,8 +647,9 @@ Column {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                     }
-                    Dropdown {
+                    SourceDropdown {
                         id: choices
+                        deleteColor: notes.deleteColor
                         objectName: "sentenceSourcePicker"
                         width: Math.min(140, footer.stacked ? footer.width - caption.width - picker.spacing
                                                            : footer.available)
@@ -670,14 +673,29 @@ Column {
                         background: Rectangle {
                             radius: 6
                             color: Qt.alpha(notes.neutralInk, choices.hovered ? 0.09 : 0.045)
-                            border.color: choices.activeFocus ? theme.accent : Qt.alpha(notes.neutralInk, 0.16)
+                            border.color: choices.activeFocus || choices.popup.visible ? theme.accent : Qt.alpha(notes.neutralInk, 0.16)
                         }
                         menuWidth: Math.max(width, 252)
                         markSelection: true
-                        editableOptionCount: picker.names.length
-                        onEditOption: index => {
+                        onArchiveFailed: {
+                            sourceFailure.text = qsTr("Could not update the source. Try again.")
+                            sourceFailure.visible = true
+                        }
+                        onSelectionArchived: if (!editor.original) manual = true
+                        onDeleteRequested: name => {
+                            const target = notes
+                            notes.sourceChanging()
+                            const saved = backend.deleteSentenceSource(name)
+                            if (!target)
+                                return
+                            if (!saved)
+                                archiveFailed()
+                            else if (notes.sourceOnly)
+                                target.originalSentence = null
+                        }
+                        onRenameRequested: name => {
                             picker.creating = false
-                            picker.renameFrom = picker.names[index]
+                            picker.renameFrom = name
                             newName.text = picker.renameFrom
                             newName.forceActiveFocus()
                             newName.selectAll()
@@ -700,7 +718,6 @@ Column {
                             }
                         }
                         Accessible.name: qsTr("Sentence source")
-                        model: picker.names.concat(["-", qsTr("+ New source")])
                         property bool manual: false
                         function suggestSource() {
                             if (manual)
@@ -713,6 +730,7 @@ Column {
                             currentIndex = index < 0 ? picker.names.length : index
                         }
                         Component.onCompleted: {
+                            refresh()
                             suggestSource()
                             if (notes.sourceOnly)
                                 Qt.callLater(openChoices)
@@ -773,7 +791,7 @@ Column {
                         if (picker.renaming) {
                             const old = picker.renameFrom
                             const selected = picker.value === old ? name : picker.value
-                            if (picker.names.includes(name)) {
+                            if (picker.names.includes(name) || choices.archived.includes(name)) {
                                 sourceFailure.text = qsTr("That source already exists.")
                                 sourceFailure.visible = true
                                 return
@@ -792,12 +810,16 @@ Column {
                                 target.originalSentence = null
                                 return
                             }
-                            choices.manual = true
-                            picker.names = backend.sentenceSources()
-                            choices.currentIndex = selected ? picker.names.indexOf(selected) : picker.names.length
+                            choices.manual = !choices.archived.includes(selected)
+                            choices.currentIndex = picker.names.includes(selected) ? picker.names.indexOf(selected) : picker.names.length
                             picker.renameFrom = ""
                             newName.clear()
                             sentence.forceActiveFocus()
+                            return
+                        }
+                        if (choices.archived.includes(name)) {
+                            sourceFailure.text = qsTr("Restore this archived source before using it.")
+                            sourceFailure.visible = true
                             return
                         }
                         if (!backend.saveSentenceSource(name)) {
@@ -805,7 +827,6 @@ Column {
                             sourceFailure.visible = true
                             return
                         }
-                        picker.names = backend.sentenceSources()
                         choices.currentIndex = picker.names.indexOf(name)
                         picker.creating = false
                         newName.clear()

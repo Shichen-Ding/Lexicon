@@ -267,6 +267,9 @@ public:
     Q_INVOKABLE void markNotebookWordOpened(const QString &word);
     Q_INVOKABLE void loadSentenceTimeline();
     Q_INVOKABLE QStringList sentenceSources() const;
+    Q_INVOKABLE QStringList archivedSentenceSources() const;
+    Q_INVOKABLE bool setSentenceSourceArchived(const QString &source, bool archived);
+    Q_INVOKABLE bool deleteSentenceSource(const QString &source);
     Q_INVOKABLE QString lastSentenceSource();
     Q_INVOKABLE QString savedSentenceSource(const QString &sentence) const;
     Q_INVOKABLE bool renameSentenceSource(const QString &source, const QString &replacement);
@@ -307,6 +310,7 @@ signals:
     void suggestionsChanged();
     void historyChanged();
     void shortcutsChanged();
+    void sentenceSourcesChanged();
     void notebookChanged();
     // Empty indices mean the word order or membership changed.
     void notebookRowsChanged(const QVariantList &indices, bool sentencesChanged);
@@ -494,6 +498,9 @@ private:
     QTimer m_backupDeadline;
     bool m_storageUpgraded = false;
     QString m_backupWarning;
+    bool changeSentenceSource(const QString &source, const QString &replacement);
+    QSet<QString> m_recordedSources;
+    QSet<QString> m_recordedArchives;
     QList<NotebookRow> m_savedRecords;
     QVariantList m_editRecords;
     QTimer m_editExpiry;
