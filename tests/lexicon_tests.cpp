@@ -1015,6 +1015,25 @@ private slots:
         QCOMPARE(pages(), defaults);
     }
 
+    void promotedWordKeepsSentenceIndexAndOtherRows()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        for (const auto &word : QStringList{"one", "two", "three"})
+            QVERIFY(backend.saveSentence(word, "noun", "Number", word + "."));
+        Backend fresh(dir.path());
+        for (Backend *writer : {&fresh, &backend}) {
+            const auto word = writer == &fresh ? "one" : "two";
+            QVERIFY(writer->saveSentence(word, "noun", "Number", "A shared example.", {}, "Book"));
+            QCOMPARE(writer->notebookWords().first(), word);
+            Backend reopened(dir.path());
+            QCOMPARE(writer->notebook(), reopened.notebook());
+            QCOMPARE(writer->notebookSentenceCounts(), reopened.notebookSentenceCounts());
+            QCOMPARE(writer->sentenceOwners("A shared example."), reopened.sentenceOwners("A shared example."));
+        }
+        QCOMPARE(backend.notebookSentenceCounts(), QList<int>({2, 2, 1}));
+    }
+
     void notebookEditsRespectOtherWriters()
     {
         QTemporaryDir dir;

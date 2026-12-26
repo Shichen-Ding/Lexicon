@@ -1580,8 +1580,12 @@ void Backend::ensureSentenceIndex() const
     if (!m_sentenceCounts.isEmpty())
         return;
     m_sentenceCounts.reserve(m_notebook.size());
-    for (const auto &value : m_notebook) {
-        const auto entry = value.toMap();
+    // During a save the decoded records are already available. Skip dictionary-only
+    // records just as setSavedRecords does when projecting the Wordbook.
+    const bool decoded = !m_editRecords.isEmpty();
+    const auto size = decoded ? m_editRecords.size() : m_notebook.size();
+    for (qsizetype i = 0; i < size; ++i) {
+        const auto entry = decoded ? m_editRecords.at(i).toMap() : m_notebook.at(i).toMap();
         const auto word = entry.value("word").toString();
         int count = 0;
         const auto senses = entry.value("senses").toList();
@@ -1594,7 +1598,8 @@ void Backend::ensureSentenceIndex() const
                     owners.append(word);
             }
         }
-        m_sentenceCounts.append(count);
+        if (count)
+            m_sentenceCounts.append(count);
     }
 }
 
@@ -3739,7 +3744,8 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
             && !sense.value("contextualDefinition").toBool()) {
             senses.removeAt(index);
         } else {
-            sense["sentences"] = sentences;
+            // Match the decoded storage type so the next edit can reuse the validated cache.
+            sense["sentences"] = QVariant(sentences).toList();
             senses[index] = sense;
         }
         if (senses.isEmpty())
@@ -3749,8 +3755,10 @@ bool Backend::writeSentence(const QString &word, const QString &partOfSpeech,
         return propagate();
     }, original.isEmpty() ? Backup::Scheduled : Backup::BeforeChange);
     if (saved && attribution.isValid() && !example.isEmpty() && !archivedSentenceSources().contains(name)) {
-        m_writingSettings.setValue("lastSentenceSource", name);
-        m_writingSettings.sync();
+        if (m_writingSettings.value("lastSentenceSource").toString() != name) {
+            m_writingSettings.setValue("lastSentenceSource", name);
+            m_writingSettings.sync();
+        }
     }
     return saved;
 }
@@ -4211,8 +4219,10 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
         QStringList flags;
         if (entry.contains("archivedSources"))
             flags = entry.take("archivedSources").toStringList();
-        if (i < previous.size() && i < m_savedRecords.size() && previous.at(i) == value)
-            saved.append(m_savedRecords.at(i));
+        // Saving prepends a new or promoted word, shifting the intervening rows by one.
+        const auto prior = i > 0 && i <= previous.size() && previous.at(i - 1) == value ? i - 1 : i;
+        if (prior < previous.size() && prior < m_savedRecords.size() && previous.at(prior) == value)
+            saved.append(m_savedRecords.at(prior));
         else
             saved.emplaceBack(entry);
         const auto senses = entry.value("senses").toList();
@@ -4306,7 +4316,8 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     auto frame = NotebookStore::readFrame(m_stateDirectory);
     if (frame.isEmpty())
         return false;
-    if (frame == m_savedFrame && !m_editRecords.isEmpty() && validNotebook(m_editRecords)) {
+    const bool sameSnapshot = frame == m_savedFrame;
+    if (sameSnapshot && !m_editRecords.isEmpty() && validNotebook(m_editRecords)) {
         updated = m_editRecords;
     } else if (!loadRecords(NotebookStore::decode(frame), updated) || !validNotebook(updated)) {
         return false;
@@ -4332,11 +4343,10 @@ bool Backend::updateNotebook(const std::function<bool(QVariantList &)> &change, 
     lock.unlock();
     // Publish the cache before notifying observers. Reuse only rows from
     // the previous in-memory snapshot, never an unrelated writer's frame.
-    const auto prior = m_editRecords;
     m_savedFrame = frame;
     m_editRecords = updated;
     m_editExpiry.start();
-    setSavedRecords(updated, prior);
+    setSavedRecords(updated, sameSnapshot ? previous : QVariantList{});
     return true;
 }
 
