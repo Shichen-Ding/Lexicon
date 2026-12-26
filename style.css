@@ -1,0 +1,65 @@
+:root{--paper:#f9f6ee;--ink:#1a302f;--green:#11655b;--line:#d8d9cb;--book:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 5%;max-width:1300px;background:var(--paper);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+a{color:var(--green);text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #aa4e20;outline-offset:4px}
+header,footer,nav,.brand,.actions,.strap,.entry,.feedback{display:flex;align-items:center;gap:24px}
+header,footer{justify-content:space-between;padding:18px 0}
+header{border-bottom:1px solid var(--line)}
+.brand{font:bold 32px var(--book);text-decoration:none;color:var(--ink);gap:6px}
+nav,.actions,footer{font-size:15px;font-weight:600}
+.hero{display:grid;grid-template-columns:1.06fr 1fr;align-items:center;gap:6%;padding:clamp(48px,6vw,90px) 0}
+.eyebrow,.strap,b{font:700 12px/1.5 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+h1,h2,h3,blockquote{font-family:var(--book);font-weight:500;line-height:1.07;letter-spacing:-.035em;margin:0}
+h1{font-size:clamp(54px,5.85vw,81px);margin:22px 0}
+h1 em{color:var(--green);white-space:nowrap}
+p{color:#405451}
+.intro p{max-width:47ch;font-size:clamp(17px,1.5vw,20px)}
+.actions{margin:32px 0 16px;flex-wrap:wrap;gap:15px 25px}
+.primary{display:inline-flex;align-items:center;gap:16px;text-decoration:none;color:white;background:var(--green);padding:13px 20px;border-radius:9px}
+.primary:hover,#next:hover{background:#0b4941}
+.primary span{font-size:20px;line-height:1}
+small{font-size:13px;color:#53615d}
+article{background:#22534e;border-radius:9px 20px 20px 9px;padding:0 8px 10px 15px;box-shadow:0 4px 0 #183e39,0 20px 36px -24px #445d52;scroll-margin-top:32px}
+.strap{justify-content:space-between;color:#fff9e8;padding:16px 24px}
+.sheet{position:relative;background:#fffefa;border-radius:3px 14px 14px 3px;box-shadow:inset 10px 0 15px -15px #766e55,0 3px #dad6c9;padding:30px clamp(22px,3vw,43px) 20px}
+.sheet:before{content:"";position:absolute;top:-4px;right:12%;width:26px;height:48px;background:#eb9958;clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+.entry{gap:13px;align-items:baseline}
+h2{font-size:clamp(33px,3.4vw,48px)}
+i{color:var(--green);font-family:var(--book)}
+blockquote{font-size:clamp(22px,2vw,28px);letter-spacing:0;line-height:1.4;margin:18px 0 20px;min-height:2.8em}
+mark{background:linear-gradient(transparent 50%,#ffe3a2 50%);color:inherit}
+#question{font-size:14px;border-top:1px dashed var(--line);padding-top:19px}
+button{cursor:pointer;font:inherit;color:inherit;border:0}
+#choices button{display:flex;gap:12px;align-items:center;text-align:left;font-size:16px;border:1px solid #bfcfc6;border-radius:8px;width:100%;padding:11px;background:none;margin:9px 0}
+#choices button:before{content:attr(data-key);width:26px;flex:none;background:#ebf1ed;text-align:center;border-radius:5px;font-weight:bold;font-size:14px;line-height:26px}
+#choices button:enabled:hover,#choices button.correct{background:#e0f3e8;border-color:var(--green)}
+button:disabled{cursor:default}
+.feedback{justify-content:space-between;font-size:14px;color:var(--green);min-height:52px;gap:5px}
+#next{font-weight:bold;white-space:nowrap;background:var(--green);color:white;padding:10px 14px;border-radius:7px}
+#wordbook,.faq,footer{padding:52px 0;border-top:1px solid var(--line)}
+#wordbook h2{margin:14px 0 35px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:5%}
+b{font-size:15px;color:#925225}
+h3{font-size:27px;letter-spacing:-.02em;margin:9px 0}
+.steps p,details p{font-size:16px;max-width:73ch}
+.faq h2{margin-bottom:20px}
+details{padding:16px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600}
+footer{padding:25px 0;flex-wrap:wrap;gap:14px}
+footer .brand{margin-right:auto;font-size:24px}
+@media(max-width:880px){
+body{max-width:690px}.hero,.steps{grid-template-columns:1fr;gap:32px}
+.intro p{max-width:unset}.sheet{padding:30px 6% 16px}
+blockquote{min-height:0}.steps{gap:15px}.brand{font-size:25px}
+.brand img{width:43px;height:43px}nav{gap:14px;font-size:14px}
+}
+@media(max-width:520px){
+nav a:first-child{display:none}.hero{padding:34px 0}
+h1{font-size:11.4vw;margin:15px 0}.eyebrow,.strap{font-size:10px}
+.actions{margin:20px 0 12px;gap:15px;font-size:14px}.primary{padding:12px;gap:8px}
+.entry{gap:9px}.sheet:before{right:7%;width:17px;height:29px}
+#choices button{font-size:15px}#wordbook,.faq{padding:35px 0}
+footer .brand{flex-basis:100%}
+}

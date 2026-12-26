@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lexicat — English dictionary and vocabulary builder for desktop</title>
+<meta name="description" content="Save sentences under the exact meaning of an English word or phrasal verb. Try three examples in your browser. Free and open source for Windows, macOS and Arch Linux.">
+<link rel="canonical" href="https://shichen-ding.github.io/lexicat/">
+<link rel="icon" href="cat.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f9f6ee">
+<meta property="og:title" content="Lexicat — One word, different meanings">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shichen-ding.github.io/lexicat/">
+<meta property="og:description" content="Build a personal English dictionary with sentences from your reading. Try the interactive example.">
+<meta property="og:image" content="https://shichen-ding.github.io/lexicat/preview.png">
+<meta property="og:image:alt" content="Lexicat pairs the phrase take off with two different meanings.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Lexicat","alternateName":"Lexicon","applicationCategory":"EducationalApplication","operatingSystem":["Windows","macOS","Arch Linux"],"url":"https://shichen-ding.github.io/lexicat/","downloadUrl":"https://github.com/Shichen-Ding/lexicat#get-lexicat","license":"https://github.com/Shichen-Ding/lexicat/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<script src="demo.js" defer></script>
+</head>
+<body>
+<header><a class="brand" href="./"><img src="cat.svg" alt="" width="58" height="58">Lexicat</a>
+<nav aria-label="Main"><a href="#wordbook">How it works</a><a href="https://github.com/Shichen-Ding/lexicat">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div class="intro">
+<div class="eyebrow">English dictionary &amp; vocabulary builder</div>
+<h1>Remember what<br> a word <em>meant.</em></h1>
+<p>A plane takes off. A career takes off. Lexicat saves each sentence under the meaning you found in your reading, so you can practise it later.</p>
+<div class="actions"><a class="primary" href="https://github.com/Shichen-Ding/lexicat#get-lexicat">Download Lexicat <span aria-hidden="true">↓</span></a><a href="#demo">Try an example</a></div>
+<small>Free and open source · Windows, macOS &amp; Arch Linux</small>
+</div>
+<article id="demo" aria-label="Interactive example" tabindex="-1">
+<div class="strap"><span>Try a sentence</span><span id="count">01 / 03</span></div>
+<div class="sheet">
+<div class="entry"><h2 id="term">take off</h2><i id="type">phrasal verb</i></div>
+<blockquote id="sentence">“Her career <mark>took off</mark> after the exhibition.”</blockquote>
+<div id="exercise" hidden>
+<p id="question">Which meaning fits this sentence?</p>
+<div id="choices" role="group" aria-labelledby="question"></div>
+<div class="feedback"><span role="status" id="result"></span><button id="next" hidden>Next →</button></div>
+</div>
+<noscript>The sentence means her career became successful quickly. The same phrase can also describe a plane leaving the ground.</noscript>
+</div>
+</article>
+</section>
+<section id="wordbook">
+<div class="eyebrow">Inside the desktop app</div>
+<h2>From a sentence to your Wordbook</h2>
+<div class="steps">
+<div><b>01</b><h3>Look up a meaning</h3><p>Reading a paper? Look up <em>draft</em>. Choose the definition for an early version of a document.</p></div>
+<div><b>02</b><h3>Save the sentence</h3><p>Select <strong>+</strong> next to that definition. Add “I sent my first draft to my tutor.” Your example stays with that meaning.</p></div>
+<div><b>03</b><h3>Practise from memory</h3><p>Sentence Writing opens at five distinct words. At twenty, Meaning Match uses your sentences as hints. <a href="https://github.com/Shichen-Ding/lexicat#practice">See the rules</a>.</p></div>
+</div>
+</section>
+<section class="faq">
+<h2>Before you install</h2>
+<details open><summary>What do I need to get started?</summary><p>Lookups and suggestions use online dictionary services. Your Wordbook is local by default. GitHub sync and AI writing feedback are optional. This page uses three fixed examples to illustrate choosing a meaning. It saves nothing and does not run the desktop app.</p></details>
+<details><summary>Why do some downloads say Lexicon?</summary><p>Lexicon is the earlier name of Lexicat. Check the <a href="https://github.com/Shichen-Ding/lexicat#get-lexicat">current platform and upgrade notes</a> before installing. The macOS build is experimental and unnotarized.</p></details>
+<details><summary>How does Lexicat work with Omarchy?</summary><p>On Arch Linux, Lexicat can follow the Omarchy accent and Hyprland window rounding. Use the official GitHub download. The AUR package called <code>lexicon</code> is an unrelated program that uses the same command name.</p></details>
+<details><summary>Can I report a missing definition?</summary><p>Results vary between dictionary sources. <a href="https://github.com/Shichen-Ding/lexicat/issues/new/choose">Report a lookup problem</a> with the word, source and a short example you wrote. Leave out private notes and account information.</p></details>
+</section>
+</main>
+<footer><a class="brand" href="./"><img src="cat.svg" alt="" width="40" height="40">Lexicat</a><a href="https://github.com/Shichen-Ding/lexicat#readme">Guide in 9 languages</a><a href="https://github.com/Shichen-Ding/lexicat/discussions">Discussions ↗</a></footer>
+</body></html>
