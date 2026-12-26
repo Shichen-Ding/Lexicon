@@ -1278,6 +1278,22 @@ private slots:
             QCOMPARE(cat->property("ink").value<QColor>(), QColor(theme.accentForeground()));
         }
         QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *bar = root->findChild<QQuickItem *>("searchBar");
+        auto *bubble = root->findChild<QQuickItem *>("mascotGreeting");
+        QVERIFY(bar && bubble && !bubble->isVisible());
+        auto *fieldInput = bar->property("field").value<QQuickItem *>();
+        QVERIFY(fieldInput);
+        fieldInput->forceActiveFocus();
+        for (const auto &query : {"lexicat", " LeXiCaT ", "LEXICAT"}) {
+            fieldInput->setProperty("text", query);
+            QTest::keyClick(window, Qt::Key_Return);
+            QVERIFY(bubble->isVisible());
+            QCOMPARE(backend.status(), QString("idle"));
+            QVERIFY(backend.word().isEmpty() && backend.history().isEmpty());
+            fieldInput->setProperty("text", "lexical");
+            QVERIFY(!bubble->isVisible());
+        }
+        fieldInput->setProperty("text", "");
         const auto checkScene = [&](QDate date, QTime time, bool sleeping, bool lit, bool festive) {
             QVERIFY(cat->setProperty("localTime", QDateTime(date, time)));
             QCOMPARE(cat->property("sleeping").toBool(), sleeping);

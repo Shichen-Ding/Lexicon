@@ -18,6 +18,8 @@ Item {
     property color accent: theme.accent
 
     signal searchRequested(string word)
+    signal mascotCalled()
+    readonly property bool callingMascot: input.text.trim().toLowerCase() === "lexicat"
     signal searchCleared()
 
     readonly property bool suggestionsOpen: backend.suggestions.length > 0 && input.activeFocus
@@ -50,7 +52,10 @@ Item {
             return
         highlighted = -1
         backend.clearSuggestions()
-        root.searchRequested(word)
+        if (callingMascot && word === input.text.trim())
+            mascotCalled()
+        else
+            root.searchRequested(word)
     }
 
     Connections {
@@ -121,7 +126,9 @@ Item {
             selectedTextColor: "white"
 
             onTextEdited: {
-                if (text.trim().length)
+                if (root.callingMascot)
+                    backend.clearSuggestions()
+                else if (text.trim().length)
                     backend.updateSuggestions(text)
                 else
                     root.searchCleared()

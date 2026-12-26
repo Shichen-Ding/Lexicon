@@ -847,7 +847,13 @@ ApplicationWindow {
             rail: navigationRail
         }
 
+        Timer {
+            id: greeting
+            interval: 4000
+        }
+
         DictionaryMascot {
+            id: mascot
             objectName: "dictionaryMascot"
             // Keep the upper ears reachable where the scroll viewport overlaps the scene.
             z: 1
@@ -873,6 +879,38 @@ ApplicationWindow {
             anchors.bottom: parent.bottom
             // The SVG includes about 8% transparent space below the book.
             anchors.bottomMargin: 14 - Math.round(height * 0.08)
+
+            Rectangle {
+                objectName: "mascotGreeting"
+                visible: greeting.running
+                readonly property real headX: mascot.width * (mascot.sleeping ? 90 : 85) / 155
+                width: Math.min(message.implicitWidth + 26, win.width - navigationRail.width - 16)
+                height: message.implicitHeight + 14
+                x: Math.max(navigationRail.width + 8 - mascot.x, headX - width / 2)
+                y: -height - 6
+                radius: 14
+                color: mascot.accent
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: message.text
+
+                Rectangle {
+                    width: 10
+                    height: 10
+                    rotation: 45
+                    color: parent.color
+                    x: Math.max(12, Math.min(parent.width - 22, parent.headX - parent.x - 5))
+                    y: parent.height - 6
+                }
+                Text {
+                    id: message
+                    anchors.centerIn: parent
+                    text: qsTr("Me is here!")
+                    color: mascot.ink
+                    font.pixelSize: Typography.scaled(15, backend.fontSizePercent, win)
+                    font.weight: Font.Medium
+                }
+            }
+            onVisibleChanged: if (!visible) greeting.stop()
         }
 
         ColumnLayout {
@@ -926,6 +964,11 @@ ApplicationWindow {
                             surface: win.surfaceColor
                             line: win.lineColor
                             onSearchRequested: (word) => win.lookup(word)
+                            onCallingMascotChanged: if (!callingMascot) greeting.stop()
+                            onMascotCalled: {
+                                search.searchCleared()
+                                greeting.restart()
+                            }
                             onSearchCleared: {
                                 win.sentenceLookup = null
                                 backend.search("")
