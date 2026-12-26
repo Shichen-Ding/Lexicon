@@ -1,3 +1,5 @@
+**English** · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Русский](docs/i18n/README.ru.md)
+
 # <img src="pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
 Lexicat is an **open-source desktop English dictionary and vocabulary builder** for Windows, macOS and Arch Linux (including Omarchy). Save sentences from your reading under the exact meaning of a word, then practise with your own examples.
