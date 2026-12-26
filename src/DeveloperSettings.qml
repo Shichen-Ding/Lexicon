@@ -6,6 +6,7 @@ import "Typography.js" as Typography
 
 ColumnLayout {
     id: panel
+    required property bool motionEnabled
     required property var testTime
     signal testTimeRequested(var value)
     signal previewRequested(string page)
@@ -59,7 +60,7 @@ ColumnLayout {
                     x: (parent.width - width) * backend.mascotPosition / 100
                     accent: theme.accent
                     ink: theme.accentForeground
-                    motionEnabled: false
+                    motionEnabled: panel.motionEnabled
                 }
             }
             Slider {

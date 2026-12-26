@@ -63,7 +63,7 @@ Canvas {
     onMotionEnabledChanged: if (!motionEnabled) wiggle.stop()
 
     TapHandler {
-        enabled: cat.motionEnabled && !cat.sleeping
+        enabled: cat.motionEnabled
         onTapped: if (!wiggle.running) wiggle.start()
     }
 
@@ -75,6 +75,35 @@ Canvas {
         NumberAnimation { to: 0.11; duration: 205; easing.type: Easing.InOutSine }
         NumberAnimation { to: 0; duration: 110; easing.type: Easing.InOutSine }
         onStopped: cat.earShift = 0
+    }
+
+    // Animate only the three glyphs, leaving the painted scene cached.
+    property real drift: 0
+    NumberAnimation on drift {
+        running: cat.visible && cat.sleeping && cat.motionEnabled
+            && cat.Window.window?.visible === true && cat.Window.window.visibility !== Window.Minimized
+        from: 0
+        to: 1
+        duration: 5100
+        loops: Animation.Infinite
+        onStopped: cat.drift = 0
+    }
+
+    Repeater {
+        model: cat.sleeping ? 3 : 0
+        Text {
+            required property int index
+            readonly property real phase: (cat.drift + (index + 0.5) / 3) % 1
+            text: "z"
+            color: cat.accent
+            font.bold: true
+            font.pixelSize: 16
+            transformOrigin: Item.TopLeft
+            scale: (8.5 + 9 * phase) / 16 * cat.width / 155
+            x: (109 + 30 * phase + 2 * Math.sin(phase * Math.PI * 2)) * cat.width / 155
+            y: (47.5 - 27 * phase) * cat.height / 115 - baselineOffset * scale
+            opacity: 0.85 * Math.min(1, phase * 6, (1 - phase) * 6)
+        }
     }
 
     onPaint: {
@@ -182,12 +211,6 @@ Canvas {
             head()
             ctx.restore()
             draw("M25 74a9 5.5 0 1 0 18 0a9 5.5 0 1 0 -18 0Z M67 74a9 5.5 0 1 0 18 0a9 5.5 0 1 0 -18 0Z", fur)
-            ctx.fillStyle = accent
-            ctx.globalAlpha = 0.85
-            for (let i = 0; i < 3; ++i) {
-                ctx.font = "bold " + (10 + 3 * i) + "px sans-serif"
-                ctx.fillText("z", 79 + 10 * i, 30 - 9 * i)
-            }
         }
 
         lamp()

@@ -834,6 +834,7 @@ Column {
                         visible: settingsDialog.section === settingsDialog.developerSection && !settingsDialog.warningVisible
                         active: settingsDialog.visible && visible
                         sourceComponent: DeveloperSettings {
+                            motionEnabled: settingsDialog.motionEnabled
                             testTime: notebook.mascotTestTime
                             onTestTimeRequested: value => notebook.mascotTestTime = value
                             onPreviewRequested: page => notebook.startPreview(page)

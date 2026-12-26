@@ -1288,7 +1288,16 @@ private slots:
         };
         checkScene({2026, 12, 23}, {23, 59}, true, false, false);
         checkScene({2026, 12, 24}, {0, 0}, true, false, true);
+        const auto initialDrift = cat->property("drift").toReal();
+        QTRY_VERIFY_WITH_TIMEOUT(cat->property("drift").toReal() > initialDrift, 500);
+        QTest::mouseClick(window, Qt::LeftButton, {}, cat->mapToScene(cat->boundingRect().center()).toPoint());
+        QTRY_VERIFY_WITH_TIMEOUT(cat->property("earShift").toReal() != 0, 500);
+        backend.setAnimationsEnabled(false);
+        QTRY_COMPARE(cat->property("drift").toReal(), 0.0);
+        QCOMPARE(cat->property("earShift").toReal(), 0.0);
+        backend.setAnimationsEnabled(true);
         checkScene({2026, 12, 24}, {7, 0}, false, false, true);
+        QCOMPARE(cat->property("drift").toReal(), 0.0);
         checkScene({2026, 12, 31}, {22, 0}, true, false, true);
         checkScene({2027, 1, 1}, {0, 0}, true, false, false);
         checkScene({2027, 12, 24}, {19, 0}, false, true, true);
