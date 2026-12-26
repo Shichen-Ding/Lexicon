@@ -19,6 +19,7 @@ public:
     explicit Translator(const QString &languageFile = {}, const QString &catalogDirectory = ":/i18n",
                         QObject *parent = nullptr);
 
+    void setOverride(const QString &code);
     QString language() const { return m_language; }
     bool isEmpty() const override { return m_strings.isEmpty(); }
     QString translate(const char *context, const char *sourceText, const char *disambiguation = nullptr,
@@ -36,6 +37,7 @@ private:
 
     QString m_languageFile;
     QString m_catalogDirectory;
+    QString m_override;
     QString m_language;
     QHash<QString, QJsonValue> m_strings;
     QFileSystemWatcher m_watcher;

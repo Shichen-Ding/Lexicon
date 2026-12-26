@@ -39,6 +39,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString definitionClarity READ definitionClarity WRITE setDefinitionClarity NOTIFY definitionClarityChanged)
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool spoilersRevealed READ spoilersRevealed NOTIFY spoilersRevealedChanged)
+    Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
     Q_PROPERTY(int mascotPosition READ mascotPosition WRITE setMascotPosition NOTIFY mascotPositionChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
@@ -167,6 +168,8 @@ public:
     void setFontSizePercent(int percent);
     bool spoilersRevealed() const { return m_spoilersRevealed; }
     Q_INVOKABLE void revealSpoilers();
+    QString interfaceLanguage() const { return m_interfaceLanguage; }
+    void setInterfaceLanguage(const QString &code);
     int mascotPosition() const { return m_mascotPosition; }
     void setMascotPosition(int percent);
     bool animationsEnabled() const { return m_animationsEnabled; }
@@ -312,6 +315,7 @@ signals:
     void pronunciationFormatChanged();
     void pronunciationEstimateFailed(const QString &word, const QString &error);
     void spoilersRevealedChanged();
+    void interfaceLanguageChanged();
     void mascotPositionChanged();
     void animationsEnabledChanged();
     void accentOverrideChanged();
@@ -475,6 +479,7 @@ private:
     QHash<QString, SyncResolution> m_syncResolutions;
     int m_fontSizePercent = 100;
     bool m_spoilersRevealed = false;
+    QString m_interfaceLanguage;
     int m_mascotPosition = 100;
     bool m_animationsEnabled = true;
     QString m_accentOverride;

@@ -1054,14 +1054,15 @@ void Backend::applyAnswer(QNetworkReply *reply, quint64 request, const QString &
         return;
     }
 
+    const auto provider = tr(sourceName().toUtf8().constData());
     if (networkError == QNetworkReply::OperationCanceledError) {
-        m_error = tr("%1 didn't answer. Check your connection and try again.").arg(sourceName());
+        m_error = tr("%1 didn't answer. Check your connection and try again.").arg(provider);
     } else if (code == 429) {
-        m_error = tr("%1 is limiting requests. Try again in a moment.").arg(sourceName());
+        m_error = tr("%1 is limiting requests. Try again in a moment.").arg(provider);
     } else if (code > 0) {
-        m_error = tr("%1 answered with an error (%2).").arg(sourceName()).arg(code);
+        m_error = tr("%1 answered with an error (%2).").arg(provider).arg(code);
     } else {
-        m_error = tr("Couldn't reach %1. Check your connection.").arg(sourceName());
+        m_error = tr("Couldn't reach %1. Check your connection.").arg(provider);
     }
     m_entries.clear();
     setStatus("error");
@@ -4429,6 +4430,19 @@ QString migrateAccentPreset(const QString &color)
 }
 }
 
+static bool supportedInterfaceLanguage(const QString &code)
+{
+    return code.isEmpty() || code == "en" || code == "zh-CN" || code == "zh-TW" || code == "ja";
+}
+
+void Backend::setInterfaceLanguage(const QString &code)
+{
+    if (code == m_interfaceLanguage || !supportedInterfaceLanguage(code))
+        return;
+    m_appearanceSettings.setValue("interfaceLanguage", code);
+    reloadAppearanceSettings();
+}
+
 void Backend::reloadAppearanceSettings()
 {
     m_appearanceSettings.sync();
@@ -4463,6 +4477,11 @@ void Backend::reloadAppearanceSettings()
     if (format >= 0 && format <= 2 && format != m_pronunciationFormat) {
         m_pronunciationFormat = format;
         emit pronunciationFormatChanged();
+    }
+    const QString language = m_appearanceSettings.value("interfaceLanguage").toString();
+    if (language != m_interfaceLanguage && supportedInterfaceLanguage(language)) {
+        m_interfaceLanguage = language;
+        emit interfaceLanguageChanged();
     }
     const int position = qBound(0, m_appearanceSettings.value("mascotPosition", 100).toInt(), 100);
     if (position != m_mascotPosition) {

@@ -1613,8 +1613,13 @@ private slots:
         QTemporaryDir dir;
         Backend backend(dir.path());
         Theme theme(dir.path());
-        Translator translator(dir.filePath("language"), dir.path());
+        Translator translator(dir.filePath("language"));
         QQmlEngine engine;
+        QCoreApplication::installTranslator(&translator);
+        connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+        connect(&backend, &Backend::interfaceLanguageChanged, &translator, [&] {
+            translator.setOverride(backend.interfaceLanguage());
+        });
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("translator", &translator);
@@ -1643,6 +1648,31 @@ private slots:
         QVERIFY(!settings->property("warningVisible").toBool());
         QVERIFY(!backend.spoilersRevealed());
         QVERIFY(!root->findChild<QObject *>("sentenceTimeline"));
+        auto *language = find("interfaceLanguage");
+        QVERIFY(language);
+        QCOMPARE(language->property("count").toInt(), 5);
+        const auto checkLanguage = [&](int index, QString code, QString title, QString dictionary) {
+            language->setProperty("currentIndex", index);
+            QVERIFY(QMetaObject::invokeMethod(language, "activated", Q_ARG(int, index)));
+            QCOMPARE(backend.interfaceLanguage(), code);
+            QCOMPARE(settings->property("title").toString(), title);
+            auto *tab = find("sourceTab-wiktionary");
+            QVERIFY(tab);
+            QCOMPARE(tab->property("text").toString(), dictionary);
+            QCOMPARE(QCoreApplication::translate("SourceBar", "Free Dictionary"), "Free Dictionary");
+            QCOMPARE(language->property("currentValue").toString(), code);
+        };
+        checkLanguage(2, "zh-CN", "设置", "维基词典");
+        checkLanguage(3, "zh-TW", "設定", "維基詞典");
+        checkLanguage(4, "ja", "設定", "Wiktionary");
+        QCOMPARE(Backend(dir.path()).interfaceLanguage(), "ja");
+        backend.setInterfaceLanguage("invalid");
+        QCOMPARE(backend.interfaceLanguage(), "ja");
+        checkLanguage(1, "en", "Settings", "Wiktionary");
+        write(dir.filePath("language"), "zh-CN\n");
+        checkLanguage(0, "", "设置", "维基词典");
+        checkLanguage(1, "en", "Settings", "Wiktionary");
+        QCoreApplication::removeTranslator(&translator);
         auto *map = find("sidebarOption-wordmap");
         auto *pad = find("sidebarOption-notepad");
         QVERIFY(map && pad);

@@ -1872,7 +1872,7 @@ ApplicationWindow {
 
                             Text {
                                 width: parent.width
-                                text: qsTr("Definitions from %1").arg(backend.sourceName)
+                                text: qsTr("Definitions from %1").arg(qsTr(backend.sourceName))
                                 color: sourceMouse.containsMouse ? win.accentColor : win.textSecondary
                                 font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                                 font.underline: sourceMouse.containsMouse

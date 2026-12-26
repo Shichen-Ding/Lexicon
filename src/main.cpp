@@ -134,12 +134,16 @@ int main(int argc, char *argv[])
     QQuickStyle::setStyle("Material");
 
     // Installed before anything is translated, and every qsTr() binding is
-    // re-evaluated when the Omarchy language changes.
+    // re-evaluated when the app or desktop language changes.
     Translator translator;
     app.installTranslator(&translator);
 
     Theme theme;
     Backend backend;
+
+    const auto applyLanguage = [&] { translator.setOverride(backend.interfaceLanguage()); };
+    QObject::connect(&backend, &Backend::interfaceLanguageChanged, &translator, applyLanguage);
+    applyLanguage();
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);

@@ -139,6 +139,8 @@
         <file alias="i18n/es.json">i18n/es.json</file>
         <file alias="i18n/fr.json">i18n/fr.json</file>
         <file alias="i18n/pt-BR.json">i18n/pt-BR.json</file>
+        <file>i18n/ja.json</file>
+        <file>i18n/zh-TW.json</file>
         <file alias="i18n/zh-CN.json">i18n/zh-CN.json</file>
     </qresource>
 </RCC>

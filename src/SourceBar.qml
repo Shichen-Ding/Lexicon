@@ -116,10 +116,11 @@ Item {
         DelegateModel {
             id: tabs
             model: Array.from(backend.enabledSources).concat(root.aiDefinitionAvailable
-                ? [{ id: "ai", name: qsTr("AI Definition") }] : [])
+                ? [{ id: "ai", name: "AI Definition" }] : [])
 
             delegate: AbstractButton {
                 id: chip
+                objectName: "sourceTab-" + modelData.id
                 required property var modelData
                 required property int index
                 readonly property bool ai: modelData.id === "ai"
@@ -129,7 +130,7 @@ Item {
                 width: label.implicitWidth + (root.compact ? 12 : 20)
                 height: root.tabHeight
                 hoverEnabled: true
-                text: modelData.name
+                text: qsTr(modelData.name)
                 ClickCursor { enabled: !chip.movable }
 
                 background: Rectangle {
@@ -350,7 +351,7 @@ Item {
                             Layout.fillWidth: true
                             implicitWidth: contentItem.implicitWidth + 12
                             horizontalPadding: 6
-                            text: modelData.name
+                            text: qsTr(modelData.name)
                             contentItem: RowLayout {
                                 spacing: 16
                                 Label {

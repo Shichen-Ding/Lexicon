@@ -772,6 +772,25 @@ Column {
                             SettingsCaption {
                                 text: qsTr("Try experimental features still in development.")
                             }
+                            SidebarHeading { text: qsTr("Interface language") }
+                            Dropdown {
+                                objectName: "interfaceLanguage"
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Accessible.name: qsTr("Interface language")
+                                textRole: "label"
+                                valueRole: "code"
+                                markSelection: true
+                                model: [
+                                    { label: qsTr("System"), code: "" },
+                                    { label: "English", code: "en" },
+                                    { label: "简体中文", code: "zh-CN" },
+                                    { label: "繁體中文", code: "zh-TW" },
+                                    { label: "日本語", code: "ja" }
+                                ]
+                                currentValue: backend.interfaceLanguage
+                                onActivated: backend.interfaceLanguage = currentValue
+                            }
                             SidebarHeading { text: qsTr("Sidebar") }
                             SettingsCard {
                                 contentItem: ColumnLayout {
@@ -990,7 +1009,7 @@ Column {
                                     Layout.fillWidth: true
                                     verticalPadding: 6
                                     contentItem: OptionLabel {}
-                                    text: modelData.name
+                                    text: qsTr(modelData.name)
                                     checked: backend.enabledSources.some(source => source.id === modelData.id)
                                     enabled: !checked || backend.enabledSources.length > 1
                                     onToggled: backend.setDictionaryEnabled(modelData.id, checked)
