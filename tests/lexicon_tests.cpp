@@ -2272,6 +2272,13 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(cancel && !cancel->isVisible());
         const auto before = backend.notebook();
         QSignalSpy changed(&backend, &Backend::notebookChanged);
+        QVERIFY(backend.setSentenceSourceArchived("Disco Elysium", true));
+        QCOMPARE(picker->property("displayText").toString(), "Disco Elysium");
+        QCOMPARE(picker->property("currentIndex").toInt(), -1);
+        QCOMPARE(backend.savedSentenceSource("A test."), "Disco Elysium");
+        QVERIFY(backend.setSentenceSourceArchived("Disco Elysium", false));
+        QCOMPARE(picker->property("currentIndex").toInt(), 0);
+        QCOMPARE(picker->property("displayText").toString(), "Disco Elysium");
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 0)));
         QTRY_VERIFY(!visualItem("sentenceSourcePicker"));
         QCOMPARE(changed.count(), 0);

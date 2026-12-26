@@ -625,9 +625,7 @@ Column {
                     property bool creating: false
                     property string renameFrom: ""
                     readonly property bool renaming: renameFrom.length > 0
-                    readonly property string value: creating ? newName.text.trim()
-                        : !choices.manual && editor.original && choices.archived.includes(notes.attribution(editor.original))
-                            ? notes.attribution(editor.original) : choices.selectedName
+                    readonly property string value: creating ? newName.text.trim() : choices.selectedName
 
                     Row {
                         id: caption
@@ -719,6 +717,7 @@ Column {
                         }
                         Accessible.name: qsTr("Sentence source")
                         property bool manual: false
+                        retainedSource: !manual && editor.original ? notes.attribution(editor.original) : ""
                         function suggestSource() {
                             if (manual)
                                 return
@@ -727,7 +726,7 @@ Column {
                             const name = editor.original ? notes.attribution(editor.original)
                                 : (known && backend.savedSentenceSource(text)) || picker.lastSource
                             const index = picker.names.indexOf(name)
-                            currentIndex = index < 0 ? picker.names.length : index
+                            currentIndex = archived.includes(retainedSource) ? -1 : index < 0 ? picker.names.length : index
                         }
                         Component.onCompleted: {
                             refresh()
@@ -811,7 +810,8 @@ Column {
                                 return
                             }
                             choices.manual = !choices.archived.includes(selected)
-                            choices.currentIndex = picker.names.includes(selected) ? picker.names.indexOf(selected) : picker.names.length
+                            choices.currentIndex = choices.archived.includes(selected) ? -1
+                                : picker.names.includes(selected) ? picker.names.indexOf(selected) : picker.names.length
                             picker.renameFrom = ""
                             newName.clear()
                             sentence.forceActiveFocus()

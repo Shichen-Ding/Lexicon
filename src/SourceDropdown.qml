@@ -24,13 +24,16 @@ Dropdown {
     ListModel { id: archiveOptions }
     readonly property color ink: control.Material.foreground
     readonly property color dividerColor: Qt.alpha(ink, 0.14)
-    readonly property string selectedName: names[currentIndex] ?? ""
+    // A saved attribution can outlive its place in the assignable list.
+    property string retainedSource: ""
+    readonly property string selectedName: names[currentIndex] ?? (currentIndex < 0 ? retainedSource : "")
+    displayText: currentIndex < 0 ? selectedName : currentText
     extraHeight: optionHeight * (1 + (expanded ? archived.length : 0)) + 1
     onEditOption: index => renameRequested(names[index])
 
     // Keep the model and unaffected delegates alive when a source moves.
     function refresh() {
-        const selected = selectedName
+        const selected = retainedSource || selectedName
         const creating = currentIndex === names.length + 1
         const hidden = backend.archivedSentenceSources()
         const excluded = new Set(hidden)
@@ -40,7 +43,8 @@ Dropdown {
         reconcile(options, active.concat(["-", qsTr("+ New source")]))
         names = active
         const index = active.indexOf(selected)
-        currentIndex = creating ? active.length + 1 : index >= 0 ? index : active.length
+        currentIndex = creating ? active.length + 1 : index >= 0 ? index
+            : excluded.has(retainedSource) ? -1 : active.length
         if (selected && excluded.has(selected))
             selectionArchived()
     }
@@ -149,12 +153,21 @@ Dropdown {
                 Label {
                     anchors.fill: parent
                     leftPadding: 10
-                    rightPadding: 48
+                    rightPadding: 70
                     verticalAlignment: Text.AlignVCenter
                     font: control.font
                     textFormat: Text.PlainText
                     text: parent.label
                     elide: Text.ElideRight
+                    color: Qt.alpha(control.ink, 0.68)
+                }
+                ControlsImpl.IconImage {
+                    visible: control.selectedName === parent.label
+                    source: visible ? "qrc:/icons/check.svg" : ""
+                    sourceSize: Qt.size(16, 16)
+                    anchors.right: parent.right
+                    anchors.rightMargin: 48
+                    anchors.verticalCenter: parent.verticalCenter
                     color: Qt.alpha(control.ink, 0.68)
                 }
                 MoreButton {

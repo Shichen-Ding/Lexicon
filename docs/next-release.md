@@ -1,5 +1,5 @@
 - **Performance Optimisation** In a Linux benchmark with 4,000 words, Wordbook memory use fell from **160 MiB** to **137 MiB**.
-- **Introducing Source** Group words by source and archive sources you no longer use. Restore them anytime. Try changing the sample below.
+- **Introducing Source** Group words by source and archive sources you no longer use. Saved sentences keep their labels. Try changing the sample below.
 - **Dashboard** Open Dashboard from the sidebar to see your vocabulary, saved sentences, Gold words and total active days at a glance.
 - **Bugs Squashed**
   - Changing a source keeps your place in the word list.
