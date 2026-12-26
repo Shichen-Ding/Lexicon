@@ -2260,6 +2260,8 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         auto *attribution = visualItem("editSentenceSource");
         QVERIFY(attribution);
         QCOMPARE(attribution->property("text").toString(), "Disco Elysium");
+        const auto labelPosition = center(attribution);
+        const auto initialHeight = root->findChild<QQuickItem *>("notes")->height();
         QVERIFY(QMetaObject::invokeMethod(attribution, "clicked"));
         picker = visualItem("sentenceSourcePicker");
         QVERIFY(picker);
@@ -2268,6 +2270,11 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         auto *popup = picker->property("popup").value<QObject *>();
         QVERIFY(popup);
         QTRY_VERIFY(popup->property("visible").toBool());
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QVERIFY(attribution->isVisible());
+        QCOMPARE(center(attribution), labelPosition);
+        QCOMPARE(center(picker), labelPosition);
+        QCOMPARE(root->findChild<QQuickItem *>("notes")->height(), initialHeight);
         auto *cancel = visualItem("cancelSentenceButton");
         QVERIFY(cancel && !cancel->isVisible());
         const auto before = backend.notebook();

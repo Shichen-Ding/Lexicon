@@ -2,7 +2,7 @@
 - **Introducing Source** Group words by source and archive sources you no longer use. Saved sentences keep their labels. Try changing the sample below.
 - **Dashboard** Open Dashboard from the sidebar to see your vocabulary, saved sentences, Gold words and total active days at a glance.
 - **Bugs Squashed**
-  - Changing a source keeps your place in the word list.
+  - Opening a source menu keeps the sentence and its controls in place.
   - Source edits no longer move words to the top of Recently.
   - Source actions highlight on hover and stay clear of the checkmark.
   - On Mac, update checks skip releases without a Mac download.

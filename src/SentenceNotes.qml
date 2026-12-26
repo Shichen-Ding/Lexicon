@@ -15,8 +15,9 @@ Column {
     property string source: ""
     property var sentences: []
     property bool editableAttribution: false
-    property bool sourceOnly: false
-    onOriginalSentenceChanged: if (!originalSentence) sourceOnly = false
+    property Item sourceAnchor
+    readonly property bool sourceOnly: sourceAnchor !== null
+    onOriginalSentenceChanged: if (!originalSentence) sourceAnchor = null
     property var sentenceSources: ({})
 
     function attribution(text) {
@@ -105,7 +106,7 @@ Column {
 
     // null means closed, and an empty string opens the editor for a new sentence.
     property var originalSentence: null
-    readonly property bool editing: originalSentence !== null
+    readonly property bool editing: originalSentence !== null && !sourceOnly
     spacing: 8
 
     onWordChanged: {
@@ -323,7 +324,7 @@ Column {
 
                             Row {
                                 id: sentenceActions
-                                visible: sentenceHover.hovered
+                                visible: sentenceHover.hovered || (notes.sourceOnly && savedSentence.revising)
 
                                 ToolButton {
                                     ClickCursor {}
@@ -364,6 +365,7 @@ Column {
                                     }
                                     onClicked: {
                                         deleteFailure.visible = false
+                                        notes.sourceAnchor = null
                                         notes.originalSentence = savedSentence.modelData
                                     }
                                 }
@@ -416,7 +418,7 @@ Column {
                                 visible: attributionButton.hovered
                             }
                             onClicked: {
-                                notes.sourceOnly = true
+                                notes.sourceAnchor = attributionButton
                                 notes.originalSentence = savedSentence.modelData
                             }
                         }
@@ -559,7 +561,8 @@ Column {
                 width: parent.width
                 readonly property real available: width - actions.width - 12 - caption.width - picker.spacing
                 readonly property bool stacked: available < 96
-                height: stacked ? actions.height + 4 + picker.height : Math.max(actions.height, picker.height)
+                height: notes.sourceOnly ? actions.height
+                    : stacked ? actions.height + 4 + picker.height : Math.max(actions.height, picker.height)
 
                 Row {
                     id: actions
@@ -629,6 +632,7 @@ Column {
 
                     Row {
                         id: caption
+                        visible: !notes.sourceOnly
                         spacing: 7
                         anchors.verticalCenter: parent.verticalCenter
                         opacity: 0.72
@@ -647,11 +651,14 @@ Column {
                     }
                     SourceDropdown {
                         id: choices
+                        // Use the existing label as the popup trigger without adding a second row.
+                        parent: notes.sourceAnchor ?? picker
+                        opacity: notes.sourceOnly ? 0 : 1
                         deleteColor: notes.deleteColor
                         objectName: "sentenceSourcePicker"
-                        width: Math.min(140, footer.stacked ? footer.width - caption.width - picker.spacing
+                        width: notes.sourceOnly ? parent.width : Math.min(140, footer.stacked ? footer.width - caption.width - picker.spacing
                                                            : footer.available)
-                        height: Math.max(42, font.pixelSize + 22)
+                        height: notes.sourceOnly ? parent.height : Math.max(42, font.pixelSize + 22)
                         font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                         leftPadding: mirrored ? 30 : 10
                         rightPadding: mirrored ? 10 : 30
@@ -701,6 +708,7 @@ Column {
                         Connections {
                             target: choices.popup
                             function onClosed() {
+                                Qt.callLater(choices.finishSourceMenu)
                                 if (picker.renaming || picker.creating) {
                                     newName.forceActiveFocus()
                                     if (picker.renaming)
@@ -734,6 +742,12 @@ Column {
                             if (notes.sourceOnly)
                                 Qt.callLater(openChoices)
                         }
+                        function finishSourceMenu() {
+                            if (notes.sourceOnly && !popup.visible && !confirming && !picker.renaming
+                                    && !picker.creating && !failure.visible && !sourceFailure.visible)
+                                notes.originalSentence = null
+                        }
+                        onConfirmingChanged: if (!confirming) Qt.callLater(finishSourceMenu)
                         function openChoices() {
                             if (visible && notes.sourceOnly) {
                                 forceActiveFocus()

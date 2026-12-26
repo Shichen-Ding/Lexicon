@@ -7,6 +7,7 @@ import QtQuick.Layouts
 Dropdown {
     id: control
     required property color deleteColor
+    readonly property bool confirming: confirm.visible
     property bool expanded: false
     property string menuSource: ""
     property bool archivedMenu: false
