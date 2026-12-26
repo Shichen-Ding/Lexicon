@@ -1,6 +1,6 @@
 [English](../../README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md)
 
-# <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat（词咪）
+# <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> 词咪 (Lexicat)
 
 词咪 (Lexicat) 是一款**开源桌面英语词典和词汇学习工具**，支持 Windows、macOS 和 Arch Linux（包括 Omarchy）。阅读时遇到好句子，可以把它存到单词对应的义项下，再用自己收集的例句练习。
 
