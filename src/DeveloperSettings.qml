@@ -6,6 +6,8 @@ import "Typography.js" as Typography
 
 ColumnLayout {
     id: panel
+    required property var testTime
+    signal testTimeRequested(var value)
     signal previewRequested(string page)
     signal noticeRequested(string kind)
     signal replayWarning()
@@ -50,6 +52,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 implicitHeight: 69
                 DictionaryMascot {
+                    objectName: "mascotPreview"
+                    testTime: panel.testTime
                     width: 93
                     height: 69
                     x: (parent.width - width) * backend.mascotPosition / 100
@@ -67,6 +71,39 @@ ColumnLayout {
                 stepSize: 1
                 value: backend.mascotPosition
                 onMoved: backend.mascotPosition = Math.round(value)
+            }
+            Switch {
+                objectName: "mascotClockSwitch"
+                text: qsTr("Test mascot time")
+                checked: !!panel.testTime
+                onToggled: panel.testTimeRequested(checked ? new Date() : null)
+            }
+            TextField {
+                id: clockInput
+                objectName: "mascotClockInput"
+                Layout.fillWidth: true
+                visible: !!panel.testTime
+                Accessible.name: qsTr("Mascot month, day and 24-hour time")
+                inputMask: "99-99 \\| 99:99;_"
+                selectByMouse: true
+                property bool invalid: false
+                onVisibleChanged: if (visible) {
+                    text = Qt.formatDateTime(panel.testTime, "MM-dd | HH:mm")
+                    invalid = false
+                }
+                onTextEdited: {
+                    const parts = /^(\d{2})-(\d{2}) \| (\d{2}):(\d{2})$/.exec(text)
+                    // Use a leap year so February 29 can always be previewed.
+                    const date = parts && new Date(2000, Number(parts[1]) - 1, Number(parts[2]),
+                                                  Number(parts[3]), Number(parts[4]))
+                    invalid = !date || Qt.formatDateTime(date, "MM-dd | HH:mm") !== text
+                    if (!invalid) panel.testTimeRequested(date)
+                }
+            }
+            SettingsCaption {
+                visible: !!panel.testTime
+                text: clockInput.invalid ? qsTr("Enter a valid date and time (MM-DD | HH:mm).")
+                                         : qsTr("MM-DD | HH:mm · Mascot only. Resets on restart.")
             }
         }
     }

@@ -849,6 +849,7 @@ ApplicationWindow {
 
         DictionaryMascot {
             objectName: "dictionaryMascot"
+            testTime: notebook.mascotTestTime
             visible: win.recentPage && width > 0
             accent: win.accentColor
             ink: theme.accentForeground

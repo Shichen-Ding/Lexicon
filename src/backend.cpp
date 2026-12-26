@@ -4464,7 +4464,7 @@ void Backend::reloadAppearanceSettings()
         m_pronunciationFormat = format;
         emit pronunciationFormatChanged();
     }
-    const int position = qBound(0, m_appearanceSettings.value("mascotPosition", 6).toInt(), 100);
+    const int position = qBound(0, m_appearanceSettings.value("mascotPosition", 100).toInt(), 100);
     if (position != m_mascotPosition) {
         m_mascotPosition = position;
         emit mascotPositionChanged();

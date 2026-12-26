@@ -1264,12 +1264,12 @@ private slots:
         QTRY_COMPARE(window->contentItem()->width(), 820.0);
         const QPointF pos = cat->mapToScene(QPointF());
         const auto travel = cat->property("availableWidth").toReal() - cat->width();
-        QVERIFY(qAbs(pos.x() - rail->width() - travel * 0.06) < 1);
-        backend.setMascotPosition(100);
-        QTRY_VERIFY(qAbs(cat->x() - rail->width() - travel) < 1);
+        QVERIFY(qAbs(pos.x() - rail->width() - travel) < 1);
+        backend.setMascotPosition(23);
+        QTRY_VERIFY(qAbs(cat->x() - rail->width() - travel * 0.23) < 1);
         Backend reopened(dir.path());
-        QCOMPARE(reopened.mascotPosition(), 100);
-        backend.setMascotPosition(6);
+        QCOMPARE(reopened.mascotPosition(), 23);
+        backend.setMascotPosition(100);
         const auto gap = window->height() - pos.y() - 0.924 * cat->height();
         QVERIFY(gap >= 12 && gap <= 16);
         for (const auto &color : {QString("#f1a570"), QString("#143050")}) {
@@ -1298,6 +1298,35 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(cat->property("earShift").toReal(), 0.0, 1500);
         backend.setAnimationsEnabled(false);
         QVERIFY(!cat->property("motionEnabled").toBool());
+        backend.revealSpoilers();
+        auto *settings = root->findChild<QObject *>("settingsDialog");
+        QVERIFY(settings);
+        settings->setProperty("section", settings->property("developerSection"));
+        QVERIFY(QMetaObject::invokeMethod(settings, "open"));
+        QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
+        auto *toggle = root->findChild<QObject *>("mascotClockSwitch");
+        auto *input = root->findChild<QObject *>("mascotClockInput");
+        auto *preview = root->findChild<QObject *>("mascotPreview");
+        QVERIFY(input && preview);
+        toggle->setProperty("checked", true);
+        QVERIFY(QMetaObject::invokeMethod(toggle, "toggled"));
+        const auto editTime = [&](const QString &value, bool invalid) {
+            input->setProperty("text", value);
+            QVERIFY(QMetaObject::invokeMethod(input, "textEdited"));
+            QCOMPARE(input->property("invalid").toBool(), invalid);
+            QCOMPARE(preview->property("localTime").toDateTime(), cat->property("localTime").toDateTime());
+        };
+        editTime("12-24 | 19:30", false);
+        QVERIFY(cat->property("lit").toBool() && cat->property("festive").toBool());
+        editTime("02-30 | 10:00", true);
+        editTime("01-01 | 24:00", true);
+        QVERIFY(cat->property("lit").toBool() && cat->property("festive").toBool());
+        editTime("02-29 | 00:00", false);
+        QVERIFY(cat->property("sleeping").toBool() && !cat->property("festive").toBool());
+        toggle->setProperty("checked", false);
+        QVERIFY(QMetaObject::invokeMethod(toggle, "toggled"));
+        QVERIFY(qAbs(cat->property("localTime").toDateTime().secsTo(QDateTime::currentDateTime())) < 5);
+        QVERIFY(QMetaObject::invokeMethod(settings, "close"));
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
     }

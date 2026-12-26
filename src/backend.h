@@ -475,7 +475,7 @@ private:
     QHash<QString, SyncResolution> m_syncResolutions;
     int m_fontSizePercent = 100;
     bool m_spoilersRevealed = false;
-    int m_mascotPosition = 6;
+    int m_mascotPosition = 100;
     bool m_animationsEnabled = true;
     QString m_accentOverride;
     int m_wordbookSortOrder = 0;

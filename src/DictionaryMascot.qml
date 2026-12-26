@@ -8,6 +8,8 @@ Canvas {
     required property bool motionEnabled
     property real earShift: 0
 
+    property var testTime: null
+    onTestTimeChanged: if (visible) refreshClock()
     property date localTime: new Date()
     readonly property int hour: localTime.getHours()
     readonly property bool sleeping: hour >= 22 || hour < 7
@@ -15,6 +17,11 @@ Canvas {
     readonly property bool festive: localTime.getMonth() === 11 && localTime.getDate() >= 24
 
     function refreshClock() {
+        if (testTime) {
+            boundary.stop()
+            localTime = testTime
+            return
+        }
         const now = new Date()
         localTime = now
         const next = new Date(now.getTime())

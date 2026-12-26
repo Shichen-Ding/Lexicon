@@ -12,6 +12,8 @@ Column {
     id: notebook
     required property QtObject sentenceEditors
     required property NavigationModel navigationModel
+    // Retain the test clock when the Developer settings loader closes.
+    property var mascotTestTime: null
     property string selectedWord: ""
     property real viewportHeight: 0
     property int headingSearchGap: 16
@@ -832,6 +834,8 @@ Column {
                         visible: settingsDialog.section === settingsDialog.developerSection && !settingsDialog.warningVisible
                         active: settingsDialog.visible && visible
                         sourceComponent: DeveloperSettings {
+                            testTime: notebook.mascotTestTime
+                            onTestTimeRequested: value => notebook.mascotTestTime = value
                             onPreviewRequested: page => notebook.startPreview(page)
                             onNoticeRequested: kind => notebook.noticeRequested(kind)
                             onReplayWarning: {
