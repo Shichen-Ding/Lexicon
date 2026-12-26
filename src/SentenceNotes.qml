@@ -532,13 +532,14 @@ Column {
                 objectName: "sentenceDraft"
                 font.family: lexiconTextFamily
                 width: editor.width
-                placeholderText: qsTr("Paste or type a source sentence")
+                readonly property bool compact: width <= 300
+                placeholderText: compact ? qsTr("Source sentence") : qsTr("Paste or type a source sentence")
                 Accessible.name: editor.original.length ? qsTr("Edit sentence") : placeholderText
                 wrapMode: TextEdit.Wrap
                 font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
                 topPadding: 18
                 bottomPadding: 14
-                height: Math.max(editor.original.length ? 72 : 132,
+                height: Math.max(editor.original.length ? 72 : compact ? 84 : 132,
                                  contentHeight + topPadding + bottomPadding)
 
                 onTextChanged: {
@@ -607,7 +608,7 @@ Column {
                     Button {
                         ClickCursor {}
                         objectName: "cancelSentenceButton"
-                        visible: !notes.sourceOnly || picker.creating || picker.renaming
+                        visible: !notes.sourceOnly
                         text: qsTr("Cancel")
                         flat: true
                         onClicked: {
@@ -704,14 +705,16 @@ Column {
                             picker.creating = false
                             picker.renameFrom = name
                             newName.text = picker.renameFrom
-                            newName.forceActiveFocus()
-                            newName.selectAll()
+                            if (!notes.sourceOnly) {
+                                newName.forceActiveFocus()
+                                newName.selectAll()
+                            }
                         }
                         Connections {
                             target: choices.popup
                             function onClosed() {
                                 Qt.callLater(choices.finishSourceMenu)
-                                if (picker.renaming || picker.creating) {
+                                if (!notes.sourceOnly && (picker.renaming || picker.creating)) {
                                     newName.forceActiveFocus()
                                     if (picker.renaming)
                                         newName.selectAll()
@@ -763,9 +766,10 @@ Column {
                                 newName.clear()
                             }
                             picker.creating = index === picker.names.length + 1
-                            if (picker.creating)
-                                newName.forceActiveFocus()
-                            else if (notes.sourceOnly && picker.value === notes.attribution(editor.original))
+                            if (picker.creating) {
+                                if (!notes.sourceOnly)
+                                    newName.forceActiveFocus()
+                            } else if (notes.sourceOnly && picker.value === notes.attribution(editor.original))
                                 notes.originalSentence = null
                             else if (notes.sourceOnly)
                                 editor.applySource()
@@ -774,16 +778,50 @@ Column {
                 }
             }
 
+            // A Wordbook label may sit at the very bottom of a clipped card.
+            // Present the same form on the window overlay for source-only edits.
+            Popup {
+                id: sourceForm
+                objectName: "sourceNamePopup"
+                parent: Overlay.overlay
+                anchors.centerIn: parent
+                modal: true
+                focus: true
+                padding: 16
+                width: Math.min(420, (parent?.width ?? 444) - 24)
+                visible: notes.sourceOnly && !choices.popup.visible && (picker.creating || picker.renaming)
+                enter.enabled: notes.motionEnabled
+                exit.enabled: notes.motionEnabled
+                onOpened: {
+                    newName.forceActiveFocus()
+                    if (picker.renaming)
+                        newName.selectAll()
+                }
+                onClosed: if (notes.sourceOnly && (picker.creating || picker.renaming))
+                    notes.originalSentence = null
+                background: Rectangle {
+                    radius: Math.min(theme.radius, 12)
+                    color: notes.Material.dialogColor
+                    border.color: Qt.alpha(notes.neutralInk, 0.16)
+                }
+                contentItem: Column {
+                    id: sourceFields
+                    spacing: 6
+                }
+            }
+
             GridLayout {
+                parent: notes.sourceOnly ? sourceFields : editor
                 visible: picker.creating || picker.renaming
                 width: parent.width
-                columns: width >= saveSource.implicitWidth + 150 ? 2 : 1
+                columns: width >= saveSource.implicitWidth + (notes.sourceOnly ? cancelSource.implicitWidth + 8 : 150) ? 2 : 1
                 columnSpacing: 8
                 rowSpacing: 0
 
                 TextField {
                     id: newName
                     objectName: "sentenceSourceName"
+                    Layout.columnSpan: notes.sourceOnly ? parent.columns : 1
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     maximumLength: 128
@@ -791,6 +829,15 @@ Column {
                     Accessible.name: placeholderText
                     onTextChanged: sourceFailure.visible = false
                     onAccepted: if (saveSource.enabled) saveSource.click()
+                }
+
+                Button {
+                    id: cancelSource
+                    visible: notes.sourceOnly
+                    text: qsTr("Cancel")
+                    flat: true
+                    ClickCursor {}
+                    onClicked: sourceForm.close()
                 }
 
                 Button {
@@ -856,6 +903,7 @@ Column {
 
             Label {
                 id: sourceFailure
+                parent: sourceForm.visible ? sourceFields : editor
                 width: parent.width
                 visible: false
                 text: qsTr("Could not save the source. Try again.")

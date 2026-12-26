@@ -166,6 +166,7 @@ Column {
             id: part
             property bool expanded: false
             readonly property int extraCount: modelData.senses.length - senseOrder.visibleCount
+            onVisibleChanged: if (visible) senseOrder.prioritizeSaved()
             readonly property string partOfSpeech: modelData.partOfSpeech || ""
             width: parent.width
             spacing: 12

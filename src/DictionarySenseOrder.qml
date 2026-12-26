@@ -1,7 +1,7 @@
 import QtQuick
 
-// Only reorder display indices. Moving rows keeps editors and pending AI
-// requests attached to their original sense when a sentence is saved.
+// Keep matches live for edits, but freeze display order and the fold boundary
+// until the next visit so saving a sentence never moves the current definition.
 ListModel {
     required property var senses
     required property var savedSenses
@@ -16,13 +16,14 @@ ListModel {
         return senses.map(sense => saved.get(sense.definition.trim()))
     }
 
-    readonly property var recorded: matches.map(sense => (sense?.sentences?.length ?? 0) > 0)
-    readonly property int visibleCount: Math.max(1, recorded.filter(Boolean).length)
+    property int visibleCount: 1
 
-    onRecordedChanged: {
+    Component.onCompleted: prioritizeSaved()
+    function prioritizeSaved() {
         const first = []
         const rest = []
-        recorded.forEach((hasSentences, i) => (hasSentences ? first : rest).push(i))
+        matches.forEach((sense, i) => (sense?.sentences?.length ? first : rest).push(i))
+        visibleCount = Math.max(1, first.length)
         const indices = first.concat(rest)
         if (count !== indices.length) {
             clear()

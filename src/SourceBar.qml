@@ -9,7 +9,7 @@ import "Typography.js" as Typography
 // on screen and asks the new source for it.
 Item {
     id: root
-    implicitHeight: Math.max(sources.implicitHeight, actions.y + actions.height)
+    implicitHeight: actions.visible ? Math.max(sources.implicitHeight, actions.y + actions.height) : sources.implicitHeight
     implicitWidth: sources.implicitWidth + 6 + actions.width
     property bool editing: false
     onVisibleChanged: if (!visible) editing = false
@@ -28,6 +28,7 @@ Item {
     signal dictionarySelected(string source)
     signal aiDefinitionSelected()
 
+    readonly property bool compact: width <= 300
     readonly property int tabHeight: Math.max(29, Typography.scaled(13, backend.fontSizePercent, Window.window) + 14)
     readonly property string selectedSource: showingAiDefinition ? "ai" : backend.source
 
@@ -125,7 +126,7 @@ Item {
                 readonly property real selectionCoverage: sourceSelection.coverage(chip)
                 Accessible.name: text
                 Accessible.selected: root.selectedSource === modelData.id
-                width: label.implicitWidth + 20
+                width: label.implicitWidth + (root.compact ? 12 : 20)
                 height: root.tabHeight
                 hoverEnabled: true
                 text: modelData.name
@@ -238,6 +239,12 @@ Item {
                 Keys.onLeftPressed: sources.focusSource(index, Qt.application.layoutDirection === Qt.RightToLeft ? 1 : -1)
                 Keys.onRightPressed: sources.focusSource(index, Qt.application.layoutDirection === Qt.RightToLeft ? -1 : 1)
                 Keys.onReturnPressed: clicked()
+                Keys.onMenuPressed: root.editing = true
+                onPressAndHold: if (!actions.visible) root.editing = true
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: root.editing = true
+                }
                 onClicked: {
                     if (ai)
                         root.aiDefinitionSelected()
@@ -291,6 +298,7 @@ Item {
 
     Row {
         id: actions
+        visible: root.editing || (!root.compact && !wrapped && sources.implicitHeight <= root.tabHeight + 8)
         readonly property bool wrapped: sources.implicitWidth + 6 + width > root.width
         x: wrapped ? 0 : sources.implicitWidth + 6
         y: wrapped ? sources.implicitHeight + 3 : 4

@@ -2,7 +2,6 @@
 - **Introducing Source** Group words by source and archive sources you no longer use. Saved sentences keep their labels. Try the sample menu.
 - **Dashboard** Open Dashboard from the sidebar to see your vocabulary, saved sentences, Gold words and total active days at a glance.
 - **Bugs Squashed**
-  - Opening a source menu keeps the sentence and its controls in place.
-  - Source edits no longer move words to the top of Recently.
-  - Hovering a source label no longer recolours the whole menu.
+  - Saving a sentence keeps its definition in place until you reopen the entry.
+  - Dictionary controls take up less space in narrow windows.
   - On Mac, update checks skip releases without a Mac download.

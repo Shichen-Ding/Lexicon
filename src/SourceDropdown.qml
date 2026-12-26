@@ -181,6 +181,7 @@ Dropdown {
         }
         MenuItem {
             id: create
+            objectName: "newSourceAction"
             width: parent.width
             height: control.optionHeight
             font: control.font

@@ -939,9 +939,14 @@ private slots:
         QCOMPARE(indices(), QList<int>({3, 0, 1, 2}));
         QCOMPARE(order->property("visibleCount").toInt(), 1);
         order->setProperty("savedSenses", QVariantList{fourth, third, other, empty});
+        QCOMPARE(indices(), QList<int>({3, 0, 1, 2}));
+        QCOMPARE(order->property("visibleCount").toInt(), 1);
+        QVERIFY(QMetaObject::invokeMethod(order.data(), "prioritizeSaved"));
         QCOMPARE(indices(), QList<int>({2, 3, 0, 1}));
         QCOMPARE(order->property("visibleCount").toInt(), 2);
         order->setProperty("savedSenses", QVariantList{empty, other});
+        QCOMPARE(indices(), QList<int>({2, 3, 0, 1}));
+        QVERIFY(QMetaObject::invokeMethod(order.data(), "prioritizeSaved"));
         QCOMPARE(indices(), QList<int>({0, 1, 2, 3}));
         QCOMPARE(order->property("visibleCount").toInt(), 1);
     }
@@ -2362,6 +2367,7 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QTRY_VERIFY(center(picker).y() > center(save).y());
         draft = root->findChild<QQuickItem *>("sentenceDraft");
         QVERIFY(draft);
+        QTRY_VERIFY(draft->height() < 120);
         draft->setProperty("text", "Another test.");
         QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
         QTRY_VERIFY(!root->findChild<QQuickItem *>("sentenceSourcePicker"));
@@ -2377,6 +2383,32 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 2)));
         draft->setProperty("text", "Another test. ");
         QCOMPARE(picker->property("currentText").toString(), "-");
+        QVERIFY(QMetaObject::invokeMethod(visualItem("cancelSentenceButton"), "clicked"));
+        QTRY_VERIFY(!visualItem("sentenceSourcePicker"));
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        window->resize(340, 380);
+        notes->setY(160);
+        QTRY_VERIFY(visualItem("editSentenceSource"));
+        auto *label = visualItem("editSentenceSource");
+        const auto sentence = label->property("text").toString() == "-" ? "A test." : "Another test.";
+        QVERIFY(QMetaObject::invokeMethod(label, "clicked"));
+        picker = visualItem("sentenceSourcePicker");
+        QVERIFY(picker);
+        popup = picker->property("popup").value<QObject *>();
+        QTRY_VERIFY(popup->property("opened").toBool());
+        auto *create = visualItem("newSourceAction");
+        QVERIFY(create);
+        QTest::mouseClick(window, Qt::LeftButton, {}, center(create).toPoint());
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QTRY_VERIFY(visualItem("sentenceSourceName") && visualItem("sentenceSourceName")->hasActiveFocus());
+        name = visualItem("sentenceSourceName");
+        saveSource = visualItem("saveSourceButton");
+        QVERIFY(saveSource && saveSource->isVisible());
+        QVERIFY(center(name).y() > 0 && center(saveSource).y() < window->height());
+        name->setProperty("text", "New book");
+        QTRY_VERIFY(saveSource->isEnabled());
+        QTest::mouseClick(window, Qt::LeftButton, {}, center(saveSource).toPoint());
+        QTRY_COMPARE(backend.savedSentenceSource(sentence), "New book");
     }
 
     void sentenceTimelineSeparatesLegacyCluesFromTextEdits()
