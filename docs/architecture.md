@@ -14,6 +14,16 @@ Lexicat is a Qt 6 application. C++17 owns persistent state, dictionary requests 
 
 [Main.qml](../src/Main.qml) owns the desktop window and its shared scrolling area. [NavigationModel.qml](../src/NavigationModel.qml) supplies navigation choices. Optional pages use loaders. Check both first activation and a return visit when changing those pages. Keeping an editor draft or an exercise alive can matter more than the memory saved by unloading it.
 
+## Dictionary mascot and desktop icon
+
+[Main.qml](../src/Main.qml) shows [DictionaryMascot.qml](../src/DictionaryMascot.qml) only when `win.recentPage` is true (idle Dictionary outside sentence mode). The mascot sits outside the scroll view, 6% of the way across the space available after the navigation rail. It shrinks to fit below recent searches and leaves about 14 logical pixels below the book. The bottom-right version footer keeps its own layout.
+
+The QML Canvas draws the cat in the original SVG’s 100 × 100 coordinate system. The book uses the live accent and the page marks use `theme.accentForeground`. A tap triggers two ear wiggles over 850 ms when animations are enabled. Hiding the mascot or disabling motion restores the resting pose. There is no idle animation or polling. The [idleDictionaryMascot test](../tests/lexicon_tests.cpp) covers layout, colour changes, motion and navigation.
+
+The [official SVG](../pkgbuild/lexicon.svg) keeps its teal book and original `viewBox="0 0 100 100"`. The [README](../README.md) displays it directly, and the [Arch package](../pkgbuild/PKGBUILD) installs it as `lexicon.svg`. The launcher still uses the stable [desktop entry](../pkgbuild/lexicon.desktop) identifier `Icon=lexicon`.
+
+**Local Omarchy override.** On the development desktop, `~/.local/share/icons/hicolor/scalable/apps/lexicon.svg` uses `viewBox="10 13.25 80 80"`. Cropping transparent padding makes the cat 25% larger at the same launcher size. This change exists only in the user’s icon copy. Preserve the tighter viewBox when refreshing that copy from the official artwork. If the launcher caches the old image, run `gtk-update-icon-cache -ft ~/.local/share/icons/hicolor` and then `omarchy restart shell`.
+
 ## Follow a sentence from lookup to disk
 
 1. **Look up a word.** [SearchBar.qml](../src/SearchBar.qml) collects input. [backend.cpp](../src/backend.cpp) coordinates requests. [dictionary.cpp](../src/dictionary.cpp) parses provider responses into entries with parts of speech and senses.
