@@ -860,10 +860,13 @@ ApplicationWindow {
                 : scroll.height
             readonly property real footerSpace: versionFooter.Layout.topMargin
                 + versionFooter.height + win.footerMargin
-            width: Math.floor(Math.min(100, Math.max(0, freeSpace + footerSpace - 16) / 0.8))
-            height: width
+            readonly property real availableWidth: Math.max(0, parent.width - navigationRail.width
+                - versionFooter.width - win.pageMargin - 6)
+            height: Math.floor(Math.min(115, availableWidth * 115 / 155,
+                                        Math.max(0, freeSpace + footerSpace - 16) / 0.85))
+            width: height * 155 / 115
             anchors.left: navigationRail.right
-            anchors.leftMargin: Math.round((parent.width - navigationRail.width - width) * 0.06)
+            anchors.leftMargin: Math.round((availableWidth - width) * backend.mascotPosition / 100)
             anchors.bottom: parent.bottom
             // The SVG includes about 8% transparent space below the book.
             anchors.bottomMargin: 14 - Math.round(height * 0.08)

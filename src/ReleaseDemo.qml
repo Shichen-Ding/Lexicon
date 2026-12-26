@@ -20,6 +20,7 @@ Pane {
     // Match the draft's Markdown headings. Other release notes remain readable as text.
     readonly property Component example: ({
         "Performance Optimisation": measurements.length === 2 ? memory : null,
+        "Meet Lexicat": mascotExample,
         "Introducing Source": sourceExample,
         "Meaning Match": match,
         "Practice goals": goals,
@@ -39,6 +40,21 @@ Pane {
     contentItem: Loader {
         active: demo.visible
         sourceComponent: demo.example
+    }
+
+    Component {
+        id: mascotExample
+        Item {
+            implicitHeight: 115
+            DictionaryMascot {
+                anchors.centerIn: parent
+                width: 155
+                height: 115
+                accent: theme.accent
+                ink: theme.accentForeground
+                motionEnabled: demo.motionEnabled
+            }
+        }
     }
 
     component SampleButton: Button {

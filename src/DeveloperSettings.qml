@@ -42,6 +42,35 @@ ColumnLayout {
         text: qsTr("Preview locked features and replay notifications.")
     }
 
+    Heading { text: qsTr("Dictionary mascot position") + " · " + backend.mascotPosition + "%" }
+    SettingsCard {
+        padding: 10
+        contentItem: ColumnLayout {
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: 69
+                DictionaryMascot {
+                    width: 93
+                    height: 69
+                    x: (parent.width - width) * backend.mascotPosition / 100
+                    accent: theme.accent
+                    ink: theme.accentForeground
+                    motionEnabled: false
+                }
+            }
+            Slider {
+                objectName: "mascotPositionSlider"
+                Layout.fillWidth: true
+                Accessible.name: qsTr("Dictionary mascot position")
+                from: 0
+                to: 100
+                stepSize: 1
+                value: backend.mascotPosition
+                onMoved: backend.mascotPosition = Math.round(value)
+            }
+        }
+    }
+
     Heading { text: qsTr("Practice") }
     SettingsCard {
         contentItem: ColumnLayout {

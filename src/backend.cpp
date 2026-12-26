@@ -4464,6 +4464,11 @@ void Backend::reloadAppearanceSettings()
         m_pronunciationFormat = format;
         emit pronunciationFormatChanged();
     }
+    const int position = qBound(0, m_appearanceSettings.value("mascotPosition", 6).toInt(), 100);
+    if (position != m_mascotPosition) {
+        m_mascotPosition = position;
+        emit mascotPositionChanged();
+    }
     const bool revealed = m_appearanceSettings.value("spoilersRevealed", false).toBool();
     if (revealed != m_spoilersRevealed) {
         m_spoilersRevealed = revealed;
@@ -4474,6 +4479,14 @@ void Backend::reloadAppearanceSettings()
         m_animationsEnabled = animations;
         emit animationsEnabledChanged();
     }
+}
+
+void Backend::setMascotPosition(int percent)
+{
+    if (percent < 0 || percent > 100 || percent == m_mascotPosition)
+        return;
+    m_appearanceSettings.setValue("mascotPosition", percent);
+    reloadAppearanceSettings();
 }
 
 void Backend::revealSpoilers()

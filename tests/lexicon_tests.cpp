@@ -1257,14 +1257,19 @@ private slots:
         auto *rail = root->findChild<QQuickItem *>("navigationRail");
         QVERIFY(window && cat && rail);
         window->resize(360, 360);
-        QTRY_VERIFY(cat->isVisible() && cat->width() > 0 && cat->width() < 100);
+        QTRY_VERIFY(cat->isVisible() && cat->width() > 0 && cat->width() < 155);
         window->resize(820, 680);
         backend.clearHistory();
-        QTRY_COMPARE(cat->width(), 100.0);
+        QTRY_COMPARE(cat->width(), 155.0);
         QTRY_COMPARE(window->contentItem()->width(), 820.0);
         const QPointF pos = cat->mapToScene(QPointF());
-        const auto travel = window->width() - rail->width() - cat->width();
+        const auto travel = cat->property("availableWidth").toReal() - cat->width();
         QVERIFY(qAbs(pos.x() - rail->width() - travel * 0.06) < 1);
+        backend.setMascotPosition(100);
+        QTRY_VERIFY(qAbs(cat->x() - rail->width() - travel) < 1);
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.mascotPosition(), 100);
+        backend.setMascotPosition(6);
         const auto gap = window->height() - pos.y() - 0.924 * cat->height();
         QVERIFY(gap >= 12 && gap <= 16);
         for (const auto &color : {QString("#f1a570"), QString("#143050")}) {
@@ -1273,6 +1278,20 @@ private slots:
             QCOMPARE(cat->property("ink").value<QColor>(), QColor(theme.accentForeground()));
         }
         QVERIFY(QTest::qWaitForWindowExposed(window));
+        const auto checkScene = [&](QDate date, QTime time, bool sleeping, bool lit, bool festive) {
+            QVERIFY(cat->setProperty("localTime", QDateTime(date, time)));
+            QCOMPARE(cat->property("sleeping").toBool(), sleeping);
+            QCOMPARE(cat->property("lit").toBool(), lit);
+            QCOMPARE(cat->property("festive").toBool(), festive);
+            QCOMPARE(cat->mapToScene(QPointF()), pos);
+            QTest::qWait(35);
+        };
+        checkScene({2026, 12, 23}, {23, 59}, true, false, false);
+        checkScene({2026, 12, 24}, {0, 0}, true, false, true);
+        checkScene({2026, 12, 24}, {7, 0}, false, false, true);
+        checkScene({2026, 12, 31}, {22, 0}, true, false, true);
+        checkScene({2027, 1, 1}, {0, 0}, true, false, false);
+        checkScene({2027, 12, 24}, {19, 0}, false, true, true);
         const auto center = cat->mapToScene(cat->boundingRect().center()).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, {}, center);
         QTRY_VERIFY_WITH_TIMEOUT(cat->property("earShift").toReal() != 0, 500);

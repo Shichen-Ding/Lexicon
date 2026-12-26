@@ -16,9 +16,9 @@ Lexicat is a Qt 6 application. C++17 owns persistent state, dictionary requests 
 
 ## Dictionary mascot and desktop icon
 
-[Main.qml](../src/Main.qml) shows [DictionaryMascot.qml](../src/DictionaryMascot.qml) only when `win.recentPage` is true (idle Dictionary outside sentence mode). The mascot sits outside the scroll view, 6% of the way across the space available after the navigation rail. It shrinks to fit below recent searches and leaves about 14 logical pixels below the book. The bottom-right version footer keeps its own layout.
+[Main.qml](../src/Main.qml) shows [DictionaryMascot.qml](../src/DictionaryMascot.qml) only when `win.recentPage` is true (idle Dictionary outside sentence mode). The mascot sits outside the scroll view, with 14 logical pixels below the book. It shrinks to fit below recent searches and reserves space for the version footer. The Developer slider moves the scene across the remaining space. The backend saves the percentage in appearance settings (default 6%).
 
-The QML Canvas draws the cat in the original SVG’s 100 × 100 coordinate system. The book uses the live accent and the page marks use `theme.accentForeground`. A tap triggers two ear wiggles over 850 ms when animations are enabled. Hiding the mascot or disabling motion restores the resting pose. There is no idle animation or polling. The [idleDictionaryMascot test](../tests/lexicon_tests.cpp) covers layout, colour changes, motion and navigation.
+The QML Canvas uses a shared 155 × 115 coordinate system. The lamp, book and sleep marks use the live accent. A one-shot timer follows local midnight, 07:00 (reading), 19:00 (lamp on) and 22:00 (sleep). Showing the scene or reactivating the app refreshes the clock. Fixed-colour holiday decorations appear December 24–31. A tap while reading triggers two ear wiggles over 850 ms when animations are enabled. Hiding the mascot, sleeping or disabling motion restores the resting pose. See [idleDictionaryMascot](../tests/lexicon_tests.cpp).
 
 The [official SVG](../pkgbuild/lexicon.svg) keeps its teal book and original `viewBox="0 0 100 100"`. The [README](../README.md) displays it directly, and the [Arch package](../pkgbuild/PKGBUILD) installs it as `lexicon.svg`. The launcher still uses the stable [desktop entry](../pkgbuild/lexicon.desktop) identifier `Icon=lexicon`.
 
