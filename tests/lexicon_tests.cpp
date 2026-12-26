@@ -1479,19 +1479,22 @@ private slots:
         QCOMPARE(session->property("section").toString(), "essay");
     }
 
-    void longDefinitionRevealsSentenceDraft_data()
+    void dictionarySentenceDraftVisibility_data()
     {
         QTest::addColumn<bool>("animate");
         QTest::addColumn<bool>("interrupt");
-        QTest::newRow("animated") << true << false;
-        QTest::newRow("wheel") << true << true;
-        QTest::newRow("motion disabled") << false << false;
+        QTest::addColumn<bool>("shortDefinition");
+        QTest::newRow("short definition") << true << false << true;
+        QTest::newRow("animated") << true << false << false;
+        QTest::newRow("wheel") << true << true << false;
+        QTest::newRow("motion disabled") << false << false << false;
     }
 
-    void longDefinitionRevealsSentenceDraft()
+    void dictionarySentenceDraftVisibility()
     {
         QFETCH(bool, animate);
         QFETCH(bool, interrupt);
+        QFETCH(bool, shortDefinition);
         QTemporaryDir dir;
         Backend backend(dir.path());
         backend.setAnimationsEnabled(animate);
@@ -1512,7 +1515,8 @@ private slots:
         window->resize(380, 640);
         auto *result = root->findChild<QQuickItem *>("dictionaryResult");
         QVERIFY(result);
-        const QVariantMap sense{{"definition", QString("A difficult situation. ").repeated(40)}};
+        const QVariantMap sense{{"definition", shortDefinition ? QString("To announce or declare.")
+            : QString("A difficult situation. ").repeated(40)}};
         const QVariantMap entry{{"partOfSpeech", "noun"}, {"senses", QVariantList{sense}}};
         result->setProperty("entries", QVariantList{entry});
         const auto find = [result](const QString &name) -> QQuickItem * {
@@ -1526,7 +1530,9 @@ private slots:
             return nullptr;
         };
         QTRY_VERIFY(find("addSentenceButton"));
-        QTRY_VERIFY(result->height() > window->height());
+        QTRY_VERIFY(result->width() > 0 && result->width() < window->width());
+        if (!shortDefinition)
+            QTRY_VERIFY(result->height() > window->height());
         auto *add = find("addSentenceButton");
         const auto center = add->mapToScene(add->boundingRect().center()).toPoint();
         QTest::mouseMove(window, QPoint(5, 5));
@@ -1540,6 +1546,14 @@ private slots:
             return draft->mapToItem(result, QPointF()).y() - result->property("viewportTop").toReal();
         };
         auto *editor = draft->parentItem();
+        if (shortDefinition) {
+            QTRY_VERIFY(draft->hasActiveFocus());
+            QCOMPARE(result->property("viewportTop").toReal(), initial);
+            QCOMPARE(editor->opacity(), 1.);
+            QVERIFY(draftTop() + draft->height() <= result->property("viewportHeight").toReal());
+            QVERIFY(draftTop() + editor->height() > result->property("viewportHeight").toReal());
+            return;
+        }
         if (animate) {
             QCOMPARE(editor->opacity(), 0.);
             QTRY_VERIFY(result->property("viewportTop").toReal() > initial);

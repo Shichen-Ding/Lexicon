@@ -1144,6 +1144,13 @@ ApplicationWindow {
                     additionScroll.cancel()
                     const flick = contentItem
                     const top = editor.mapToItem(flick.contentItem, 0, 0).y
+                    // A stacked source picker alone should not push a short definition out of view.
+                    if (top >= flick.contentY + header &&
+                        top + editor.inputHeight <= flick.contentY + flick.height - footer) {
+                        editor.opacity = 1
+                        editor.focusInput()
+                        return
+                    }
                     const bottom = top + editor.height + footer + 16
                     const start = Math.max(0, top - header - 12)
                     // Prefer the text field when the entire form cannot fit.

@@ -515,6 +515,7 @@ Column {
             spacing: original.length ? 4 : 8
             readonly property string original: notes.originalSentence ?? ""
 
+            readonly property real inputHeight: sentence.height
             function focusInput() { sentence.forceActiveFocus() }
 
             // Wait for the enclosing columns to settle, including any previous draft closing.
