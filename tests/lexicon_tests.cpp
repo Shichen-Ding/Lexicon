@@ -1316,6 +1316,20 @@ private slots:
             QCOMPARE(input->property("invalid").toBool(), invalid);
             QCOMPARE(preview->property("localTime").toDateTime(), cat->property("localTime").toDateTime());
         };
+        auto *field = qobject_cast<QQuickItem *>(input);
+        QVERIFY(field);
+        field->forceActiveFocus();
+        QTRY_VERIFY(field->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+        for (const auto digit : QByteArray("12241930"))
+            QTest::keyClick(window, Qt::Key(digit));
+        QCOMPARE(input->property("text").toString(), QString("12241930"));
+        QVERIFY(cat->property("lit").toBool() && cat->property("festive").toBool());
+        QTest::keyClick(window, Qt::Key_Backspace);
+        field->setVisible(false);
+        field->setVisible(true);
+        QCOMPARE(input->property("text").toString(), QString("1224193"));
+        QVERIFY(cat->property("lit").toBool());
         editTime("12-24 | 19:30", false);
         QVERIFY(cat->property("lit").toBool() && cat->property("festive").toBool());
         editTime("02-30 | 10:00", true);

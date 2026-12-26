@@ -76,7 +76,11 @@ ColumnLayout {
                 objectName: "mascotClockSwitch"
                 text: qsTr("Test mascot time")
                 checked: !!panel.testTime
-                onToggled: panel.testTimeRequested(checked ? new Date() : null)
+                onToggled: {
+                    const now = checked ? new Date() : null
+                    if (now) clockInput.initialize(now)
+                    panel.testTimeRequested(now)
+                }
             }
             TextField {
                 id: clockInput
@@ -84,19 +88,21 @@ ColumnLayout {
                 Layout.fillWidth: true
                 visible: !!panel.testTime
                 Accessible.name: qsTr("Mascot month, day and 24-hour time")
-                inputMask: "99-99 \\| 99:99;_"
+                placeholderText: "MM-DD | HH:mm"
                 selectByMouse: true
                 property bool invalid: false
-                onVisibleChanged: if (visible) {
-                    text = Qt.formatDateTime(panel.testTime, "MM-dd | HH:mm")
+                function initialize(value) {
+                    text = Qt.formatDateTime(value, "MM-dd | HH:mm")
                     invalid = false
                 }
+                Component.onCompleted: if (panel.testTime) initialize(panel.testTime)
                 onTextEdited: {
-                    const parts = /^(\d{2})-(\d{2}) \| (\d{2}):(\d{2})$/.exec(text)
+                    // Keep the draft independent of the last valid preview.
+                    const parts = /^(\d{2})-?(\d{2})\s*\|?\s*(\d{2}):?(\d{2})$/.exec(text.trim())
                     // Use a leap year so February 29 can always be previewed.
                     const date = parts && new Date(2000, Number(parts[1]) - 1, Number(parts[2]),
                                                   Number(parts[3]), Number(parts[4]))
-                    invalid = !date || Qt.formatDateTime(date, "MM-dd | HH:mm") !== text
+                    invalid = !date || Qt.formatDateTime(date, "MMddHHmm") !== parts.slice(1).join("")
                     if (!invalid) panel.testTimeRequested(date)
                 }
             }
