@@ -480,6 +480,11 @@ Column {
         verticalAlignment: Text.AlignVCenter
     }
 
+    component SidebarHeading: Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+    }
+
     component SidebarOption: SettingsCheckBox {
         required property var modelData
         objectName: "sidebarOption-" + modelData.page
@@ -741,7 +746,7 @@ Column {
                             SettingsCaption {
                                 text: qsTr("Try experimental features still in development.")
                             }
-                            SettingsCaption { text: qsTr("Show in sidebar") }
+                            SidebarHeading { text: qsTr("Sidebar") }
                             SettingsCard {
                                 contentItem: ColumnLayout {
                                     spacing: 0
@@ -754,18 +759,22 @@ Column {
                                     }
                                 }
                             }
-                            SettingsCaption { text: qsTr("Tools") }
+                            SidebarHeading { text: qsTr("Tools") }
+                            component LabAction: SettingsAction {
+                                font: settingsPage.font
+                                labelColor: settingsPage.Material.foreground
+                            }
                             SettingsCard {
                                 contentItem: ColumnLayout {
                                     spacing: 0
-                                    SettingsAction {
+                                    LabAction {
                                         objectName: "openSentenceTimeline"
                                         divider: false
                                         glyph: "history"
                                         text: qsTr("Sentence timeline")
                                         onClicked: timelineLoader.active = true
                                     }
-                                    SettingsAction {
+                                    LabAction {
                                         objectName: "openEssayGuidance"
                                         glyph: "edit"
                                         text: qsTr("Essay guidance")
@@ -1114,10 +1123,7 @@ Column {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 8
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: qsTr("Sidebar")
-                                }
+                                SidebarHeading { text: qsTr("Sidebar") }
                                 Button {
                                     flat: true
                                     text: qsTr("Reset sidebar")

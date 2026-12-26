@@ -10,6 +10,7 @@ ItemDelegate {
     property bool divider: true
     property color ink: theme.accent
     property color labelColor: Window.window.textPrimary
+    font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
     Layout.fillWidth: true
     Layout.minimumHeight: 43
     horizontalPadding: width < 230 ? 8 : 12
@@ -43,7 +44,7 @@ ItemDelegate {
             Layout.fillWidth: true
             text: row.text
             color: row.labelColor
-            font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
+            font: row.font
             wrapMode: Text.Wrap
         }
         ControlsImpl.IconImage {
