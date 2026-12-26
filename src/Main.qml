@@ -849,6 +849,8 @@ ApplicationWindow {
 
         DictionaryMascot {
             objectName: "dictionaryMascot"
+            // Keep the upper ears reachable where the scroll viewport overlaps the scene.
+            z: 1
             testTime: notebook.mascotTestTime
             visible: win.recentPage && width > 0
             accent: win.accentColor
