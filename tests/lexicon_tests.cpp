@@ -1479,6 +1479,57 @@ private slots:
         QCOMPARE(session->property("section").toString(), "essay");
     }
 
+    void longDefinitionRevealsSentenceDraft()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.search("of the hour", "wiktionary");
+        QCOMPARE(backend.status(), QString("found"));
+        Theme theme(dir.path());
+        Translator translator(dir.filePath("language"), dir.path());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("lexiconTextFamily", QString());
+        engine.rootContext()->setContextProperty("lexiconCountDigitFamily", QString());
+        QQmlComponent component(&engine, QUrl("qrc:/Main.qml"));
+        QScopedPointer<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.data());
+        window->resize(380, 640);
+        auto *result = root->findChild<QQuickItem *>("dictionaryResult");
+        QVERIFY(result);
+        const QVariantMap sense{{"definition", QString("A difficult situation. ").repeated(40)}};
+        const QVariantMap entry{{"partOfSpeech", "noun"}, {"senses", QVariantList{sense}}};
+        result->setProperty("entries", QVariantList{entry});
+        const auto find = [result](const QString &name) -> QQuickItem * {
+            QList<QQuickItem *> pending{result};
+            while (!pending.isEmpty()) {
+                auto *item = pending.takeLast();
+                if (item->objectName() == name)
+                    return item;
+                pending.append(item->childItems());
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(find("addSentenceButton"));
+        QTRY_VERIFY(result->height() > window->height());
+        auto *add = find("addSentenceButton");
+        const auto center = add->mapToScene(add->boundingRect().center()).toPoint();
+        QTest::mouseMove(window, center);
+        QTRY_VERIFY(add->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center);
+        QTRY_VERIFY(find("sentenceDraft"));
+        auto *draft = find("sentenceDraft");
+        const auto draftTop = [&] {
+            return draft->mapToItem(result, QPointF()).y() - result->property("viewportTop").toReal();
+        };
+        QTRY_VERIFY(draftTop() + draft->height() <= result->property("viewportHeight").toReal());
+        QVERIFY(draftTop() >= result->property("pinnedHeight").toReal());
+        QVERIFY(draft->hasActiveFocus());
+    }
+
     void optionalPagesLoadOnlyOnDemand()
     {
         QTemporaryDir dir;

@@ -1,1 +1,2 @@
 - **Bugs Squashed** In narrow windows, sentence text sits closer to the top of the editor.
+- **Dictionary** Adding a sentence under a long definition scrolls the editor into view.

@@ -96,6 +96,7 @@ Column {
     // Leave room for definitions and the pinned disclosure in short windows.
     readonly property real pinnedHeight: heading.height + 16 <= viewportHeight * 0.45
         ? heading.height + 16 : 0
+    signal additionReady(Item editor, real header, real footer)
     signal sectionFolded(real top)
 
     spacing: compact ? 18 : 30
@@ -233,6 +234,9 @@ Column {
 
                     SentenceNotes {
                         id: dictionarySenseNotes
+                        onAdditionReady: editor => root.additionReady(editor,
+                            root.pinnedHeight + (part.partOfSpeech ? partLabel.height + part.spacing : 0),
+                            part.expanded && disclosureSlot.visible ? disclosureSlot.height : 0)
                         sentenceEditors: root.sentenceEditors
                         property int refinementId: 0
                         property string refinementError: ""

@@ -34,6 +34,7 @@ Column {
         && (Application.styleHints.accessibility?.motionPreference ?? 0) !== (Qt.MotionPreference?.ReducedMotion ?? 1)
     signal wordLinkActivated(string word)
     signal sourceChanging()
+    signal additionReady(Item editor)
     signal disclosureToggled(bool expanded)
 
     function escapeText(text) {
@@ -147,6 +148,7 @@ Column {
 
                 AddSentenceButton {
                     id: definitionAdd
+                    objectName: "addSentenceButton"
                     visible: definitionHover.hovered && !notes.editing
                 }
             }
@@ -512,6 +514,16 @@ Column {
             id: editor
             spacing: original.length ? 4 : 8
             readonly property string original: notes.originalSentence ?? ""
+
+            // Wait for the enclosing columns to settle, including any previous draft closing.
+            Connections {
+                target: notes.addBesideDefinition && notes.originalSentence === "" ? editor.Window.window : null
+                function onFrameSwapped() {
+                    target = null
+                    if (editor.visible)
+                        notes.additionReady(editor)
+                }
+            }
 
             function applySource() {
                 const target = notes

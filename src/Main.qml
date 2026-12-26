@@ -1139,6 +1139,20 @@ ApplicationWindow {
 
             ScrollView {
                 id: scroll
+
+                function revealAddition(editor, header, footer) {
+                    const flick = contentItem
+                    const top = editor.mapToItem(flick.contentItem, 0, 0).y
+                    const bottom = top + editor.height + footer + 8
+                    const start = Math.max(0, top - header - 8)
+                    // Prefer the text field when the entire form cannot fit.
+                    const target = Math.min(start, Math.max(flick.contentY, bottom - flick.height),
+                                            Math.max(0, flick.contentHeight - flick.height))
+                    if (target !== flick.contentY) {
+                        flick.cancelFlick()
+                        flick.contentY = target
+                    }
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: pageHeader.practiceMenu ? 8
@@ -1548,6 +1562,7 @@ ApplicationWindow {
 
                                 SentenceNotes {
                                     id: aiDefinitionNotes
+                                    onAdditionReady: editor => scroll.revealAddition(editor, 0, 0)
                                     sentenceEditors: sharedSentenceEditors
                                     width: parent.width
                                     word: backend.word
@@ -1708,6 +1723,8 @@ ApplicationWindow {
 
                             ResultView {
                                 id: dictionaryResult
+                                objectName: "dictionaryResult"
+                                onAdditionReady: (editor, header, footer) => scroll.revealAddition(editor, header, footer)
                                 readonly property real pageOffset: contentColumn.y + parent.y + y
                                 viewportTop: scroll.contentItem.contentY - pageOffset
                                 viewportHeight: scroll.availableHeight
